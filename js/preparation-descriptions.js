@@ -139,6 +139,41 @@ function prepRequestPath(type,params){
   if(type==="document"&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(params.doc))return "/doc/"+params.id+"/"+params.doc+"?preview";
   throw Error("Netinkama užklausa");
 }
+function prepSafeFailure(err){
+  if(err?.prepDiagnostic)return err.prepDiagnostic;
+  if(err?.message==="Netinkamas registro atsakymas"||err?.message==="Netinkamas atsakymas")return "Registro atsakymo formatas neatitinka programos.";
+  if(err?.name==="AbortError"||err?.name==="TimeoutError")return "užklausos laikas baigėsi";
+  if(/^HTTP [1-5]\d{2}$/.test(String(err?.message||"")))return err.message;
+  return "ryšio arba naršyklės prieigos klaida (CORS)";
+}
+function prepFailure(detail){
+  const err=new Error("VMVT duomenų nepavyko gauti");err.prepDiagnostic=detail;return err;
+}
+async function prepEdgeFailure(error){
+  const response=error?.context, status=Number(response?.status);
+  if(Number.isInteger(status)&&status>=100&&status<=599){
+    const labels={
+      "Sign in required":"reikia prisijungti",
+      "Invalid JWT":"nepriimtas prisijungimo žetonas",
+      "Missing authorization header":"trūksta prisijungimo žetono",
+      "Origin not allowed":"neleidžiamas programos adresas",
+      "Invalid registry request":"registro užklausos parametrai netinkami",
+      "Registry unavailable":"VMVT serveris negrąžino tinkamo atsakymo",
+      "Registry request failed":"VMVT užklausa serveryje nepavyko",
+      "Registry response too large":"VMVT atsakymas per didelis",
+      "Registry did not return PDF":"VMVT negrąžino PDF",
+      "Function not found":"funkcija nerasta"
+    };
+    let detail="";
+    try{const body=await response.json();detail=Object.hasOwn(labels,body?.error)?labels[body.error]:Object.hasOwn(labels,body?.message)?labels[body.message]:"";
+      if(!detail&&["UNAUTHORIZED_INVALID_JWT","UNAUTHORIZED_NO_AUTH_HEADER","NOT_FOUND","BOOT_ERROR","WORKER_ERROR","WORKER_RESOURCE_LIMIT","JWT_EXPIRED"].includes(body?.code))detail=body.code;
+    }catch{}
+    if(!detail)detail=({401:"nepavyko patvirtinti prisijungimo",403:"prieiga neleidžiama",404:"funkcija nerasta",429:"per daug užklausų",500:"serverio funkcijos klaida",502:"registro ryšio klaida",503:"serveris nepasiekiamas",504:"serverio užklausos laikas baigėsi"})[status]||"serverio atsakymo klaida";
+    return "Supabase HTTP "+status+" – "+detail;
+  }
+  if(error?.name==="FunctionsRelayError")return "Supabase tarpinio serverio klaida";
+  return "Supabase užklausos nepavyko išsiųsti (ryšys arba CORS)";
+}
 async function prepFetch(type,params){
   const pdf=type==="document", query=new URLSearchParams(params),path=prepRequestPath(type,params);
   async function get(url){
@@ -148,18 +183,22 @@ async function prepFetch(type,params){
       return pdf?await response.blob():await response.json();
     }finally{clearTimeout(timer);}
   }
+  const failures=[];
   if(typeof window!=="undefined"){
-    try{return await get(PREP_REGISTRY+path);}catch{}
+    try{return await get(PREP_REGISTRY+path);}catch(e){failures.push("tiesioginis VMVT: "+prepSafeFailure(e));}
     if(window.vetSupabase){
       try{const {data,error}=await window.vetSupabase.functions.invoke("vmvt-registry",{body:{type,...params}});
         if(!error&&data)return data;
-      }catch{}
-    }
-    if(location.protocol==="https:")throw Error("Registro serverio jungtis nepasiekiama");
+        failures.push(error?await prepEdgeFailure(error):"Supabase nepateikė atsakymo");
+      }catch(e){failures.push(await prepEdgeFailure(e));}
+    }else failures.push("Supabase biblioteka neįkelta");
+    if(location.protocol==="https:")throw prepFailure(failures.join("; "));
   }
-  return get(PREP_PROXY+"/"+type+"?"+query);
+  try{return await get(PREP_PROXY+"/"+type+"?"+query);}catch(e){
+    failures.push("vietinė jungtis: "+prepSafeFailure(e));throw prepFailure(failures.join("; "));
+  }
 }
-function prepError(box){msg(box,"warn","VMVT duomenų nepavyko gauti. Patikrink internetą, debesies registro jungtį arba kompiuteryje paleisk „Paleisti_registro_jungti.bat“. Esami duomenys nepakeisti.");}
+function prepError(box,error){msg(box,"warn","VMVT duomenų nepavyko gauti. "+prepSafeFailure(error)+". Esami duomenys nepakeisti.");}
 function prepInvalidateDocumentVersion(record,doc,hash){
   const db=loadM();
   let changed=false;
@@ -193,7 +232,7 @@ async function prepOpen(id,token,key){
     $("prep-preview").appendChild(el("p","Patvirtinus pakeičiamos tik šio preparato išlaukų taisyklės ("+rules.length+"). Ankstesnės taisyklės išsaugomos kortelės versijų istorijoje. Patikrink oficialų aprašą ir duomenų atitikimą.","mut"));
     $("prep-accept").classList.remove("hidden");
     box.textContent="";
-  }catch(e){if(token===prepRequest){box.textContent="";prepError(box);}}
+  }catch(e){if(token===prepRequest){box.textContent="";prepError(box,e);}}
 }
 async function prepSearch(page=1){
   const db=loadM(),key=medicineCardKey;
@@ -221,7 +260,7 @@ async function prepSearch(page=1){
     if(page>1){const prev=el("button","Ankstesni","sec");prev.onclick=()=>prepSearch(page-1);results.appendChild(prev);}
     if(page*7<Number(payload.total)&&payload.data.length===7){const next=el("button","Kiti","sec");next.onclick=()=>prepSearch(page+1);results.appendChild(next);}
     msg(box,"ok","Pasirink tikslų preparatą pagal pavadinimą, stiprumą, formą ir registracijos numerį.");
-  }catch(e){if(token===prepRequest){box.textContent="";prepError(box);}}
+  }catch(e){if(token===prepRequest){box.textContent="";prepError(box,e);}}
   finally{if(token===prepRequest)$("prep-search").disabled=false;}
 }
 $("prep-search").onclick=()=>prepSearch();

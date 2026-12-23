@@ -37,6 +37,21 @@ ctx.raw=raw;
  assert.equal(vm.runInContext("prepMissing().length",ctx),0);
  fetchResponse={ok:false,status:403}; $('prep-query').value="TEST";await vm.runInContext("prepSearch()",ctx);
  assert.match($('prep-search-msg').textContent,/nepavyko gauti/);assert.equal(db.catalog.m.preparationDescription.record.id,raw.id);
+ // Simulate Edge function errors. No real account data or authentication token is used.
+ ctx.window={vetSupabase:{functions:{invoke:async()=>({data:null,error:{context:{status:401,json:async()=>({error:"Sign in required",secret:"NEVER_SHOW_THIS"})}}})}}};
+ ctx.location={protocol:"https:"};
+ fetchResponse={ok:false,status:403};
+ $('prep-query').value='TEST';await vm.runInContext("prepSearch()",ctx);
+ assert.match($('prep-search-msg').textContent,/Supabase HTTP 401/);
+ assert.match($('prep-search-msg').textContent,/reikia prisijungti/);
+ assert.doesNotMatch($('prep-search-msg').textContent,/NEVER_SHOW_THIS/);
+ ctx.window.vetSupabase.functions.invoke=async()=>({data:null,error:{context:{status:502,json:async()=>({error:"Registry request failed"})}}});
+ await vm.runInContext("prepSearch()",ctx);
+ assert.match($('prep-search-msg').textContent,/Supabase HTTP 502/);
+ ctx.window.vetSupabase.functions.invoke=async()=>({data:{data:[raw],total:1},error:null});
+ await vm.runInContext("prepSearch()",ctx);
+ assert.doesNotMatch($('prep-search-msg').textContent,/nepavyko gauti/);
+ delete ctx.window;delete ctx.location;
  const actualPath=process.argv[2];if(actualPath){
    ctx.actual=JSON.parse(fs.readFileSync(actualPath,"utf8"));
    assert.ok(vm.runInContext("prepValidRecord(actual,actual.id)",ctx));
