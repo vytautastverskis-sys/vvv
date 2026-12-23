@@ -342,5 +342,14 @@ $("commit").onclick = ()=>{
   try{ persist(STORE_M,db); }catch(e){ msg($("invmsgs"),"err","Nepavyko išsaugoti: "+e.message); return; }
   const n=draft.lines.length; draft=null; $("review").classList.add("hidden");
   msg($("invmsgs"),"ok",`Įrašyta ${n} eilučių į „${ownerLabel(owner)}“: naujos partijos ${nb}, papildytos esamos ${mb}.`); renderM();renderBio();
+  if(typeof prepMissing==="function"&&prepMissing(db).length){
+    const button=el("button","Papildyti trūkstamus vaistų aprašus","sec");button.type="button";
+    button.onclick=()=>{
+      $("prep-details").open=true;
+      $("medicine-card-section").scrollIntoView({block:"start"});
+      $("prep-next").click();
+    };
+    $("invmsgs").appendChild(button);
+  }
 };
 

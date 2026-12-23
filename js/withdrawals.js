@@ -54,7 +54,10 @@ function matchingWithdrawalRules(card, species, route){
       duration: rule.duration === null || rule.duration === "" || rule.duration === undefined ? null : Number(rule.duration),
       unit: rule.unit === "hours" ? "hours" : "days",
       source: rule.source === "registry" ? "registry" : "manual",
-      sourceReference: String(rule.sourceReference || "")
+      sourceReference: String(rule.sourceReference || ""),
+      registryNote: String(rule.registryNote || ""),
+      registryStatus: String(rule.registryStatus || ""),
+      sourceVersion: String(rule.sourceVersion || "")
     }));
 }
 
@@ -84,4 +87,23 @@ function formatWithdrawalDateTime(value){
     year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit"
   }).format(date);
+}
+
+// The current source version and exact matching conditions define the confirmation.
+function withdrawalConfirmationKey(rule){
+  return JSON.stringify([rule.sourceVersion||"",rule.id||"",rule.species,rule.route,rule.production,rule.duration,rule.unit,rule.registryNote||""]);
+}
+function confirmRegistryWithdrawalRules(card,med,now){
+  if(!card?.preparationDescription?.record)return true;
+  const rules=(med.withdrawalRulesSnapshot||[]).filter(rule=>rule.source==="registry"&&hasKnownWithdrawalDuration(rule));
+  const confirmations=card.withdrawalConfirmations||{};
+  for(const rule of rules){
+    const signature=withdrawalConfirmationKey(rule);
+    if(!confirmations[signature]){
+      if(!confirm("Patikrink oficialią išlauką: "+med.name+" — "+rule.species+", "+rule.route+", "+rule.production+": "+rule.duration+" "+(rule.unit==="hours"?"val.":"par.")+". Patvirtink tik jei ji tinka šioms gydymo sąlygoms ir atitinka oficialų aprašą."))return false;
+      confirmations[signature]=now;
+    }
+  }
+  card.withdrawalConfirmations=confirmations;
+  return true;
 }

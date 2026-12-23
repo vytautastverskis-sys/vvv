@@ -209,7 +209,7 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
     unit.value=rule.unit==="hours"?"hours":"days";
     unit.onchange=()=>{rule.unit=unit.value;};
     unitLabel.appendChild(unit); line.appendChild(unitLabel);
-    line.appendChild(el("span",registry?"Iš registro (tik skaityti)":"Preparato kortelė","mut"));
+    line.appendChild(el("span",registry?("Iš registro (tik skaityti)"+(rule.registryNote?" • "+rule.registryNote:"")):"Preparato kortelė","mut"));
     if(!registry&&!rule.id){
       const remove=el("button","Pašalinti","danger");remove.type="button";remove.style.padding="5px 9px";
       remove.onclick=()=>{rules.splice(ruleIndex,1);renderTreatmentWithdrawalRules(box,row,batch,species,index);};
@@ -219,7 +219,7 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
   });
 
   const add=el("button","+ Pridėti produkcijos išlauką","sec");add.type="button";add.style.marginTop="6px";
-  add.disabled=!species||!row.route;
+  add.disabled=!species||!row.route||!!loadM().catalog[batch.med_key]?.preparationDescription?.record;
   add.onclick=()=>{
     rules.push({id:"",species,route:row.route,production:"",duration:"",unit:"days",source:"manual",sourceReference:""});
     renderTreatmentWithdrawalRules(box,row,batch,species,index);
@@ -310,6 +310,7 @@ function mDbBatch(batchId){
 function saveTreatmentWithdrawalRules(mDb,med,now){
   const rules=med.withdrawalRulesToSave||[];
   if(!rules.length) return;
+  if(mDb.catalog[med.med_key]?.preparationDescription?.record)throw new Error("Oficialios kortelės išlaukos ranka nekeičiamos.");
   if(!med.med_key) throw new Error(`Nepavyko nustatyti preparato rakto vaistui „${med.name}“.`);
   let card=mDb.catalog[med.med_key];
   if(!card) card=mDb.catalog[med.med_key]={name:med.name,kind:med.kind,withdrawalRules:[]};
@@ -402,7 +403,10 @@ $("t-to-review").onclick = () => {
         duration:durationText===""?null:Number(durationText),
         unit:rule.unit==="hours"?"hours":"days",
         source:rule.source==="registry"?"registry":"manual",
-        sourceReference:String(rule.sourceReference||"")
+        sourceReference:String(rule.sourceReference||""),
+        registryNote:String(rule.registryNote||""),
+        registryStatus:String(rule.registryStatus||""),
+        sourceVersion:String(rule.sourceVersion||"")
       };
       const signature=[nextRule.species,nextRule.route,nextRule.production].map(normalizeWithdrawalMatch).join("|");
       if(withdrawalRules.some(item=>[item.species,item.route,item.production].map(normalizeWithdrawalMatch).join("|")===signature)){
@@ -498,7 +502,7 @@ $("t-to-review").onclick = () => {
       msg(chkBox, "warn", "Narkotinio vaisto kiekis bus rezervuotas. Po gydymo išsaugojimo nurašymą galėsi patvirtinti arba atverti šios eilutės taisymą.");
     }
     if(tDraft.meds.some(m=>m.withdrawalStatus==="unknown"||!m.plannedLastDoseAt)){
-      msg(chkBox,"warn","Kai kurių vaistų išlauka arba preliminari kurso pabaiga nežinoma. Gydymas gali būti patvirtintas, tačiau išlauka nebus laikoma nuline.");
+      msg(chkBox,"warn","Kai kurių vaistų išlauka nežinoma arba nėra kurso duomenų. Gydymas gali būti patvirtintas, tačiau išlauka nebus laikoma nuline.");
     }
   } else {
     msg(chkBox, "warn", "Gydymas be vaistų nurašymo iš sandėlio.");
@@ -525,7 +529,7 @@ $("t-commit").onclick = () => {
     }
   }
   for(const m of tDraft.meds){
-    try{saveTreatmentWithdrawalRules(mDb,m,now);}
+    try{if(!confirmRegistryWithdrawalRules(mDb.catalog[m.med_key],m,now))return;saveTreatmentWithdrawalRules(mDb,m,now);}
     catch(e){alert("Nepavyko paruošti preparato kortelės: "+e.message);return;}
   }
 
@@ -649,17 +653,10 @@ function formatTreatmentMeds(meds){
 
 function formatMedicationWithhold(med){
   const rules=Array.isArray(med.withdrawalRulesSnapshot)?med.withdrawalRulesSnapshot:[];
-  const lastDose=med.plannedLastDoseAt||"";
-  const lastDoseText=lastDose?`numatoma paskutinė dozė ${formatWithdrawalDateTime(lastDose)}`:"numatomas paskutinės dozės laikas nežinomas";
-  if(!rules.length) return `${med.name||"Vaistas"}: išlauka nežinoma; ${lastDoseText}; išlauka skaičiuojama nuo paskutinio vaisto panaudojimo`;
-  return rules.map(rule=>{
-    if(!hasKnownWithdrawalDuration(rule)){
-          return `${rule.production||"Produkcija"}: išlauka nežinoma; ${lastDoseText}; skaičiuojama nuo paskutinio vaisto panaudojimo`;
-    }
-    const unit=rule.unit==="hours"?"val.":"par.";
-    const end=withdrawalEndAt(lastDose,rule);
-    const endText=end?`; preliminari pabaiga ${formatWithdrawalDateTime(end)}`:"; kurso pabaiga nežinoma, todėl išlauka nesuskaičiuojama";
-    return `${rule.production||"Produkcija"}: ${rule.duration} ${unit}; ${lastDoseText}; skaičiuojama nuo paskutinio vaisto panaudojimo${endText}`;
+  if(!rules.length)return (med.name||"Vaistas")+": išlauka nežinoma";
+  return (med.name||"Vaistas")+": "+rules.map(rule=>{
+    if(!hasKnownWithdrawalDuration(rule))return (rule.production||"Produkcija")+": "+(rule.registryNote||"išlauka nežinoma");
+    return (rule.production||"Produkcija")+": "+rule.duration+" "+(rule.unit==="hours"?"val.":"par.")+" po paskutinio vaisto panaudojimo";
   }).join("; ");
 }
 
@@ -676,19 +673,7 @@ function renderActiveWithholds(){
   for(const treatment of loadT().treatments){
     for(const med of treatment.meds||[]){
       const rules=Array.isArray(med.withdrawalRulesSnapshot)?med.withdrawalRulesSnapshot:[];
-      const lastDoseText=med.plannedLastDoseAt
-        ?`numatoma paskutinė dozė ${formatWithdrawalDateTime(med.plannedLastDoseAt)}`
-        :"numatomas paskutinės dozės laikas nežinomas";
-      const details=rules.map(rule=>{
-        if(!hasKnownWithdrawalDuration(rule)){
-          return `${rule.production||"Produkcija"}: išlauka nežinoma; ${lastDoseText}`;
-        }
-        const end=withdrawalEndAt(med.plannedLastDoseAt,rule);
-        if(Number(rule.duration)===0) return `${rule.production||"Produkcija"}: žinoma nulinė išlauka`;
-        if(!end) return `${rule.production||"Produkcija"}: ${rule.duration} ${rule.unit==="hours"?"val.":"par."}; ${lastDoseText}; kurso pabaiga nežinoma, todėl išlauka nesuskaičiuojama`;
-        return `${rule.production||"Produkcija"}: ${rule.duration} ${rule.unit==="hours"?"val.":"par."}; ${lastDoseText}; preliminari pabaiga ${formatWithdrawalDateTime(end)}`;
-      });
-      if(!details.length) details.push(`Išlauka nežinoma; ${lastDoseText}`);
+      const details=[formatMedicationWithhold(med)];
       const unknown=!rules.length||rules.some(rule=>!hasKnownWithdrawalDuration(rule))
         ||rules.some(rule=>Number(rule.duration)>0&&!withdrawalEndAt(med.plannedLastDoseAt,rule));
       const active=unknown||rules.some(rule=>{

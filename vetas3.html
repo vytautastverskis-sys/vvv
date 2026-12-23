@@ -96,12 +96,28 @@
     </section>
 
     <section class="card" id="medicine-card-section">
-      <h2>Preparato kortelė – išlaukos</h2>
+      <h2>Preparato aprašas</h2>
       <p class="mut" style="margin-top:0">Išlaukos trukmę įrašyk pagal oficialų preparato aprašą. Tuščia trukmė reiškia „nežinoma“, o 0 įrašyk tik tada, kai oficialiai nurodyta nulinė išlauka. Iš registro gautos reikšmės bus tik skaitomos.</p>
       <label><span>Preparatas</span><select id="med-card-select"></select></label>
       <p class="mut" id="med-card-empty">Preparatų kortelių dar nėra. Kortelės atsiranda įvedus preparatą iš sąskaitos.</p>
       <div id="med-card-editor" class="hidden">
         <p id="med-card-name" class="mut"></p>
+        <details id="prep-details">
+          <summary>Oficialus preparato aprašas ir dokumentai</summary>
+          <div class="row" style="margin:10px 0">
+            <span id="prep-missing" class="mut"></span>
+            <button type="button" class="sec" id="prep-next">Kitas nepapildytas vaistas</button>
+          </div>
+          <div class="row">
+            <input id="prep-query" type="search" aria-label="Preparato pavadinimas arba registracijos numeris" placeholder="Pavadinimas arba registracijos nr.">
+            <button type="button" class="sec" id="prep-search">Ieškoti registre</button>
+            <a href="https://vetvaistai.vmvt.lt/" target="_blank" rel="noopener noreferrer">VMVT registras</a>
+          </div>
+          <div id="prep-search-msg" aria-live="polite"></div><div id="prep-results"></div>
+          <div id="prep-preview"></div><button type="button" id="prep-accept" class="hidden">Patvirtinti pasirinktą aprašą</button>
+          <div id="prep-stored"></div>
+        </details>
+        <h3>Išlaukos</h3>
         <div id="med-card-rules"></div>
         <div class="row">
           <button type="button" class="sec" id="med-card-add-rule">+ Pridėti išlauką</button>
@@ -448,6 +464,8 @@
 <script src="js/app-core.js"></script>
 <script src="js/animals.js"></script>
 <script src="js/invoices.js"></script>
+<script src="js/preparation-documents.js"></script>
+<script src="js/preparation-descriptions.js"></script>
 <script src="js/medicine-ledgers.js"></script>
 <script src="js/withdrawals.js"></script>
 <script src="js/treatments.js"></script>
