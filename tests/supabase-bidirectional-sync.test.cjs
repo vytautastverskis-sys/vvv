@@ -285,6 +285,57 @@ function createDevice(cloud, user, { storage = new Map(), online = true } = {}) 
     await phone.window.vetResolveSyncConflict(narcConflict.id, "remote");
     assert.equal(phone.getStore(STORE_N).withdrawals[0].status, "approved");
     assert.equal(phone.getStore(STORE_N).pending.length, 0);
+
+    // Resolve medicine stock conflict by merging both movements + manual stock adjustment
+    // Base 100 ml: PC deducted -5 ml (95 ml), Phone deducted -10 ml (90 ml) -> proposed 85 ml, doctor adjusts to 82.5 ml
+    const medConflict = conflicts.find(c => c.store_key === STORE_M);
+    // Ensure movements use signed quantities (-5 and -10) in a dedicated reconciliation check
+    assert.ok(medConflict, "Medicine conflict must be present");
+    const proposal = phone.window.vetMedicineConflictProposal(medConflict.id);
+    assert.equal(proposal.affectedBatches.length, 1);
+    await phone.window.vetResolveSyncConflict(medConflict.id, "merge_adjust", { batchAdjustments: { b1: "82.5" } });
+    assert.equal(phone.window.vetSyncConflicts().length, 0);
+    const mergedMeds = phone.getStore(STORE_M);
+    assert.equal(mergedMeds.batches.b1.qty_left, 82.5);
+    assert.deepEqual(Array.from(mergedMeds.movements, m => m.id).sort(), ["mv1", "mv2"]);
+    await pc.window.vetSyncNow();
+    assert.equal(pc.getStore(STORE_M).batches.b1.qty_left, 82.5);
+    assert.deepEqual(Array.from(pc.getStore(STORE_M).movements, m => m.id).sort(), ["mv1", "mv2"]);
+  }
+
+  // 4b. Signed medicine deductions (-15 and -20 from 100 ml) -> proposed balance is exactly 65 ml
+  {
+    const cloud = createCloud();
+    const phone = createDevice(cloud, userA, { online: true });
+    const pc = createDevice(cloud, userA, { online: true });
+    await phone.ready();
+    await pc.ready();
+
+    const baseM = { catalog: {}, batches: { b1: { id: "b1", name: "Amoksicilinas", unit: "ml", qty_left: 100 } }, movements: [] };
+    phone.saveLocal(STORE_M, baseM);
+    await phone.window.vetSyncNow();
+    await pc.window.vetSyncNow();
+
+    pc.saveLocal(STORE_M, {
+      catalog: {},
+      batches: { b1: { id: "b1", name: "Amoksicilinas", unit: "ml", qty_left: 85 } },
+      movements: [{ id: "mv-pc", batch: "b1", type: "nurašymas", qty: -15, at: "2026-12-23T12:10:00Z" }]
+    });
+    await pc.window.vetSyncNow();
+
+    phone.setOnline(false);
+    phone.saveLocal(STORE_M, {
+      catalog: {},
+      batches: { b1: { id: "b1", name: "Amoksicilinas", unit: "ml", qty_left: 80 } },
+      movements: [{ id: "mv-phone", batch: "b1", type: "nurašymas", qty: -20, at: "2026-12-23T12:11:00Z" }]
+    });
+    phone.setOnline(true);
+    await phone.window.vetSyncNow();
+
+    const c = phone.window.vetSyncConflicts()[0];
+    const proposal = phone.window.vetMedicineConflictProposal(c.id);
+    assert.equal(proposal.affectedBatches[0].proposedQty, 65);
+    assert.equal(proposal.affectedBatches[0].shortfall, false);
   }
 
   // 5. Fresh device with non-empty local data vs non-empty cloud data -> conflict, no silent wipe

@@ -419,7 +419,87 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function resolveConflict(conflictId, choice) {
+  function roundQty(n) {
+    return Math.round(Number(n) * 1000) / 1000;
+  }
+
+  function cloneJson(v) {
+    return JSON.parse(JSON.stringify(v));
+  }
+
+  function buildMedicineConflictProposal(conflict) {
+    const local = conflict.local_payload && typeof conflict.local_payload === "object" ? conflict.local_payload : {};
+    const remote = conflict.remote_payload && typeof conflict.remote_payload === "object" ? conflict.remote_payload : {};
+    const catalog = { ...(remote.catalog || {}), ...(local.catalog || {}) };
+
+    const localMvs = Array.isArray(local.movements) ? local.movements : [];
+    const remoteMvs = Array.isArray(remote.movements) ? remote.movements : [];
+    const remoteMvIds = new Set(remoteMvs.map(m => m && m.id).filter(Boolean));
+    const localMvIds = new Set(localMvs.map(m => m && m.id).filter(Boolean));
+
+    const mergedMvs = [];
+    const seenMv = new Set();
+    for (const m of [...remoteMvs, ...localMvs]) {
+      if (!m || typeof m !== "object") continue;
+      if (m.id) {
+        if (seenMv.has(m.id)) continue;
+        seenMv.add(m.id);
+      }
+      mergedMvs.push(cloneJson(m));
+    }
+    mergedMvs.sort((a, b) => Date.parse(a.at || 0) - Date.parse(b.at || 0));
+
+    const localBatches = local.batches && typeof local.batches === "object" ? local.batches : {};
+    const remoteBatches = remote.batches && typeof remote.batches === "object" ? remote.batches : {};
+    const batchIds = new Set([...Object.keys(remoteBatches), ...Object.keys(localBatches)]);
+    const mergedBatches = {};
+    const affectedBatches = [];
+
+    for (const bid of batchIds) {
+      const lb = localBatches[bid] || null;
+      const rb = remoteBatches[bid] || null;
+      const baseBatch = cloneJson(rb || lb);
+      const localOnlyMvs = localMvs.filter(m => m && m.batch === bid && m.id && !remoteMvIds.has(m.id));
+      const remoteOnlyMvs = remoteMvs.filter(m => m && m.batch === bid && m.id && !localMvIds.has(m.id));
+
+      let proposedQty = Number(baseBatch.qty_left);
+      let rawProposedQty = proposedQty;
+      if (lb && rb) {
+        const localOnlyDelta = localOnlyMvs.reduce((s, m) => s + (Number(m.qty) || 0), 0);
+        rawProposedQty = roundQty((Number(rb.qty_left) || 0) + localOnlyDelta);
+        proposedQty = Math.max(0, rawProposedQty);
+      } else {
+        proposedQty = Math.max(0, roundQty(Number(baseBatch.qty_left) || 0));
+        rawProposedQty = proposedQty;
+      }
+
+      baseBatch.qty_left = proposedQty;
+      mergedBatches[bid] = baseBatch;
+
+      const qtyDiffers = !lb || !rb || roundQty(lb.qty_left) !== roundQty(rb.qty_left);
+      if (qtyDiffers || localOnlyMvs.length > 0 || remoteOnlyMvs.length > 0) {
+        affectedBatches.push({
+          id: bid,
+          name: baseBatch.name || bid,
+          serial: baseBatch.serial || "",
+          unit: baseBatch.unit || "",
+          localQty: lb ? roundQty(lb.qty_left) : null,
+          remoteQty: rb ? roundQty(rb.qty_left) : null,
+          proposedQty,
+          shortfall: rawProposedQty < 0,
+          localOnlyMvs,
+          remoteOnlyMvs
+        });
+      }
+    }
+
+    return {
+      mergedPayload: { catalog, batches: mergedBatches, movements: mergedMvs },
+      affectedBatches
+    };
+  }
+
+  async function resolveConflict(conflictId, choice, options) {
     if (!activeUser) return false;
     const all = getConflictsAll();
     const idx = all.findIndex(c => c.id === conflictId && c.user_id === activeUser.id);
@@ -467,6 +547,47 @@
       if (navigator.onLine) await syncNow(false);
       return true;
     }
+
+    if (choice === "merge_adjust" && storeKey === "vet_vaistai_v1") {
+      const proposal = buildMedicineConflictProposal(conflict);
+      const merged = proposal.mergedPayload;
+      const adjustments = (options && options.batchAdjustments && typeof options.batchAdjustments === "object")
+        ? options.batchAdjustments
+        : {};
+      for (const [bid, rawVal] of Object.entries(adjustments)) {
+        if (!merged.batches[bid]) continue;
+        const parsed = Number(String(rawVal).replace(",", "."));
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          throw new Error("Neteisingas koreguotas likutis partijai: " + (merged.batches[bid].name || bid));
+        }
+        merged.batches[bid].qty_left = roundQty(parsed);
+      }
+
+      localStorage.setItem(storeKey, JSON.stringify(merged));
+      setStoreMeta(activeUser.id, storeKey, {
+        syncedId: conflict.remote_id,
+        syncedAt: conflict.remote_queued_at || new Date().toISOString(),
+        syncedHash: quickHash(conflict.remote_payload)
+      });
+      all.splice(idx, 1);
+      saveConflictsAll(all);
+      const q = getQueue().filter(x => !(x.table === storeKey && x.user_id === activeUser.id));
+      q.push({
+        id: crypto.randomUUID(),
+        table: storeKey,
+        record: merged,
+        user_id: activeUser.id,
+        queued_at: new Date().toISOString()
+      });
+      saveQueue(q);
+      refreshAppUI();
+      updateConflictButton();
+      renderConflictModal();
+      if (navigator.onLine) await syncNow(false);
+      status("Debesis: vaistų judėjimai sujungti, koreguoti likučiai išsaugoti.");
+      return true;
+    }
+
     return false;
   }
 
@@ -486,7 +607,7 @@
     }
     modal.textContent = "";
     const box = document.createElement("div");
-    box.style.cssText = "background:var(--bg,#fff);color:var(--fg,#111);max-width:640px;width:100%;max-height:85vh;overflow:auto;border-radius:10px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25);";
+    box.style.cssText = "background:var(--bg,#fff);color:var(--fg,#111);max-width:720px;width:100%;max-height:85vh;overflow:auto;border-radius:10px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25);";
     const h = document.createElement("h3");
     h.style.marginTop = "0";
     h.textContent = "Sinchronizavimo konfliktų peržiūra";
@@ -513,11 +634,91 @@
         `Debesyje: ${summarizeStore(c.store_key, c.remote_payload)}`;
       card.appendChild(stats);
 
+      if (c.store_key === "vet_vaistai_v1") {
+        const proposal = buildMedicineConflictProposal(c);
+        const inputs = {};
+        if (proposal.affectedBatches.length) {
+          const hint = document.createElement("div");
+          hint.style.cssText = "font-size:.86rem;margin:8px 0 4px;font-weight:600;";
+          hint.textContent = "Sujungus abiejų įrenginių judėjimus, gali pakoreguoti faktinį likutį:";
+          card.appendChild(hint);
+
+          const tbl = document.createElement("table");
+          tbl.style.cssText = "width:100%;border-collapse:collapse;font-size:.84rem;margin:6px 0;";
+          const thead = document.createElement("thead");
+          const htr = document.createElement("tr");
+          ["Vaistas / serija", "Įrenginyje", "Debesyje", "Faktinis likutis (koreguoti)"].forEach(txt => {
+            const th = document.createElement("th");
+            th.style.cssText = "text-align:left;border-bottom:1px solid var(--bd,#ccc);padding:4px;";
+            th.textContent = txt;
+            htr.appendChild(th);
+          });
+          thead.appendChild(htr);
+          tbl.appendChild(thead);
+
+          const tbody = document.createElement("tbody");
+          for (const b of proposal.affectedBatches) {
+            const tr = document.createElement("tr");
+            const tdName = document.createElement("td");
+            tdName.style.padding = "4px";
+            tdName.textContent = b.name + (b.serial ? ` (${b.serial})` : "");
+            if (b.shortfall) {
+              const warn = document.createElement("div");
+              warn.style.cssText = "color:var(--err,#b00020);font-size:.8rem;";
+              warn.textContent = "Dėmesio: bendri nurašymai viršijo likutį — patikrink faktinį kiekį.";
+              tdName.appendChild(warn);
+            }
+            const tdLoc = document.createElement("td");
+            tdLoc.style.padding = "4px";
+            tdLoc.textContent = b.localQty !== null ? `${b.localQty} ${b.unit}` : "–";
+            const tdRem = document.createElement("td");
+            tdRem.style.padding = "4px";
+            tdRem.textContent = b.remoteQty !== null ? `${b.remoteQty} ${b.unit}` : "–";
+            const tdAdj = document.createElement("td");
+            tdAdj.style.padding = "4px";
+            const inp = document.createElement("input");
+            inp.type = "number";
+            inp.step = "any";
+            inp.min = "0";
+            inp.value = String(b.proposedQty);
+            inp.style.cssText = "width:90px;padding:3px 6px;";
+            inputs[b.id] = inp;
+            tdAdj.appendChild(inp);
+            if (b.unit) tdAdj.appendChild(document.createTextNode(" " + b.unit));
+            tr.appendChild(tdName);
+            tr.appendChild(tdLoc);
+            tr.appendChild(tdRem);
+            tr.appendChild(tdAdj);
+            tbody.appendChild(tr);
+          }
+          tbl.appendChild(tbody);
+          card.appendChild(tbl);
+        }
+
+        const mergeRow = document.createElement("div");
+        mergeRow.style.cssText = "margin:8px 0;";
+        const btnMerge = document.createElement("button");
+        btnMerge.type = "button";
+        btnMerge.textContent = "Sujungti judėjimus ir išsaugoti koreguotus likučius";
+        btnMerge.onclick = async () => {
+          const batchAdjustments = {};
+          for (const [bid, inp] of Object.entries(inputs)) batchAdjustments[bid] = inp.value;
+          try {
+            await resolveConflict(c.id, "merge_adjust", { batchAdjustments });
+          } catch (e) {
+            alert(e.message || "Nepavyko išsaugoti koreguotų likučių.");
+          }
+        };
+        mergeRow.appendChild(btnMerge);
+        card.appendChild(mergeRow);
+      }
+
       const row = document.createElement("div");
       row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;";
 
       const btnLocal = document.createElement("button");
       btnLocal.type = "button";
+      btnLocal.className = c.store_key === "vet_vaistai_v1" ? "sec" : "";
       btnLocal.textContent = "Palikti šio įrenginio versiją";
       btnLocal.onclick = () => resolveConflict(c.id, "local");
 
@@ -860,7 +1061,11 @@
 
   window.vetSyncNow = () => syncNow(true);
   window.vetSyncConflicts = () => activeUser ? getUserConflicts(activeUser.id) : [];
-  window.vetResolveSyncConflict = (conflictId, choice) => resolveConflict(conflictId, choice);
+  window.vetResolveSyncConflict = (conflictId, choice, options) => resolveConflict(conflictId, choice, options);
+  window.vetMedicineConflictProposal = (conflictId) => {
+    const c = activeUser ? getUserConflicts(activeUser.id).find(x => x.id === conflictId) : null;
+    return c && c.store_key === "vet_vaistai_v1" ? buildMedicineConflictProposal(c) : null;
+  };
   window.vetOpenSyncConflicts = () => renderConflictModal();
 
   async function openLoginPrompt() {
