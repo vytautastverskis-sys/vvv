@@ -1,3 +1,15 @@
+NAUJAUSIOS UŽDUOTYS – 2026-12-24 (NEĮGYVENDINTA / NEPATIKRINTA)
+
+1. Gauti aktualų oficialaus registro JSON ir naudotojo apskaitos eksportą saugioje aplinkoje. Sutikrinti kiekvieną naudojamą preparatą pagal stabilų registro ID, registracijos numerį, stiprumą, formą, pakuotę. Nesieti vien pagal panašų pavadinimą. Pateikti neatitikimų lentelę: esama reikšmė, oficiali reikšmė, šaltinis, siūloma pataisa, neaiškumai. Nieko automatiškai nekeisti.
+2. Atskirti farmakologinę grupę (ATCvet), receptinį statusą ir apskaitos kategoriją. Išsaugoti esamus filtrus ir istorinius įrašus. Metinei ataskaitai nustatyti oficialiai reikalaujamą antimikrobinių preparatų apimtį, nepasikliauti vien rankiniu kind=antibiotikas. ATCvet naudoti kartu su oficialiais duomenimis, ne kaip vienintelį kriterijų. Atskirti įsigyta, faktiškai sunaudota, perduota; patikrinti metus, vienetus, atšaukimus, dublikatus, oficialią XLSX formą.
+3. Tikrinti registracijos būseną ir datą, neperrašyti istorijos. Diagnozių pasiūlymai iš oficialių indikacijų tik jei duomenys prieinami ir patikrinti; rankinis įvedimas visada galimas. Indikacija nėra automatinė diagnozė.
+4. Išlaukos: vienkartinė faktiškai suleista dozė – galutinė išlauka nuo faktinio laiko. Kelių dozių kursas – preliminari iki faktinės paskutinės dozės patvirtinimo, numatytą laiką pasiūlyti ir leisti pataisyti. Neleisti preliminariai išlaukai tyliai išnykti. Atskirti nežinomą, nulinę ir draudžiamą vartojimą. Keliems vaistams skaičiuoti vėliausią pabaigą kiekvienai produkcijai atskirai. Išsaugoti taisyklių versiją gydyme. Patikrinti galiojimą ir atidarymo terminus.
+5. Debesis: patikrinti R2 registry ir backup atskirai, ribotus raktus, endpoint/jurisdikciją, tikrą PDF įrašymą ir atgavimą, apskaitos sinchronizavimą abiem kryptimis, offline eilę, konfliktus, atskirų naudotojų izoliaciją, atkūrimą. Atsarginės kopijos skirtingomis dienomis, apie 3 mėn. rotacija aptarta, tikslus grafikas dar nesuderintas. Perspėti apie staigų įrašų sumažėjimą, neplatinti ištrynimo aklai. Nenaudoti realių klientų duomenų testams.
+6. Po kiekvieno etapo užrašyti konkrečius pakeitimus ir testų rezultatus. Pirmiausia taisyti nustatytas rizikas, išlaikyti veikiančias funkcijas, mažinti paspaudimų skaičių ir telefono apkrovą. Pasiūlymų nežymėti kaip atliktų.
+
+
+---
+
 VETERINARINĖ PROGRAMĖLĖ | VAISTŲ APSKAITA
 Darbo konspektas ir užduotis programuojančiam DI • 2026-12-21
 
