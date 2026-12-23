@@ -8,17 +8,71 @@ const HASH=/^[a-f0-9]{64}$/;
 const MAX_PDF=10*1024*1024;
 type Row=Record<string,unknown>;
 const txt=(v:unknown)=>typeof v==="string"?v:"";
-const term=(v:string)=>encodeURIComponent(JSON.stringify(v));
-async function rows(query:string):Promise<Row[]>{
-  const response=await fetch(SOURCE+"?"+query+"&format(json)",{
+// The public nginx gateway rejects %2F even inside query strings. In quoted
+// registry registration numbers, a literal slash is a valid query character.
+const term=(v:string)=>encodeURIComponent(JSON.stringify(v)).replace(/%2F/gi,"/");
+function registrationPrefix(q:string){
+  return q.match(/^(?:LT|EU)\s*\/\s*\d+(?:\s*\/\s*\d+){2}/i)?.[0]
+    ?.replace(/\s+/g,"").toUpperCase();
+}
+function brandToken(q:string){return q.match(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/u)?.[0]||"";}
+function folded(q:string){return q.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("lt");}
+async function publicJson(url:string){
+  const response=await fetch(url,{
     headers:{Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(15000)
   });
   if(!response.ok)throw Error("Open data HTTP "+response.status);
+  if(Number(response.headers.get("content-length")||0)>2*1024*1024)throw Error("Open data response too large");
   const buffer=await response.arrayBuffer();
   if(buffer.byteLength>2*1024*1024)throw Error("Open data response too large");
-  const payload=JSON.parse(new TextDecoder().decode(buffer));
+  return JSON.parse(new TextDecoder().decode(buffer));
+}
+function validRow(r:Row){return r&&ID.test(txt(r.med_id))&&REV.test(txt(r._revision))&&txt(r.medikamento_pavadinimas)&&txt(r.med_registracijos_numeris);}
+async function rows(query:string):Promise<Row[]>{
+  const payload=await publicJson(SOURCE+"?"+query+"&format(json)");
   if(!Array.isArray(payload._data))throw Error("Invalid open data response");
-  return payload._data.filter((r:Row)=>r&&ID.test(txt(r.med_id))&&REV.test(txt(r._revision))&&txt(r.medikamento_pavadinimas)&&txt(r.med_registracijos_numeris));
+  return payload._data.filter(validRow);
+}
+// Read-only, compact public name index. Loaded on demand for searching;
+// never put the whole index into a user's account, R2 or device. It is at most
+// two bounded requests and cached only in edge-worker memory for ten minutes.
+let publicIndex:{expires:number;data:Row[]}|null=null;
+let indexPending:Promise<Row[]>|null=null;
+async function getIndex():Promise<Row[]>{
+  if(publicIndex&&publicIndex.expires>Date.now())return publicIndex.data;
+  if(indexPending)return indexPending;
+  indexPending=(async()=>{
+    const fields="select(_id,_revision,med_id,medikamento_pavadinimas,med_registracijos_numeris,med_registruotojas,registracijos_statusas)";
+    const first=await rows(fields+"&limit(3000)");
+    const second=first.length===3000?await rows(fields+"&limit(3000)&offset(3000)"):[];
+    const data=[...first,...second];
+    publicIndex={expires:Date.now()+10*60*1000,data};return data;
+  })();
+  try{return await indexPending;}finally{indexPending=null;}
+}
+function distance(a:string,b:string):number{
+  // Optimal string alignment: substitution, insertion, deletion and adjacent swap.
+  const d=Array.from({length:a.length+1},(_,i)=>Array.from({length:b.length+1},(_,j)=>i===0?j:j===0?i:0));
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+  }
+  return d[a.length][b.length];
+}
+async function indexSearch(q:string,page:number){
+  const registration=registrationPrefix(q),brand=folded(brandToken(q)),index=await getIndex();
+  const exact=index.filter(r=>registration?txt(r.med_registracijos_numeris).toUpperCase().includes(registration):
+    ID.test(q)?r.med_id===q:brand&&folded(txt(r.medikamento_pavadinimas)).includes(brand));
+  if(exact.length||page>1||registration||ID.test(q)||brand.length<4||brand.length>40)
+    return {data:exact.slice((page-1)*7,page*7).map(summary),total:exact.length,approximate:false};
+  const needle=brand.replace(/[-\d]+$/,""),threshold=needle.length>=6?2:1;
+  if(needle.length<4)return {data:[],total:0,approximate:false};
+  const close=index.map(r=>{
+    const token=folded(brandToken(txt(r.medikamento_pavadinimas)));
+    const root=token.replace(/[-\d]+$/,"");
+    return {r,score:Math.min(distance(needle,token),distance(needle,root))};
+  }).filter(x=>x.score<=threshold).sort((a,b)=>a.score-b.score||txt(a.r.medikamento_pavadinimas).localeCompare(txt(b.r.medikamento_pavadinimas),"lt")).slice(0,7);
+  return {data:close.map(x=>summary(x.r)),total:close.length,approximate:close.length>0};
 }
 function summary(r:Row){return {id:r.med_id,name:r.medikamento_pavadinimas,code:r.med_registracijos_numeris,holder:r.med_registruotojas,status:r.registracijos_statusas};}
 function card(r:Row){
@@ -26,9 +80,19 @@ function card(r:Row){
   return {...summary(r),date:txt(r.med_registracijos_data),extension:{name:txt(r.vaisto_forma)},legal:{name:txt(r.vaisto_klasifikacija)},holder:{name:txt(r.med_registruotojas)},status:{name:txt(r.registracijos_statusas)},classif:[{value:txt(r.atcvet_kodas)}],ingredients:[{substance:{name:txt(r.veiklioji_medziaga)}}],indications:[{text:[txt(r.indikacijos)]}],packs:[{id:txt(r.pakuociu_id),name:txt(r.pakuociu_pavadinimai)}],routes:[],documents:[],openData:{revision:txt(r._revision),source:"https://data.gov.lt/datasets/5343/",license:"CC BY 4.0",raw:r}};
 }
 async function exact(id:string){
-  const found=await rows("med_id="+term(id)+"&limit(2)");
-  if(found.length!==1||found[0].med_id!==id)throw Error("Registry identity not uniquely found");
-  return card(found[0]);
+  try{
+    const found=await rows("med_id="+term(id)+"&limit(2)");
+    if(found.length!==1||found[0].med_id!==id)throw Error("Registry identity not uniquely found");
+    return card(found[0]);
+  }catch(e){
+    if(!(e instanceof Error)||e.message!=="Open data HTTP 400")throw e;
+    // The documented object GET uses the official UUID, without a text filter.
+    const matches=(await getIndex()).filter(r=>r.med_id===id);
+    if(matches.length!==1||!REV.test(txt(matches[0]._id)))throw Error("Registry identity not uniquely found");
+    const result=await publicJson(SOURCE+"/"+txt(matches[0]._id)+"?format(json)");
+    if(!validRow(result)||result.med_id!==id)throw Error("Registry identity not uniquely found");
+    return card(result);
+  }
 }
 function r2store(user:string,id:string,revision:string){
   const endpoint=(Deno.env.get("R2_ENDPOINT")||"").trim();
@@ -71,11 +135,9 @@ Deno.serve(async req=>{
     if(type==="search"){
       const q=txt(body.q).trim().replace(/\*+$/,"").trim(),page=Number(body.page||1);
       if(q.length<2||q.length>180||!Number.isInteger(page)||page<1||page>100)return reply(400,{error:"Invalid registry request"});
-      const field=/^(LT|EU)\//i.test(q)?"med_registracijos_numeris":"medikamento_pavadinimas";
-      const title=q[0].toLocaleUpperCase("lt")+q.slice(1).toLocaleLowerCase("lt");
-      let found=await rows(field+".contains("+term(q)+")&limit(8)"+(page>1?"&offset("+((page-1)*7)+")":""));
-      if(!found.length&&title!==q&&field==="medikamento_pavadinimas")found=await rows(field+".contains("+term(title)+")&limit(8)"+(page>1?"&offset("+((page-1)*7)+")":""));
-      return reply(200,{data:found.slice(0,7).map(summary),total:(page-1)*7+found.length});
+      // No user-supplied name in the upstream URL: truly case-insensitive
+      // matching and typo suggestions against a bounded public metadata index.
+      return reply(200,await indexSearch(q,page));
     }
     if(!ID.test(id))return reply(400,{error:"Invalid registry request"});
     if(type==="card")return reply(200,await exact(id));

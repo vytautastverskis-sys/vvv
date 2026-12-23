@@ -276,7 +276,8 @@ async function prepSearch(page=1){
     if(!payload.data.length){msg(box,"warn","Preparatų nerasta. Patikslink pavadinimą ar registracijos numerį.");return;}
     if(page>1){const prev=el("button","Ankstesni","sec");prev.onclick=()=>prepSearch(page-1);results.appendChild(prev);}
     if(page*7<Number(payload.total)&&payload.data.length===7){const next=el("button","Kiti","sec");next.onclick=()=>prepSearch(page+1);results.appendChild(next);}
-    msg(box,"ok","Pasirink tikslų preparatą pagal pavadinimą, stiprumą, formą ir registracijos numerį.");
+    if(payload.approximate)msg(box,"warn","Tikslaus pavadinimo nerasta. Rodomi panašūs variantai – patikrink pavadinimą, stiprumą, formą ir registracijos numerį.");
+    else msg(box,"ok","Pasirink tikslų preparatą pagal pavadinimą, stiprumą, formą ir registracijos numerį.");
   }catch(e){if(token===prepRequest){box.textContent="";prepError(box,e);}}
   finally{if(token===prepRequest)$("prep-search").disabled=false;}
 }
