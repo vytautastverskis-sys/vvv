@@ -1,0 +1,73 @@
+name: Locate backup R2 bucket metadata
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/check-backup-r2-location.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check backup bucket jurisdiction without accessing object contents
+        env:
+          CLOUDFLARE_SETUP_TOKEN: ${{ secrets.CLOUDFLARE_SETUP_TOKEN }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, json, re, datetime, urllib.request, urllib.error
+          from urllib.parse import urlencode
+          CF_TOKEN=os.environ.get("CLOUDFLARE_SETUP_TOKEN","")
+          ACCOUNT="e557c9968f38f2673b7c689f9eb421a2"
+          BASE="https://api.cloudflare.com/client/v4"
+          TOKENS=BASE+"/user/tokens"
+          RUN=os.environ.get("GITHUB_RUN_ID","")
+          if not CF_TOKEN or not RUN.isdigit(): raise SystemExit("Missing temporary setup access")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def api(method,url,token,body=None,jurisdiction=None):
+              headers={"Authorization":"Bearer "+token,"Accept":"application/json"}
+              if jurisdiction: headers["cf-r2-jurisdiction"]=jurisdiction
+              data=json.dumps(body).encode() if body is not None else None
+              if data is not None: headers["Content-Type"]="application/json"
+              try:
+                  req=urllib.request.Request(url,method=method,headers=headers,data=data)
+                  with opener.open(req,timeout=25) as res:
+                      return res.status,json.load(res)
+              except urllib.error.HTTPError as e: return e.code,None
+              except Exception: return 0,None
+          def ok(code,p): return 200<=code<300 and isinstance(p,dict) and p.get("success") is True
+          code,data=api("GET",TOKENS+"/permission_groups",CF_TOKEN)
+          print("Permission group lookup HTTP",code,flush=True)
+          if not ok(code,data): raise SystemExit("Cannot check metadata-only permission group")
+          matches=[p for p in data.get("result",[]) if p.get("name")=="Workers R2 Storage Metadata Read" and p.get("is_selectable") is not False and re.fullmatch(r"[a-fA-F0-9]{32}",p.get("id",""))]
+          if len(matches)!=1: raise SystemExit("Metadata-only permission not uniquely available; no token created")
+          name="vet-r2-metadata-diagnostic-"+RUN
+          expires=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(minutes=30)).isoformat().replace("+00:00","Z")
+          policy={"name":name,"expires_on":expires,"policies":[{"effect":"allow","resources":{"com.cloudflare.api.account."+ACCOUNT:"*"},"permission_groups":[{"id":matches[0]["id"]}]}]}
+          code,data=api("POST",TOKENS,CF_TOKEN,policy)
+          print("Create short-lived metadata-only token HTTP",code,flush=True)
+          if not ok(code,data): raise SystemExit("No metadata token created")
+          result=data.get("result",{}); ident=result.get("id",""); value=result.get("value","")
+          if not re.fullmatch(r"[a-fA-F0-9]{32}",ident): raise SystemExit("Unexpected token id; inspect named diagnostic token")
+          try:
+              if not value: raise SystemExit("No metadata token value")
+              all_ok=True; found=[]
+              url=BASE+"/accounts/"+ACCOUNT+"/r2/buckets?"+urlencode({"name_contains":"vet-backups","per_page":20})
+              for jurisdiction in ("eu","default"):
+                  code,data=api("GET",url,value,jurisdiction=jurisdiction)
+                  print("Backup bucket metadata",jurisdiction,"HTTP",code,flush=True)
+                  if not ok(code,data):
+                      all_ok=False; continue
+                  if any(b.get("name")=="vet-backups" for b in (data.get("result") or {}).get("buckets",[])):
+                      found.append(jurisdiction)
+              print("vet-backups exact-name jurisdiction:",",".join(found) or "not found",flush=True)
+              if not all_ok: raise SystemExit("Bucket metadata lookup incomplete")
+          finally:
+              code,_=api("DELETE",TOKENS+"/"+ident,CF_TOKEN)
+              print("Revoke diagnostic metadata-only token HTTP",code,flush=True)
+          PY
