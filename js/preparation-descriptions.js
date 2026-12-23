@@ -74,11 +74,12 @@ function prepShowRecord(container,record,oldRecord){
     const s=i.substance||{}, n=s.numerator||{},d=s.denominator||{};
     return [i.type,s.name,n.num!=null?n.num+" "+(n.unit||n.name||""):"",d.num!=null?"/ "+d.num+" "+(d.unit||d.name||""):""].filter(Boolean).join(" ");
   }).join("\n"));
-  add("Paskirties gyvūnai", [...new Set(prepList(record.routes).flatMap(r=>prepList(r.species).map(prepName)))].join(", "));
-  add("Naudojimo būdai",prepList(record.routes).map(prepName).join(", "));
+  add("Paskirties gyvūnai",record.openData?.raw?.gyvunu_rusys||[...new Set(prepList(record.routes).flatMap(r=>prepList(r.species).map(prepName)))].join(", "));
+  add("Naudojimo būdai",record.openData?.raw?.naudojimo_budas||prepList(record.routes).map(prepName).join(", "));
   add("Indikacijos",prepList(record.indications).flatMap(i=>prepList(i.text)).join("\n"));
   add("Pakuotės",prepList(record.packs).map(p=>[p.id,p.name].filter(Boolean).join(" • ")).join("\n"));
-  add("Išlaukos",prepRules(record).map(r=>[r.species,r.route,r.production,r.duration===null?"Nežinoma / tikrinti":r.duration+" "+(r.unit==="hours"?"val.":"paros"),r.registryNote].filter(Boolean).join(" • ")).join("\n")||"Struktūrizuota išlauka nepateikta; jos nelaikyti nuliu.");
+  if(record.openData){add("Išlaukos – pirminis registro tekstas",record.openData.raw.islauka);add("Išlaukų šaltinis","Rūšies, produkcijos ir naudojimo būdo sąsajos nepateiktos struktūrizuotai. Tikrinti oficialų PDF; automatiškai neperkelta.");}
+  else add("Išlaukos",prepRules(record).map(r=>[r.species,r.route,r.production,r.duration===null?"Nežinoma / tikrinti":r.duration+" "+(r.unit==="hours"?"val.":"paros"),r.registryNote].filter(Boolean).join(" • ")).join("\n")||"Struktūrizuota išlauka nepateikta; jos nelaikyti nuliu.");
   container.appendChild(grid);
   const all=el("details");all.appendChild(el("summary","Išsami registro informacija (visi pirminiai laukai)"));
   const filter=el("input");filter.type="search";filter.placeholder="Ieškoti registro laukuose";all.appendChild(filter);
@@ -93,6 +94,15 @@ function prepShowRecord(container,record,oldRecord){
       let initialized=false;details.ontoggle=()=>{if(details.open&&!initialized){initialized=true;prepRenderDocumentControls(details,record,doc.document);}};
       p.appendChild(details);
     }
+  }
+  if(record.openData){
+    links.appendChild(prepLink("Oficiali ES preparato kortelė ir PDF",prepPublicDocumentLink(record)));
+    links.appendChild(el("p","VMVT atviri duomenys • CC BY 4.0","mut"));links.appendChild(prepLink("Pirminis atvirų duomenų rinkinys",record.openData.source));
+    if(!oldRecord&&container.closest?.("#prep-stored")&&typeof indexedDB!=="undefined"){
+      const details=el("details");details.appendChild(el("summary","PDF / debesies kopija / tekstas neprisijungus"));
+      let initialized=false;details.ontoggle=()=>{if(details.open&&!initialized){initialized=true;prepRenderOpenDocuments(details,record);}};links.appendChild(details);
+    }
+    container.appendChild(links);return;
   }
   if(!prepDocLinks(record).length)links.appendChild(el("p","Registras dokumentų nepateikė.","mut"));
   links.appendChild(prepLink("Atidaryti originalią registro kortelę",prepSource(record.id)));
@@ -117,7 +127,7 @@ function renderMedicineCardDescription(card){
   $("prep-next").disabled=!prepMissing(db).length;
   if(prepViewKey!==medicineCardKey){
     prepViewKey=medicineCardKey;prepClearSearch();
-    $("prep-query").value=card.preparationDescription?.record?.code||card.name;
+    $("prep-query").value=card.preparationDescription?.record?.openData?card.name:(card.preparationDescription?.record?.code||card.name);
     $("prep-search").disabled=!eligible;
   }
   const desc=card.preparationDescription, target=$("prep-stored");
@@ -180,6 +190,7 @@ async function prepEdgeFailure(error){
   return "Supabase užklausos nepavyko išsiųsti (ryšys arba CORS)";
 }
 async function prepFetch(type,params){
+  if(type!=="document"&&typeof prepOpenRegistryFetch==="function"&&typeof window!=="undefined"&&window.vetSupabase)return prepOpenRegistryFetch(type,params);
   const pdf=type==="document", query=new URLSearchParams(params),path=prepRequestPath(type,params);
   async function get(url){
     const c=new AbortController(),timer=setTimeout(()=>c.abort(),19000);
@@ -234,7 +245,8 @@ async function prepOpen(id,token,key){
     prepCandidate={key,record};
     prepShowRecord($("prep-preview"),record,card.preparationDescription?.record);
     const rules=prepRules(record);
-    $("prep-preview").appendChild(el("p","Patvirtinus pakeičiamos tik šio preparato išlaukų taisyklės ("+rules.length+"). Ankstesnės taisyklės išsaugomos kortelės versijų istorijoje. Patikrink oficialų aprašą ir duomenų atitikimą.","mut"));
+    if(record.openData)$("prep-preview").appendChild(el("p","Patvirtinus išsaugomi VMVT duomenys ir debesies kopija. Esamos išlaukų taisyklės nepakeičiamos. Išlaukų tekstą būtina sutikrinti su oficialiu PDF.","mut"));
+    else $("prep-preview").appendChild(el("p","Patvirtinus pakeičiamos tik šio preparato išlaukų taisyklės ("+rules.length+"). Ankstesnės taisyklės išsaugomos kortelės versijų istorijoje. Patikrink oficialų aprašą ir duomenų atitikimą.","mut"));
     $("prep-accept").classList.remove("hidden");
     box.textContent="";
   }catch(e){if(token===prepRequest){box.textContent="";prepError(box,e);}}
@@ -275,18 +287,29 @@ $("prep-next").onclick=()=>{
   medicineCardKey=id;medicineCardDirty=false;renderMedicineCards();
   $("prep-details").open=true;prepSearch();
 };
-$("prep-accept").onclick=()=>{
+$("prep-accept").onclick=async()=>{
   const selected=prepCandidate;
   if(!selected||selected.key!==medicineCardKey)return;
   if(medicineCardDirty){msg($("prep-search-msg"),"warn","Pirmiausia išsaugok arba atmesk kortelės rankinius pakeitimus.");return;}
-  const db=loadM(),card=db.catalog[selected.key];if(!prepEligible(db,selected.key))return;
+  let db=loadM(),card=db.catalog[selected.key];if(!prepEligible(db,selected.key))return;
   if(card.preparationDescription?.record&&String(card.preparationDescription.record.id)!==String(selected.record.id)){
     msg($("prep-search-msg"),"err","Preparatas jau susietas su kitu registro įrašu. Pirmiausia patikrink tapatybę.");return;
   }
   if(Object.entries(db.catalog).some(([id,item])=>id!==selected.key&&String(item.preparationDescription?.record?.id)===String(selected.record.id))){
     msg($("prep-search-msg"),"err","Šis registro preparatas jau priskirtas kitai vietinei kortelei. Atsargų kortelės automatiškai nejungiamos.");return;
   }
-  if(!confirm("Priskirti „"+selected.record.name+"“ ("+selected.record.code+") preparatui „"+card.name+"“ ir perkelti oficialias išlaukas? Patikrink preparato tapatybę ir oficialų dokumentą."))return;
+  if(!confirm("Priskirti „"+selected.record.name+"“ ("+selected.record.code+") preparatui „"+card.name+"“? "+(selected.record.openData?"Esamos išlaukos nepakeičiamos; išlaukų tekstą tikrink oficialiame PDF.":"Perkeliamos oficialios išlaukos. Patikrink preparato tapatybę ir oficialų dokumentą.")))return;
+  if(selected.record.openData){
+    const button=$("prep-accept");if(button.disabled)return;button.disabled=true;
+    const before=prepRecordFingerprint(card);
+    try{const result=await prepOpenRegistrySave(selected.record);if(result?.ok!==true)throw Error("Netinkamas atsakymas");}
+    catch(e){msg($("prep-search-msg"),"err","Registro kortelė neišsaugota: "+prepSafeFailure(e));return;}
+    finally{button.disabled=false;}
+    db=loadM();card=db.catalog[selected.key];
+    if(prepCandidate!==selected||medicineCardKey!==selected.key||medicineCardDirty||!prepEligible(db,selected.key)||prepRecordFingerprint(card)!==before||Object.entries(db.catalog).some(([id,item])=>id!==selected.key&&String(item.preparationDescription?.record?.id)===String(selected.record.id))){
+      msg($("prep-search-msg"),"warn","Kortelė pasikeitė. Peržiūrėk ir patvirtink dar kartą.");return;
+    }
+  }
   const old=card.preparationDescription;
   // Viena atsekama ankstesnė kopija, be rekursyvaus istorijos didinimo.
   const unchanged=old?.record&&prepRecordFingerprint(old.record)===prepRecordFingerprint(selected.record);
@@ -294,16 +317,16 @@ $("prep-accept").onclick=()=>{
   const history=old?.history|| (old?.previous?[old.previous]:[]);
   if(!unchanged)history.push(previous);
   const version=unchanged?(old.version||"1"):String(Number(old?.version||0)+1);
-  card.preparationDescription={record:selected.record,checkedAt:new Date().toISOString(),source:prepSource(selected.record.id),version,history,documentHashes:unchanged?(old.documentHashes||{}):{}};
-  if(!unchanged||!old?.version){
+  card.preparationDescription={record:selected.record,checkedAt:new Date().toISOString(),source:selected.record.openData?.source||prepSource(selected.record.id),version,history,documentHashes:unchanged?(old.documentHashes||{}):{}};
+  if(!selected.record.openData&&(!unchanged||!old?.version)){
     card.withdrawalRules=prepRules(selected.record).map(r=>({...r,sourceVersion:version}));
     card.withdrawalConfirmations={};
   }
   card.updated_at=card.preparationDescription.checkedAt;
   try{persist(STORE_M,db);}catch(e){msg($("prep-search-msg"),"err","Nepavyko išsaugoti: "+e.message);return;}
   prepClearSearch();medicineCardDirty=false;renderMedicineCards(db);
-  msg($("prep-search-msg"),"ok","Oficialus aprašas, dokumentų nuorodos ir struktūrizuotos išlaukos išsaugotos. Likučiai ir gydymų istorija nepakeisti.");
-  if(typeof indexedDB!=="undefined"&&typeof prepAutoDownload==="function"){
+  msg($("prep-search-msg"),"ok",selected.record.openData?"VMVT kortelė išsaugota įrenginyje ir Cloudflare. Išlaukos nepakeistos; patikrink oficialų PDF.":"Oficialus aprašas, dokumentų nuorodos ir struktūrizuotos išlaukos išsaugotos. Likučiai ir gydymų istorija nepakeisti.");
+  if(!selected.record.openData&&typeof indexedDB!=="undefined"&&typeof prepAutoDownload==="function"){
     const currentKey=selected.key;
     prepAutoDownload(selected.record).then(({saved,failed})=>{
       if(currentKey!==medicineCardKey)return;

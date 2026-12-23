@@ -120,8 +120,8 @@ function renderMedicineCards(db=loadM()){
   $("med-card-name").textContent=`${card.name}${card.kind?" — "+card.kind:""}`;
   $("med-card-msg").textContent="";
   renderMedicineCardRules();
-  $("med-card-add-rule").disabled=!!card.preparationDescription?.record;
-  $("med-card-save").disabled=!!card.preparationDescription?.record;
+  $("med-card-add-rule").disabled=!!card.preparationDescription?.record&&!card.preparationDescription.record.openData;
+  $("med-card-save").disabled=!!card.preparationDescription?.record&&!card.preparationDescription.record.openData;
   renderMedicineCardDescription(card);
 
   const speciesOptions=$("t-withhold-species-options");
@@ -149,7 +149,7 @@ $("med-card-save").onclick=()=>{
   const box=$("med-card-msg"); box.textContent="";
   const db=loadM(), card=db.catalog[medicineCardKey];
   if(!card){msg(box,"err","Pasirink galiojančią preparato kortelę.");return;}
-  if(card.preparationDescription?.record){msg(box,"warn","Oficialios išlaukos keičiamos tik atnaujinant registro įrašą.");return;}
+  if(card.preparationDescription?.record&&!card.preparationDescription.record.openData){msg(box,"warn","Oficialios išlaukos keičiamos tik atnaujinant registro įrašą.");return;}
   const prepared=[];
   for(let i=0;i<medicineCardRules.length;i++){
     const rule=medicineCardRules[i];
