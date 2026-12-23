@@ -23,9 +23,6 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - uses: supabase/setup-cli@3c2f5e2ae34c34e428e8e206e2c4d21fa2d20fbf # v2.1.1
-        with:
-          version: latest
       - name: Deploy only the diagnostic function
         shell: bash
         env:
@@ -37,8 +34,20 @@ jobs:
             exit 1
           fi
           test -f supabase/functions/r2-registry-check/index.ts
-          if [[ ! -f supabase/config.toml && ! -f supabase/config.jsonc ]]; then
-            supabase init
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          # Deploy only the fixed diagnostic function. Never change SQL or secrets.
+          status=$(curl --silent --show-error --max-time 180 \
+            --output "$response" --write-out '%{http_code}' \
+            --request POST \
+            --url 'https://api.supabase.com/v1/projects/rywgcpjmivreklczzmpy/functions/deploy?slug=r2-registry-check' \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --form 'metadata={"name":"r2-registry-check","entrypoint_path":"index.ts","verify_jwt":true}' \
+            --form 'file=@supabase/functions/r2-registry-check/index.ts;filename=index.ts')
+          echo "Supabase deployment HTTP $status"
+          if [[ "$status" != 201 && "$status" != 200 ]]; then
+            echo 'Supabase rejected the deployment; no response body printed.' >&2
+            exit 1
           fi
-          # No database migrations, no pruning, no secret changes, no other functions.
-          supabase functions deploy r2-registry-check --remote=rywgcpjmivreklczzmpy --use-api
+          jq -e '.slug == "r2-registry-check" and .status == "ACTIVE" and .verify_jwt == true' "$response" > /dev/null
+          echo 'r2-registry-check deployed and ACTIVE; JWT verification enabled.'
