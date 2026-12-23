@@ -1,3 +1,13 @@
+## GitHub šalutinių šakų inventorizacija – 2026-12-24
+
+Palyginta su main prieš šį dokumentacijos commit. Nepaleistos šakos (unikalūs commit, ne įrodymas, kad visos funkcijos naujos):
+- preparatu-aprasai-2026-12-23: 11 pirmyn / 49 atgal. Python registro jungtis, BAT, preparatų aprašai, sąskaitos, gydymai, išlaukos, testai. Sena šaka; tikrinti funkcijų dubliavimą, nejungti aklai.
+- work/vmvt-direct-probe-20261224: 3 pirmyn / 4 atgal. VMVT tiesioginio ryšio diagnostika, Supabase funkcija, katalogo JS, workflow ir testai. Nebūtina paleisti, nes pasirinktas vietinis JSON.
+- work-offline-catalog-20261224: 3 pirmyn / 4 atgal. Prioritetas: vietinis JSON importas, IndexedDB, katalogo paieška, testai. Oficialus šaltinis https://data.gov.lt/datasets/5343/ ; failas Veterinariniai_vaistai_2026-12-24.json, 2361 įrašas. JSON neįtrauktas į commit. Ankstesni vietiniai testai pranešti kaip sėkmingi; reali naršyklė ir CI nepatvirtinti. Prieš perkeliant tikrinti skirtumus su main, išsaugoti naujausią dokumentaciją ir veikiančias funkcijas. Katalogas nėra automatiškai susietas su sandėlio kortelėmis.
+- Jau main istorijoje (0 unikalių commit): preparatu-integracija-2026-12-23, registro-diagnostika-2026-12-23, registro-korteles-20261223, supabase-bandymas-2026-12-23, supabase-pataisymas-2026-12-23, sync-snapshots-2026-12-23, work/cloud-backup-schedule-2026-12-23, work/full-cloud-backup-first-2026-12-23, work/r2-live-verification-2026-12-23, work/r2-storage-checks-ui-2026-12-23. Tai nepatvirtina funkcijų veikimo ar diegimo.
+- backup-* šakos yra ankstesnės būklės kopijos; jų netrinti ir nejungti kaip funkcijų.
+Šakų sąrašo pirmame puslapyje 26 šakos, likusio puslapio patikra dar neatlikta. Šiame etape tik dokumentacija, jokio šakų sujungimo ar programos kodo pakeitimo.
+
 # Naujausia darbo santrauka – 2026-12-24
 
 Repozitorija: https://github.com/vytautastverskis-sys/vvv (main). Ankstesnis GitHub tekstas žemiau išsaugotas visas; senesnius teiginius apie įgyvendinimą tikrinti pagal naujausią kodą.
