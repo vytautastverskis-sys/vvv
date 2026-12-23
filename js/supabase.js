@@ -1,5 +1,5 @@
 // Supabase prisijungimo ir sinchronizacijos modulis (vetas3.html)
-// Programos būsenos įkėlimas į app_state; reikalinga suderinama lentelės schema ir RLS. Duomenų parsiuntimo dar nėra.
+// Vienkryptis būsenos kopijų įkėlimas į vet_sync_snapshots; duomenų parsiuntimo dar nėra.
 (function () {
   const SUPABASE_URL = "https://rywgcpjmivreklczzmpy.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_Lw-AY-bhMOFjo46kf2eWqA_t_-oPcWf";
@@ -74,6 +74,35 @@
     }
     return raw;
   }
+  const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  function canonicalJson(value) {
+    if (Array.isArray(value)) return value.map(canonicalJson);
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalJson(value[key])]));
+    return value;
+  }
+  function sameJson(a,b) { return JSON.stringify(canonicalJson(a)) === JSON.stringify(canonicalJson(b)); }
+  async function insertSnapshot(item, user) {
+    const record = migrateLegacy(item);
+    if (record === null || typeof record !== "object")
+      throw new Error("Neteisingas vietinės kopijos turinys; įrašas paliktas eilėje.");
+    const payload = {
+      id: item.id, user_id: user.id, store_key: item.table,
+      payload: record, queued_at: item.queued_at
+    };
+    const { error } = await sb.from("vet_sync_snapshots").insert(payload);
+    if (!error) return;
+    if (error.code !== "23505") throw error;
+    // Galimas pakartojimas po nutrūkusio atsakymo: pašalinti tik įsitikinus, kad ta pati kopija jau yra.
+    const { data: existing, error: readError } = await sb.from("vet_sync_snapshots")
+      .select("id,user_id,store_key,payload,queued_at")
+      .eq("id", item.id).eq("user_id", user.id).maybeSingle();
+    if (readError) throw readError;
+    if (!existing || existing.user_id !== user.id || existing.store_key !== item.table ||
+        !sameJson(existing.payload, record) ||
+        Date.parse(existing.queued_at) !== Date.parse(item.queued_at))
+      throw new Error("Kopijos ID konfliktas; vietinė eilė nepakeista.");
+  }
   async function sendQueue(manual) {
     if (!navigator.onLine) { status("Debesis: nėra interneto; duomenys vietoje."); return; }
     const { data: sessionData, error: sessionError } = await sb.auth.getSession();
@@ -88,14 +117,22 @@
       } : item);
       saveQueue(q);
     }
+    // Senesni eilės elementai gali neturėti UUID ar laiko. Keičiamas tik esamo naudotojo siuntimo metaduomenų formatas.
+    let migrated = false;
+    q = q.map(item => {
+      if (!ALLOWED_STORES.has(item.table) || item.user_id !== user.id) return item;
+      if (UUID.test(String(item.id || "")) && Number.isFinite(Date.parse(item.queued_at))) return item;
+      migrated = true;
+      return { ...item, id: UUID.test(String(item.id || "")) ? item.id : crypto.randomUUID(),
+        queued_at: Number.isFinite(Date.parse(item.queued_at)) ? new Date(item.queued_at).toISOString() : new Date().toISOString() };
+    });
+    if (migrated) saveQueue(q);
     const eligible = q.filter(item => ALLOWED_STORES.has(item.table) && item.user_id === user.id && item.id);
     let errorText = "";
     for (const item of eligible) {
       if (activeUser?.id !== user.id) break;
       try {
-        const payload = { id: item.table, ...item.record, user_id: user.id };
-        const { error } = await sb.from("app_state").upsert(payload, { onConflict: "id" });
-        if (error) throw error;
+        await insertSnapshot(item, user);
         // Perskaitome Naujai: siuntimo metu pridėti įrašai išlieka.
         saveQueue(getQueue().filter(x => x.id !== item.id || x.user_id !== user.id));
       } catch (e) {
@@ -107,12 +144,12 @@
     if (activeUser?.id !== user.id) return;
     if (errorText) {
       status("Debesis: liko " + remaining.length + " – " + errorText);
-      if (manual) alert("Sinchronizavimo klaida: " + errorText + "\nVietiniai duomenys ir eilė išsaugoti. Patikrinkite app_state lentelės struktūrą ir prieigos taisykles.");
+      if (manual) alert("Sinchronizavimo klaida: " + errorText + "\nVietiniai duomenys ir eilė išsaugoti. Patikrinkite vet_sync_snapshots lentelės struktūrą ir prieigos taisykles.");
     } else if (remaining.length) {
       status("Debesis: liko " + remaining.length + " (nepatvirtinti arba kitos paskyros įrašai)");
     } else {
       localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
-      status("Debesis: " + user.email + " (sinchronizuota)");
+      status("Debesis: " + user.email + " (kopijos įkeltos)");
     }
   }
   async function syncNow(manual) {
