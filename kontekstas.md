@@ -1,3 +1,22 @@
+# Naujausia darbo santrauka – 2026-12-24
+
+Repozitorija: https://github.com/vytautastverskis-sys/vvv (main). Ankstesnis GitHub tekstas žemiau išsaugotas visas; senesnius teiginius apie įgyvendinimą tikrinti pagal naujausią kodą.
+
+## Patikrinta skaitant kodą (ne vykdymo bandymas)
+- js/annual-report.js: metinė antimikrobinių vaistų suvestinė yra paruošiamoji, atrenka tik kind=antibiotikas, skaito užpajamavimą ir gydymus, grupuoja pagal preparatą, sandėlį ir vienetą. Oficialios XLSX formos atitiktis nepatvirtinta; sunaudojimas ir perdavimas neatskirti. Registro duomenys imami iš preparationDescription.record.
+- js/app-core.js: 19 rūšių klasifikacijoje sumaišyta farmakologinė grupė, receptinis statusas ir apskaitos kategorija. Vietiniai duomenys saugomi localStorage; persistMany turi vietinio atkūrimo mechanizmą, tačiau debesies sinchronizavimo atomiškumas nepatikrintas.
+- js/treatments.js: diagnozė laisvu tekstu, išlaukų taisyklės kopijuojamos į gydymą; nežinoma atskiriama nuo nulio. Aktyvių išlaukų sąrašas remiasi planuojama paskutine doze, todėl gali per anksti nustoti rodyti nepatvirtintą kursą. Faktinio kurso užbaigimo mechanizmas šiame kode nepatvirtintas. Partijų pasirinkimas tikrina likutį ir savininką, tačiau nefiltruoja pagal galiojimo datą.
+- js/preparation-open-registry.js: Supabase funkcija vmvt-open-registry, oficialios ES kortelės nuoroda, rankinis PDF įkėlimas po naudotojo patvirtinimo, privatus debesies archyvas pagal versiją, vietinė dokumentų kopija. Automatinis PDF gavimas ir realus R2 veikimas šiuo etapu nepatikrinti.
+
+## Infrastruktūros perdavimas
+Supabase ir Cloudflare R2 integracija pradėta. Ankstesnė R2 patikra rodė 403, VMVT tiesioginis ryšys CORS / serverio 403. Vėliau pranešta apie sėkmingą ribotų vet-registry raktų paruošimo workflow, bet realus naudotojo pakartotinis bandymas nepatvirtintas. Atsarginio kibiro jurisdikcijos patikros workflow 43b16cf nepavyko su HTTP 400 kuriant laikiną metaduomenų raktą; tai neįrodo kibiro nebuvimo. Patikrinti faktinius kibirus, jurisdikciją, endpoint ir atsarginių kopijų atkūrimą. Ankstesni pokalbyje atskleisti administravimo raktai turi būti atšaukti; jų neperkelti į dokumentus ar kodą. PDF laikyti atskirai nuo apskaitos duomenų. Sinchronizavimo ir atsarginių kopijų veikimo nelaikyti įrodytu be testų.
+
+## Darbo žurnalas
+2026-12-24: atlikta dalinė statinė kodo peržiūra. Faktinių Vytui priklausančių sandėlio ir gydymo įrašų neturėta, registro failo Veterinariniai_vaistai_2026-12-24.json pilnas sutikrinimas nepatvirtintas. Konkrečių vaistų klaidų sąrašas dar nesudarytas. Programos kodas nekeistas. Nauji darbai aprašyti readme.txt; teisiniai klausimai atskirti funkcijų apraše. Tęsti nuo duomenų sutikrinimo, ne nuo aklo perrašymo.
+
+
+---
+
 # Veterinarinė programėlė. Darbo perdavimas kitam DI
 
 2026-12-22 · Savarankiška konteksto kopija
