@@ -448,6 +448,14 @@
         <div id="r2-storage-status" role="status" aria-live="polite"></div>
       </div>
       <div style="margin-top:14px">
+        <div class="row">
+          <button type="button" class="sec" id="cloud-backup-create">Sukurti pirmą debesies kopiją</button>
+          <button type="button" class="sec" id="cloud-backup-download">Atsisiųsti debesies kopiją</button>
+        </div>
+        <p class="mut" style="margin:6px 0">Pirmoji pilna kopija į Cloudflare. Nekeičia esamų duomenų ir neperrašo ankstesnės kopijos.</p>
+        <div id="cloud-backup-status" role="status" aria-live="polite"></div>
+      </div>
+      <div style="margin-top:14px">
         <label for="restore-file"><b>Atkurti duomenis iš JSON kopijos</b></label>
         <input id="restore-file" type="file" accept=".json,application/json" style="display:block;margin-top:6px">
         <div id="restore-msg"></div>
@@ -494,5 +502,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js"></script>
 <script src="js/r2-storage-checks.js"></script>
+<script src="js/cloud-backup.js"></script>
 </body>
 </html>
