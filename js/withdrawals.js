@@ -54,7 +54,8 @@ function matchingWithdrawalRules(card, species, route){
       duration: rule.duration === null || rule.duration === "" || rule.duration === undefined ? null : Number(rule.duration),
       unit: rule.unit === "hours" ? "hours" : "days",
       source: rule.source === "registry" ? "registry" : "manual",
-      sourceReference: String(rule.sourceReference || "")
+      sourceReference: String(rule.sourceReference || ""),
+      registryNote: String(rule.registryNote || "")
     }));
 }
 
