@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Create narrowly scoped R2 credentials, test and configure Supabase
+      - name: Create and verify registry credentials only
         env:
           CLOUDFLARE_SETUP_TOKEN: ${{ secrets.CLOUDFLARE_SETUP_TOKEN }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -32,7 +32,7 @@ jobs:
           SB = "https://api.supabase.com/v1/projects/rywgcpjmivreklczzmpy/secrets"
           ENDPOINT = f"https://{ACCOUNT}.eu.r2.cloudflarestorage.com"
           GROUP = "2efd5506f9c8494dacb1fa10a3e7d5b6"
-          BUCKETS = {"vet-registry": "R2_REGISTRY", "vet-backups": "R2_BACKUPS"}
+          BUCKETS = {"vet-registry": "R2_REGISTRY"}
           RUN = os.environ.get("GITHUB_RUN_ID", "local")
           ATTEMPT = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
           if not re.fullmatch(r"[0-9]+", RUN) or not re.fullmatch(r"[0-9]+", ATTEMPT):
@@ -163,11 +163,11 @@ jobs:
                   config += [{"name": prefix + "_ACCESS_KEY_ID", "value": key_id},
                              {"name": prefix + "_SECRET_ACCESS_KEY", "value": secret}]
               config.append({"name": "R2_ENDPOINT", "value": ENDPOINT})
-              # This is the only project mutation: set the five named R2 secrets after both tests pass.
+              # This is the only project mutation: set the three named registry R2 secrets after the registry test passes.
               # Uncertain outcomes must never revoke credentials that may already be in use.
               keep = True
               code, _ = api("POST", SB, SB_TOKEN, config)
-              print("Supabase update only five R2 secrets HTTP", code, flush=True)
+              print("Supabase update only three registry R2 secrets HTTP", code, flush=True)
               if code in (400,401,403,404,422):
                   keep = False
                   raise RuntimeError("Supabase rejected R2 secret write")
@@ -177,7 +177,7 @@ jobs:
               wanted = {item["name"] for item in config}
               if code != 200 or not isinstance(records, list) or not wanted.issubset({r.get("name") for r in records if isinstance(r,dict)}):
                   raise RuntimeError("R2 secrets saved but verification inconclusive; keep created tokens")
-              print("Both EU R2 buckets verified; five runtime secrets saved in Supabase.", flush=True)
+              print("EU registry R2 bucket verified; three runtime secrets saved in Supabase.", flush=True)
           except RuntimeError as err:
               print(str(err), flush=True)
               sys.exit(1)
