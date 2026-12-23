@@ -1,0 +1,98 @@
+# Papildymas – 2026-12-24: registras, ataskaitos ir išlaukos
+
+**Statusas: statinė kodo peržiūra, ne teisinė patikra.** Naujausių teisės aktų redakcijos, punktai ir įsigaliojimo datos šiame etape nepatikrinti. Ankstesnės nuorodos ir užduotys išsaugotos žemiau.
+
+- Metinė antimikrobinių vaistų ataskaita: patikrinti VMVT B1-457 aktualią redakciją, 6 priedą, oficialią XLSX formą ir jos pildymo instrukciją. Nustatyti privalomą preparatų apimtį, kiekio vienetus, įsigijimo, faktinio naudojimo ir perdavimo atskyrimą. Dabartinis js/annual-report.js tik paruošiamoji suvestinė, ne patvirtinta oficiali ataskaita.
+- Registro šaltiniai: oficialus VMVT registras ir ES veterinarinių vaistų duomenų bazė https://medicines.health.europa.eu/veterinary/lt . Patikrinti duomenų aktualumą, preparato tapatybę, registracijos būseną, oficialią charakteristikų santrauką, rūšį, vartojimo būdą, produkciją ir išlauką. Nepainioti registracijos statuso, ATCvet ir receptinio statuso. PDF naudotojo patvirtinimas nėra automatinė dokumento autentiškumo patikra.
+- Išlaukos: saugos sprendimas – planuojama paskutinė dozė nėra faktinė. Nežinoma reikšmė nėra nulis; draudimas nėra nulis. Patikrinti Reglamento (ES) 2019/6 aktualias nuostatas, įskaitant išlauką naudojant ne pagal registracijos sąlygas, ir nacionalinius reikalavimus. Neįrašyti konkrečių teisinių terminų nepatikrinus oficialios redakcijos.
+- Bandymų scenarijai: neteisingai klasifikuotas antibiotikas; vienodo pavadinimo skirtingo stiprumo vaistai; pasikeitusi registracija; trūkstama išlauka; 0 val. išlauka; draudimas pienui; užsitęsęs kursas; keli vaistai skirtingomis paskutinėmis dozėmis; kursas per metų ribą; perduotas ir faktiškai sunaudotas kiekis. Visi šie bandymai dar neatlikti.
+- Duomenų apsauga: raktų neįtraukti į dokumentus, viešą kodą ar klientų eksportus; patikrinti prieigos izoliaciją ir atsarginių kopijų atkūrimą. Teisinį saugojimo terminą tikrinti atskirai nuo techninio kopijų rotacijos grafiko.
+
+---
+
+# Veterinarijos programos funkcijos ir teisės aktai
+
+2026-12-21 · Papildyta versija · Skirta veterinarijos gydytojui ir programuotojui
+
+## 1. Gydymo patvirtinimas ir vaistų nurašymas
+
+**Tikslas.** Gydytojas vieną kartą įveda gydymą ir prieš patvirtindamas mato, kiek vaisto bus nurašyta ir iš kurio sandėlio.
+
+**Būsena.** Pagal „kontekstas.md“ 5 skyrių programa jau rodo peržiūrą ir po patvirtinimo mažina likutį. Toliau aprašytas vieno mygtuko veikimas yra sutartas pakeitimas. Įprastam gydymui jis pakeičia ankstesnę varnelės ir mygtuko taisyklę. Programos kodas netikrintas.
+
+### Ką mato gydytojas
+
+1. Įvedus dozę, dažnį ir trukmę, programa apskaičiuoja kurso kiekį. Jei dozė kinta arba trūksta duomenų, programa paprašo patikslinti kiekį.
+2. Peržiūroje prie kiekvieno vaisto matyti sandėlis, partija ir siūlomas nurašyti kiekis. Pavyzdžiui, „20 ml kartą per dieną × 5 dienos = 100 ml. Iš mano sandėlio bus nurašyta 100 ml.“
+3. Mygtuku „Patvirtinti gydymą ir nurašyti“ gydytojas patvirtina, kad rodomą kiekį jau panaudojo arba perdavė laikytojui. Įprastu atveju nereikia varnelės ar pakartotinai įvesti kiekio. Vien kurso apskaičiavimas likučio nekeičia.
+
+### Papildomos parinktys prieš patvirtinimą
+
+Skiltis paprastai suskleista. Žemiau pateikti siūlomi pasirinkimai, kuriuos dar reikia suderinti.
+
+| Situacija | Veiksmas | Pokytis veterinaro sandėlyje |
+|---|---|---|
+| Suleista 20 ml, likę 80 ml perduoti laikytojui | Patvirtinti visą kiekį | −100 ml vieną kartą |
+| Suleista 20 ml, likę 80 ml tebėra pas gydytoją | „Keisti nurašomą kiekį“ → 20 ml | −20 ml, paskirtas kursas lieka 100 ml |
+| Tik išrašytas receptas vaistinei | „Tik receptas“ → „Išsaugoti be nurašymo“ | 0 ml |
+| Naudojami ūkio vaistai | Pasirinkti to paties ūkio sandėlį | 0 ml, mažėja tik ūkio likutis |
+
+Jei vaistas jau pažymėtas kaip įsigyjamas vaistinėje pagal receptą, nurašymo iš veterinaro sandėlio nesiūlyti. Narkotiniams vaistams palikti atskirą patvirtinimo eilę. Gydymo patvirtinimas negali jų nurašyti anksčiau laiko.
+
+### Teisės aktas ir jo taikymo ribos
+
+[VMVT direktoriaus įsakymas Nr. B1-457, suvestinė redakcija nuo 2024-11-14](https://e-tar.lt/rs/actualedition/TAR.6BBBF9F95FF8/HHWOnzCMGj/format/ISO_PDF) · [Redakcijų sąrašas](https://www.e-tar.lt/portal/lt/legalActEditions/TAR.6BBBF9F95FF8)
+
+| Nuostata | Ką ji nustato |
+|---|---|
+| Reikalavimų 43.9 punktas | Gydytojas gali palikti laikytojui tęsti gydymą tik tiek vaisto, kiek reikia kursui, jei pats tą vaistą naudojo teikdamas paslaugą. Vaisto su nuoroda „tik veterinarijos gydytojui“ perduoti negalima. Būtina pateikti naudojimo informaciją ir pakuotės lapelį arba jo kopiją. |
+| 4 priedo 16 punktas | Ambulatorinio žurnalo 11 skiltyje registruojamas paskirtas gydymas, įskaitant vaistus, dozes, dažnį ir kursą. Kai gydoma laikytojo pagal receptą įsigytais vaistais, prieš pavadinimą rašoma „Rp.:“. |
+| 4 priedo 25 ir 26 punktai | Vaistų žurnalo 6 skiltyje pagal ambulatorinį žurnalą per 3 dienas po mėnesio pabaigos įrašomas per mėnesį sunaudotas kiekis. 7 skiltyje rodomas mėnesio pabaigos likutis. |
+
+**Programos sprendimas.** Vienas mygtukas ir automatinis kurso skaičiavimas pasirinkti darbo patogumui. Gydytojo sandėlio likutis sumažėja tiek, kiek vaisto iš jo faktiškai išduota gydymui arba panaudota. Bendras kiekis savaime neparodo, kiek dozių jau suleista gyvūnui.
+
+**Atviras apskaitos klausimas.** Minėti punktai tiesiogiai nenustato, ar perduotą, dar nesunaudotą kiekį įrašyti į 6 skiltį perdavimo mėnesį. Prieš automatizuojant šį atvejį gauti VMVT išaiškinimą. Konkretus pavyzdys – gruodžio 31 d. gydytojas suleido 20 ml ir paliko 80 ml sausio 1–4 d. Kiek įrašyti gruodžio mėnesio 6 skiltyje ir kaip suderinti 7 skilties likutį?
+
+### Patikra po programavimo
+
+- Atšaukus peržiūrą likutis nekinta.
+- Jei iš 150 ml patvirtinta 100 ml, lieka 50 ml. Pakartotinis paspaudimas ar vėlesnis dozės registravimas to paties kiekio dar kartą nenurašo.
+- Vaistui „tik veterinarijos gydytojui“ nesiūloma perduoti likusio kurso. Jei suleista tik pirma dozė, patvirtinamas tik jos kiekis.
+- Nurašymas keičia tik pasirinkto sandėlio ir partijos likutį.
+
+## 2. Narkotinių vaistų nurašymas
+
+**Sutarta programos veikimo tvarka.** Du patvirtinimai yra programos sprendimas. Programos kodas netikrintas.
+
+1. Gydytojas vieną kartą patvirtina balsu arba tekstu įvestą gydymą. Įprasti vaistai nurašomi pagal 1 skyrių. Narkotinio vaisto eilutė perkeliama į laukiančių nurašymų sąrašą. Likutis nesikeičia, laukiantis kiekis rodomas atskirai.
+2. Narkotinių vaistų žurnale gydytojas peržiūri vaistą, partiją ir kiekį. Tik atskirai patvirtinus nurašymą, konkrečios partijos likutis sumažėja vieną kartą. Eilutė pašalinama iš laukiančių sąrašo.
+3. Jei gydytojas sprendimą atideda, eilutė lieka laukti. Jei nurašymą atmeta, gydymo įraše taisoma tik atmesto vaisto eilutė. Patikrinus faktinį sunaudojimą ir pataisius eilutę, tik ji vėl pateikiama žurnale patvirtinti. Kiti nurašymai lieka galioti.
+
+**Bandymas.** Viename gydyme įvesti įprastą ir narkotinį vaistą. Atmesti narkotinio vaisto nurašymą, pataisyti kiekį ir patvirtinti iš naujo. Patikrinti, kad įprastas vaistas nurašytas tik pirmame etape, o narkotinis tik pagal pataisytą kiekį antrame etape. Pakartotinis paspaudimas likučio nekeičia.
+
+## 3. Teisės aktų patikrų grafikas
+
+Siūlomas vidaus darbo grafikas taikomas visiems šio dokumento skyriams. Už patikrą atsakingas peržiūrą atliekantis asmuo. Automatinės patikros nesuplanuotos.
+
+| Kada | Ką patikrinti |
+|---|---|
+| Kas mėnesį pirmą darbo dieną, pradedant 2027 m. sausį | E. TAR patikrinti galiojančias ir jau paskelbtas būsimas redakcijas, įsigaliojimo datas bei priedus. Peržiūrėti aktualius VMVT ir SAM išaiškinimus. |
+| Kas pusmetį, sausį ir liepą | Palyginti visus apraše nurodytus punktus, žurnalų formas, apskaitos ir ataskaitų terminus su oficialiais šaltiniais. Peržiūrėti neatsakytus klausimus ir programos bandymus. |
+| Paskelbus aktualų pakeitimą | Nelaukiant pusmečio nustatyti paveiktas funkcijas, iki įsigaliojimo suplanuoti pataisas ir patikrinti jas prieš naudojant naują tvarką. |
+
+### Pirmoji patikra
+
+- **Iki 2026-12-31.** Sutikrinti SAM įsakymo Nr. V-753 redakcijas ir [2026-12-01 pakeitimą Nr. V-1099](https://www.e-tar.lt/portal/lt/legalAct/f358f2b1ed5211f1a00ce3714d8fe201). Atskirai nustatyti, kurios nuostatos taikomos nuo 2027-01-01 ir kurios nuo 2027-03-01. Patikrinti žurnalo formą, įrašo laiką, taisymų tvarką ir ataskaitas. Įvertinti, kaip registruoti faktinį sunaudojimą, kol programoje laukiama patvirtinimo.
+- **Per sausio peržiūrą.** Patikrinti 1 skyriuje nurodytus B1-457 punktus, ypač ar terminas skaičiuojamas kalendorinėmis ar darbo dienomis. Atskirai pažymėti, ar gautas VMVT atsakymas dėl laikytojui perduoto kiekio.
+
+### Patikrų žurnalas
+
+Po kiekvienos patikros pridėti eilutę, net jei pakeitimų nerasta. Jei šaltinio nepavyko atverti, pažymėti, kas liko nepatikrinta.
+
+| Data | Šaltinis, redakcija ir punktas | Rezultatas | Paveikta funkcija ir veiksmas | Kita patikra |
+|---|---|---|---|---|
+| 2026-12-21 | SAM V-753, pakeitimas V-1099 | Rasta oficiali pakeitimo nuoroda. Punktų ir priedų patikra dar neatlikta. | Narkotinių vaistų žurnalas ir nurašymas. Atlikti pirmąją patikrą. | Iki 2026-12-31 |
+
+## Kitų funkcijų aprašymo šablonas
+
+Kiekvienai funkcijai nurodyti tikslą, dabartinį veikimą, sutartus pakeitimus, išimtis ir patikros pavyzdį. Prie teisinių reikalavimų pridėti oficialią nuorodą, redakcijos datą ir konkretų punktą. Atskirai pažymėti darbo patogumui priimtus sprendimus ir neatsakytus klausimus.
