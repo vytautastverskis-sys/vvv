@@ -455,6 +455,20 @@
         <p class="mut" style="margin:6px 0">Pirmoji pilna kopija į Cloudflare. Nekeičia esamų duomenų ir neperrašo ankstesnės kopijos.</p>
         <div id="cloud-backup-status" role="status" aria-live="polite"></div>
       </div>
+      <details style="margin-top:14px" id="auto-backup-panel">
+        <summary><b>Automatinės debesies kopijos</b></summary>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="sec" id="auto-backup-enable">Įjungti šiame įrenginyje</button>
+          <button type="button" class="sec" id="auto-backup-pause">Sustabdyti</button>
+          <button type="button" class="sec" id="auto-backup-run">Patikrinti dabar</button>
+        </div>
+        <p class="mut" style="margin:6px 0">Tik pagrindiniame įrenginyje, kai programėlė atidaryta ir yra internetas.</p>
+        <div id="auto-backup-status" role="status" aria-live="polite"></div>
+        <div class="row">
+          <select id="auto-backup-version" aria-label="Debesies kopija"><option value="">Pasirinkti kopiją</option></select>
+          <button type="button" class="sec" id="auto-backup-download">Atsisiųsti</button>
+        </div>
+      </details>
       <div style="margin-top:14px">
         <label for="restore-file"><b>Atkurti duomenis iš JSON kopijos</b></label>
         <input id="restore-file" type="file" accept=".json,application/json" style="display:block;margin-top:6px">
@@ -503,5 +517,6 @@
 <script src="js/supabase.js"></script>
 <script src="js/r2-storage-checks.js"></script>
 <script src="js/cloud-backup.js"></script>
+<script src="js/auto-backup.js"></script>
 </body>
 </html>
