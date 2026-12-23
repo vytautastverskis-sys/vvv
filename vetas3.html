@@ -435,12 +435,17 @@
 
     <section class="card">
       <h2>Atsarginė kopija ir valymas</h2>
-      <p class="mut" style="margin-top:0">Duomenys saugomi tik šioje naršyklėje ir šiame kompiuteryje. Kartais atsisiųsk kopiją, nes išvalius naršyklės duomenis viskas dingtų.</p>
+      <p class="mut" style="margin-top:0">Duomenys pirmiausia saugomi šioje naršyklėje. Atsisiųsk JSON kopiją, kad galėtum atkurti duomenis išvalius naršyklės saugyklą.</p>
       <div class="row">
         <button type="button" class="sec" id="dl">Atsisiųsti atsarginę kopiją</button>
         <button type="button" class="danger" id="wipeA">Ištrinti gyvulių sąrašą</button>
         <button type="button" class="danger" id="wipeM">Ištrinti vaistus</button>
         <button type="button" class="danger" id="wipeT">Ištrinti gydymus</button>
+      </div>
+      <div style="margin-top:14px">
+        <button type="button" class="sec" id="r2-storage-check">Patikrinti debesies saugyklas</button>
+        <p class="mut" style="margin:6px 0">Tik ryšio bandymas. Apskaitos kopija nekuriama.</p>
+        <div id="r2-storage-status" role="status" aria-live="polite"></div>
       </div>
       <div style="margin-top:14px">
         <label for="restore-file"><b>Atkurti duomenis iš JSON kopijos</b></label>
@@ -488,5 +493,6 @@
 <script src="js/annual-report.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js"></script>
+<script src="js/r2-storage-checks.js"></script>
 </body>
 </html>
