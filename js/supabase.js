@@ -1,5 +1,5 @@
 // Supabase prisijungimo ir sinchronizacijos modulis (vetas3.html)
-// Kopijų įkėlimas: reikalinga supabase/sync_snapshots.sql schema ir patikrinta RLS. Duomenų parsiuntimo dar nėra.
+// Programos būsenos įkėlimas į app_state; reikalinga suderinama lentelės schema ir RLS. Duomenų parsiuntimo dar nėra.
 (function () {
   const SUPABASE_URL = "https://rywgcpjmivreklczzmpy.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_Lw-AY-bhMOFjo46kf2eWqA_t_-oPcWf";
@@ -93,15 +93,9 @@
     for (const item of eligible) {
       if (activeUser?.id !== user.id) break;
       try {
-        const payload = {
-          id: item.id, user_id: user.id, store_key: item.table,
-          payload: migrateLegacy(item), queued_at: item.queued_at || new Date().toISOString()
-        };
-        // Nekeičiame jau įrašytų kopijų; pakartojus užklausą nedubliuojame.
-        const { error } = await sb.from("vet_sync_snapshots").upsert(payload, { onConflict: "id", ignoreDuplicates: true });
+        const payload = { id: item.table, ...item.record, user_id: user.id };
+        const { error } = await sb.from("app_state").upsert(payload, { onConflict: "id" });
         if (error) throw error;
-        const result = await sb.from("vet_sync_snapshots").select("id").eq("id", item.id).eq("user_id", user.id).maybeSingle();
-        if (result.error || !result.data) throw result.error || new Error("Serveris nepatvirtino kopijos.");
         // Perskaitome Naujai: siuntimo metu pridėti įrašai išlieka.
         saveQueue(getQueue().filter(x => x.id !== item.id || x.user_id !== user.id));
       } catch (e) {
@@ -113,12 +107,12 @@
     if (activeUser?.id !== user.id) return;
     if (errorText) {
       status("Debesis: liko " + remaining.length + " – " + errorText);
-      if (manual) alert("Sinchronizavimo klaida: " + errorText + "\nVietiniai duomenys ir eilė išsaugoti. Jei lentelė nerasta, įvykdykite supabase/sync_snapshots.sql.");
+      if (manual) alert("Sinchronizavimo klaida: " + errorText + "\nVietiniai duomenys ir eilė išsaugoti. Patikrinkite app_state lentelės struktūrą ir prieigos taisykles.");
     } else if (remaining.length) {
       status("Debesis: liko " + remaining.length + " (nepatvirtinti arba kitos paskyros įrašai)");
     } else {
       localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
-      status("Debesis: " + user.email + " (kopijos išsiųstos)");
+      status("Debesis: " + user.email + " (sinchronizuota)");
     }
   }
   async function syncNow(manual) {
