@@ -1,0 +1,87 @@
+"use strict";
+
+function currentLocalTimeValue(){
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+}
+
+function localDateTimeToIso(date, time){
+  if(!date || !time) return "";
+  const value = new Date(`${date}T${time}`);
+  return Number.isNaN(value.valueOf()) ? "" : value.toISOString();
+}
+
+function localDateTimeInputToIso(value){
+  if(!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf()) ? "" : date.toISOString();
+}
+
+function isoToLocalDateTime(value){
+  if(!value) return "";
+  const date = new Date(value);
+  if(Number.isNaN(date.valueOf())) return "";
+  const pad = n => String(n).padStart(2,"0");
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function plannedLastDoseAt(firstDoseAt, courseDays, intervalHours){
+  const start = new Date(firstDoseAt);
+  const days = Number(courseDays), interval = Number(intervalHours);
+  if(Number.isNaN(start.valueOf()) || !Number.isSafeInteger(days) || days < 1 || !Number.isFinite(interval) || interval <= 0) return "";
+  const doseCount = Math.ceil((days * 24) / interval - 1e-9);
+  const lastDoseTime=start.getTime()+(doseCount-1)*interval*60*60*1000;
+  if(!Number.isSafeInteger(doseCount)||!Number.isFinite(lastDoseTime)||Math.abs(lastDoseTime)>8640000000000000) return "";
+  return new Date(lastDoseTime).toISOString();
+}
+
+function normalizeWithdrawalMatch(value){
+  return String(value || "").trim().replace(/\s+/g," ").toLowerCase();
+}
+
+function matchingWithdrawalRules(card, species, route){
+  if(!card || !Array.isArray(card.withdrawalRules)) return [];
+  const speciesKey = normalizeWithdrawalMatch(species), routeKey = normalizeWithdrawalMatch(route);
+  if(!speciesKey || !routeKey) return [];
+  return card.withdrawalRules
+    .filter(rule => normalizeWithdrawalMatch(rule.species) === speciesKey
+      && normalizeWithdrawalMatch(rule.route) === routeKey)
+    .map(rule => ({
+      id: rule.id || "",
+      species: String(rule.species || ""),
+      route: String(rule.route || ""),
+      production: String(rule.production || ""),
+      duration: rule.duration === null || rule.duration === "" || rule.duration === undefined ? null : Number(rule.duration),
+      unit: rule.unit === "hours" ? "hours" : "days",
+      source: rule.source === "registry" ? "registry" : "manual",
+      sourceReference: String(rule.sourceReference || "")
+    }));
+}
+
+function hasKnownWithdrawalDuration(rule){
+  if(!rule || rule.duration===null || rule.duration===undefined) return false;
+  if(typeof rule.duration==="string"&&!rule.duration.trim()) return false;
+  const duration=Number(rule.duration);
+  return Number.isFinite(duration)&&duration>=0;
+}
+
+function withdrawalEndAt(lastDoseAt, rule){
+  const lastDose = new Date(lastDoseAt);
+  const duration = rule && rule.duration;
+  if(Number.isNaN(lastDose.valueOf()) || !hasKnownWithdrawalDuration(rule)) return "";
+  if(rule.unit !== "hours" && rule.unit !== "days") return "";
+  const hours = Number(duration) * (rule.unit === "days" ? 24 : 1);
+  const endTime=lastDose.getTime()+hours*60*60*1000;
+  if(!Number.isFinite(endTime)||Math.abs(endTime)>8640000000000000) return "";
+  return new Date(endTime).toISOString();
+}
+
+function formatWithdrawalDateTime(value){
+  if(!value) return "nežinoma";
+  const date = new Date(value);
+  if(Number.isNaN(date.valueOf())) return "nežinoma";
+  return new Intl.DateTimeFormat("lt-LT", {
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit"
+  }).format(date);
+}

@@ -1,0 +1,71 @@
+TESTINIAI PRIEŠTARINGŲ VEIKSMŲ SCENARIJAI
+
+Naudoti tik sintetinius duomenis ir atskirą testavimo naršyklę. Nenaudoti tikrų ūkio, gyvulių, sąskaitų ar vaistų likučių duomenų.
+
+1. Du gydymai varžosi dėl to paties likučio
+
+Pradinė būsena:
+- TEST preparato TEST-PARTIJA likutis: 5 ml.
+- TEST gyvulys A ir TEST gyvulys B.
+
+Veiksmai:
+1. Dviejose naršyklės kortelėse paruošti skirtingus gydymus, kiekvienam pasirinkus 4 ml.
+2. Pirmoje kortelėje patvirtinti gydymą.
+3. Antroje kortelėje bandyti patvirtinti gydymą su pasenusiu likučiu.
+
+Tikėtinas rezultatas:
+- Pirmas gydymas išsaugomas, likutis tampa 1 ml.
+- Antras patvirtinimas sustabdomas, nes laisvo likučio nepakanka.
+- Likutis netampa neigiamas ir vaistas nenurašomas antrą kartą.
+
+2. Tas pats narkotinio vaisto nurašymas patvirtinamas dviejuose languose
+
+Pradinė būsena:
+- TEST narkotinio preparato TEST-PARTIJA likutis: 5 ml.
+- Yra vienas gydymo įrašas, kurio narkotinio vaisto 2 ml nurašymas laukia patvirtinimo.
+
+Veiksmai:
+1. Atidaryti tą patį laukiantį nurašymą dviejuose languose.
+2. Pirmajame lange patvirtinti nurašymą.
+3. Antrajame lange pabandyti patvirtinti tą patį įrašą dar kartą.
+
+Tikėtinas rezultatas:
+- Pirmas patvirtinimas sėkmingas; fizinis likutis sumažėja tik vieną kartą iki 3 ml.
+- Antras patvirtinimas sustabdomas, nes įrašas jau pasikeitė.
+- Nurašymų žurnale lieka vienas nurašymo judėjimas.
+
+3. Pataisoma tik viena narkotinio vaisto eilutė
+
+Pradinė būsena:
+- TEST paprasto preparato likutis: 10 ml.
+- Du TEST narkotiniai preparatai: atitinkamai 5 ml ir 4 ml.
+- Viename gydymo įraše yra 3 ml paprasto vaisto ir po 2 ml kiekvieno narkotinio vaisto.
+
+Veiksmai:
+1. Patvirtinti gydymą.
+2. Patikrinti, kad paprastas vaistas nurašytas, o abu narkotiniai kiekiai tik rezervuoti.
+3. Prie pirmojo narkotinio įrašo pasirinkti „Nepatvirtinti“.
+4. Pataisyti tik tos eilutės kiekį iki 1 ml ir grąžinti ją atskiram patvirtinimui.
+5. Patvirtinti pirmąjį, tada atskirai antrąjį narkotinį vaistą.
+
+Tikėtinas rezultatas:
+- Paprastas vaistas nurašomas vieną kartą; taisant narkotinį vaistą jo nurašymas nekartojamas.
+- Pataisytas pirmasis narkotinis kiekis rezervuojamas iš naujo ir nurašomas vieną kartą.
+- Antrojo narkotinio įrašo kiekis ir būsena nepasikeičia, kol jis atskirai nepatvirtinamas.
+
+4. Patvirtinto nurašymo atšaukimas
+
+Pradinė būsena:
+- Du atskiri, jau galutinai patvirtinti TEST narkotinių vaistų nurašymai.
+- Užrašyti kiekvienos partijos likučiai po nurašymo.
+
+Veiksmai:
+1. Pirmą nurašymą atšaukti, pasirinkus „Vaistas nepanaudotas“ ir įrašius priežastį.
+2. Antrą nurašymą atšaukti, pasirinkus „Vaistas panaudotas“ ir įrašius priežastį.
+3. Patikrinti abu įrašus nurašymų lape ir narkotinių vaistų žurnale.
+
+Tikėtinas rezultatas:
+- Abu pirminiai nurašymo įrašai išlieka, o nurašymų lape jų būsena yra „Atšauktas“.
+- Nepanaudoto vaisto kiekis grąžinamas į likutį ir aiškiai matoma priežastis, data bei naudotojas.
+- Panaudoto vaisto kiekis į likutį negrąžinamas; atšaukimas ir jo priežastis vis tiek matomi.
+- Pakartotinis atšaukimas negali antrą kartą pakeisti likučio.

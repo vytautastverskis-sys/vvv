@@ -1,0 +1,375 @@
+"use strict";
+const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const STORE_A = "vet_gyvuliai_v1", STORE_M = "vet_vaistai_v1", STORE_T = "vet_gydymai_v1", STORE_N = "vet_narkotiniai_v1", STORE_SUP = "vet_tiekejai_v1", KEYSTORE = "vet_api_key", VETSTORE = "vet_doctor_name";
+const MODEL = "claude-sonnet-5-5";
+const VET_OWNER = "vet";
+
+const KINDS = [
+  "antibiotikas",
+  "vakcina",
+  "psichotropinis",
+  "narkotinis",
+  "hormoninis",
+  "antiparazitinis (receptinis)",
+  "receptinis",
+  "antiparazitinis (nereceptinis)",
+  "nereceptinis",
+  "dezinfekcinis / biocidas",
+  "rodenticidas (nuo graužikų)",
+  "insekticidas (nuo vabzdžių)",
+  "papildas / mineralai",
+  "nagų priežiūra",
+  "reprodukcija / sėklinimas",
+  "diagnostika / testai",
+  "ženklinimas",
+  "priemonė",
+  "įranga / instrumentas"
+];
+const STRICT_KINDS = new Set([
+  "antibiotikas",
+  "vakcina",
+  "psichotropinis",
+  "narkotinis",
+  "hormoninis",
+  "antiparazitinis (receptinis)",
+  "receptinis"
+]);
+
+const RX_KINDS = new Set(["antibiotikas","vakcina","psichotropinis","hormoninis","antiparazitinis (receptinis)","receptinis"]);
+const OTC_KINDS = new Set(["nereceptinis","antiparazitinis (nereceptinis)","antiparazitinis"]);
+const GROUPS = [
+  { id: "all", label: "Visi", title: "Visos prekės ir vaistai", kinds: null },
+  { id: "rx", label: "Receptiniai vaistai", title: "Receptiniai veterinariniai vaistai (įskaitant psichotropinius)", kinds: RX_KINDS },
+  { id: "otc", label: "Nereceptiniai", title: "Nereceptiniai veterinariniai vaistai", kinds: OTC_KINDS },
+  { id: "narc", label: "Narkotiniai", title: "Narkotiniai vaistiniai preparatai (atskiras žurnalas)", kinds: new Set(["narkotinis"]) },
+  { id: "biocides", label: "Biocidai", title: "Biocidiniai produktai (dezinfekantai, rodenticidai, insekticidai)", kinds: new Set(["dezinfekcinis / biocidas","rodenticidas (nuo graužikų)","insekticidas (nuo vabzdžių)"]) },
+  { id: "other", label: "Ūkio ir darbo priemonės", title: "Ūkio ir darbo priemonės, papildai, įranga", kinds: new Set(["papildas / mineralai","nagų priežiūra","reprodukcija / sėklinimas","diagnostika / testai","ženklinimas","priemonė","įranga / instrumentas"]) }
+];
+const RX_OTC_KINDS = new Set(["antibiotikas","vakcina","psichotropinis","hormoninis","antiparazitinis (receptinis)","receptinis","nereceptinis","antiparazitinis (nereceptinis)","antiparazitinis"]);
+
+function matchGroup(kind, grpId){
+  if(!grpId || grpId==="all") return true;
+  if(grpId==="rx_otc") return RX_OTC_KINDS.has(kind);
+  const g = GROUPS.find(x=>x.id===grpId);
+  return g && g.kinds ? g.kinds.has(kind) : true;
+}
+function groupTitle(grpId){
+  if(grpId==="rx_otc") return "Receptiniai (įskaitant psichotropinius) ir nereceptiniai veterinariniai vaistai (VMVT 2 priedas)";
+  const g = GROUPS.find(x=>x.id===grpId);
+  return g ? g.title : "";
+}
+
+let sTab = "all", jTab = "all", jdTab = "all";
+
+const $ = id=>document.getElementById(id);
+const norm = s => (s||"").replace(/\s+/g," ").trim();
+const key = s => norm(s).toLowerCase().replace(/[|.]/g,"").replace(/\s+/g," ").trim();
+function el(tag,txt,cls){const e=document.createElement(tag); if(txt!==undefined&&txt!==null) e.textContent=txt; if(cls) e.className=cls; return e;}
+function msg(box,cls,txt){box.appendChild(el("div",txt,"msg "+cls));}
+function tableOf(tbl,heads,rows,rowCls){
+  tbl.textContent=""; const hr=el("tr"); heads.forEach(h=>hr.appendChild(el("th",h))); const th=el("thead"); th.appendChild(hr); tbl.appendChild(th);
+  const tb=el("tbody"); for(const r of rows){ const tr=el("tr"); const c=rowCls?rowCls(r):""; if(c) tr.className=c.cls||""; r.cells.forEach(x=>tr.appendChild(el("td",x))); tb.appendChild(tr); } tbl.appendChild(tb);
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fmtQ=q=>String(Number((+q).toFixed(3)));
+const num=v=>{ if(v===null||v===undefined||v==="") return NaN; return +String(v).replace(",","."); };
+const todayStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());};
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+/* ---------- skirtukai ---------- */
+window.switchTab = function(tabName){
+  document.querySelectorAll("#main-nav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===tabName));
+  for(const t of ["animals","meds","treat","narc","biocides","settings"]){
+    const elTab = $("tab-"+t);
+    if(elTab) elTab.classList.toggle("hidden",t!==tabName);
+  }
+  if(tabName==="treat"){ syncTreatForm(); renderT(); }
+  if(tabName==="narc"){ renderN(); }
+  if(tabName==="biocides"){ renderBio(); }
+  if(tabName==="settings"){ renderSuppliersTable(); }
+};
+
+for(const selId of ["skind","uzkind"]){
+  const sel=$(selId);
+  for(const k of KINDS){ const o=el("option",k); o.value=k; sel.appendChild(o); }
+}
+
+function renderPills(containerId, activeId, items, onPick){
+  const box = $(containerId); box.textContent = "";
+  for(const g of GROUPS){
+    const cnt = items.filter(x => matchGroup(x.kind, g.id)).length;
+    const b = el("button", `${g.label} (${cnt})`, g.id === activeId ? "on" : "");
+    b.type = "button";
+    b.onclick = () => onPick(g.id);
+    box.appendChild(b);
+  }
+}
+
+/* ---------- saugykla ir ūkių migracija ---------- */
+function makeFarmId(holder, holding){
+  const h = key(holding), n = key(holder);
+  return h ? ("f_" + h) : (n ? ("f_" + n) : "f_default");
+}
+function loadA(){
+  let raw;
+  try{ raw = JSON.parse(localStorage.getItem(STORE_A)) || {}; }catch(e){ raw = {}; }
+  const farms = raw.farms || {};
+  const animals = raw.animals || {};
+  let changed = false;
+  for(const [k, a] of Object.entries(animals)){
+    if(!a.farm_id){
+      const fid = makeFarmId(a.holder, a.holding);
+      a.farm_id = fid;
+      if(!farms[fid]) farms[fid] = { id: fid, holder: a.holder || "Ūkis", holding: a.holding || "", herd: a.herd || "", holder_code: a.holder_code || "", holder_address: a.holder_address || "", herd_address: a.herd_address || "" };
+      changed = true;
+    }
+    if(k === a.number && a.farm_id){
+      const newKey = a.farm_id + "::" + a.number;
+      if(!animals[newKey]){ animals[newKey] = a; delete animals[k]; changed = true; }
+    }
+  }
+  const db = { farms, animals };
+  if(changed) persist(STORE_A, db);
+  return db;
+}
+function loadM(){
+  let m;
+  try{ m = JSON.parse(localStorage.getItem(STORE_M)) || {}; }catch(e){ m = {}; }
+  return { catalog: m.catalog || {}, batches: m.batches || {}, movements: m.movements || [] };
+}
+function loadT(){
+  let t;
+  try{ t = JSON.parse(localStorage.getItem(STORE_T)) || {}; }catch(e){ t = {}; }
+  return { treatments: t.treatments || [] };
+}
+function loadN(){
+  let n;
+  try{ n = JSON.parse(localStorage.getItem(STORE_N)) || {}; }catch(e){ n = {}; }
+  return { pending: n.pending || [], rejected: n.rejected || [], corrections: n.corrections || [], dismissedAlerts: n.dismissedAlerts || [], withdrawals: n.withdrawals || [] };
+}
+function loadSuppliers(){
+  let raw;
+  try{ raw = JSON.parse(localStorage.getItem(STORE_SUP)) || []; }catch(e){ raw = []; }
+  return Array.isArray(raw) ? raw.filter(s=>s&&s.id&&s.name&&s.company_code) : [];
+}
+function supplierCodeKey(code){ return norm(code).toLowerCase().replace(/[^a-z0-9]/g,""); }
+function saveSupplierRecord(data){
+  const name=norm(data.name), company_code=norm(data.company_code);
+  if(!name) throw new Error("Įrašyk įmonės pavadinimą.");
+  if(!company_code) throw new Error("Įrašyk įmonės kodą.");
+  const suppliers=loadSuppliers(), codeKey=supplierCodeKey(company_code);
+  if(!codeKey) throw new Error("Įmonės kode turi būti bent vienas skaitmuo arba raidė.");
+  const duplicate=suppliers.find(s=>supplierCodeKey(s.company_code)===codeKey&&s.id!==data.id);
+  if(duplicate) throw new Error(`Tiekėjas su šiuo įmonės kodu jau yra sąraše: ${duplicate.name}.`);
+  const existing=data.id ? suppliers.find(s=>s.id===data.id) : null;
+  if(data.id&&!existing) throw new Error("Redaguojama tiekėjo kortelė nerasta. Atnaujink puslapį ir bandyk dar kartą.");
+  const supplier={
+    id: existing ? existing.id : uid(),
+    name,
+    company_code,
+    vat_code: norm(data.vat_code),
+    address: norm(data.address),
+    phone: norm(data.phone),
+    email: norm(data.email),
+    notes: norm(data.notes),
+    created_at: existing ? (existing.created_at||new Date().toISOString()) : new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+  const index=suppliers.findIndex(s=>s.id===supplier.id);
+  if(index<0) suppliers.push(supplier); else suppliers[index]=supplier;
+  persist(STORE_SUP,suppliers);
+  return supplier;
+}
+function renderSuppliersTable(){
+  const table=$("supplier-table");
+  if(!table) return;
+  const suppliers=loadSuppliers().slice().sort((a,b)=>a.name.localeCompare(b.name));
+  table.textContent="";
+  const heads=["Įmonės pavadinimas","Įmonės kodas","PVM kodas","Adresas","Kontaktai","Pastabos","Veiksmai"];
+  const hr=el("tr"); heads.forEach(x=>hr.appendChild(el("th",x)));
+  const thead=el("thead"); thead.appendChild(hr); table.appendChild(thead);
+  const tbody=el("tbody");
+  for(const s of suppliers){
+    const tr=el("tr");
+    [s.name,s.company_code,s.vat_code||"–",s.address||"–",[s.phone,s.email].filter(Boolean).join(" / ")||"–",s.notes||"–"].forEach(x=>tr.appendChild(el("td",x)));
+    const td=el("td"), edit=el("button","Redaguoti","sec");
+    edit.type="button"; edit.style.padding="3px 8px"; edit.style.fontSize=".82rem";
+    edit.onclick=()=>fillSupplierForm(s);
+    td.appendChild(edit); tr.appendChild(td); tbody.appendChild(tr);
+  }
+  if(!suppliers.length){
+    const tr=el("tr"), td=el("td","Tiekėjų kortelių dar nėra.");
+    td.colSpan=heads.length; tr.appendChild(td); tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+}
+function persist(k,db){ localStorage.setItem(k, JSON.stringify(db)); }
+function persistMany(entries){
+  const previous = entries.map(([store]) => [store, localStorage.getItem(store)]);
+  try{
+    for(const [store, db] of entries) persist(store, db);
+  }catch(e){
+    const restoreErrors = [];
+    for(let i=previous.length-1;i>=0;i--){
+      const [store, value] = previous[i];
+      try{
+        if(value === null) localStorage.removeItem(store);
+        else localStorage.setItem(store, value);
+      }catch(restoreError){
+        restoreErrors.push(`${store}: ${restoreError.message}`);
+      }
+    }
+    if(restoreErrors.length) throw new Error(`Nepavyko išsaugoti (${e.message}), o ankstesnių duomenų atkūrimas nepavyko: ${restoreErrors.join("; ")}`);
+    throw e;
+  }
+}
+function pendingNarcQty(batchId, pending = loadN().pending){
+  return pending.filter(p => p.batchId === batchId).reduce((sum, p) => sum + num(p.qty), 0);
+}
+function availableQty(batch, pending = loadN().pending){
+  const reserved = batch.kind === "narkotinis" ? pendingNarcQty(batch.id, pending) : 0;
+  return Math.max(0, Math.round((batch.qty_left - reserved) * 1000) / 1000);
+}
+
+function ownerLabel(ownerId, farms){
+  if(!ownerId || ownerId === VET_OWNER) return "Mano (veterinaro) sandėlis";
+  const f = (farms || loadA().farms)[ownerId];
+  return f ? (f.holder + (f.holding ? " (" + f.holding + ")" : "")) : "Ūkio sandėlis";
+}
+
+function syncFarmSelectors(){
+  const aDb = loadA();
+  const farms = Object.values(aDb.farms).sort((a,b)=>(a.holder||"").localeCompare(b.holder||""));
+  const topSel = $("active-farm"), prevTop = topSel.value || VET_OWNER;
+  topSel.textContent = "";
+  topSel.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
+  for(const f of farms){
+    const o = el("option", "Ūkis: " + f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+    o.value = f.id;
+    topSel.appendChild(o);
+  }
+  if([...topSel.options].some(o=>o.value===prevTop)) topSel.value = prevTop;
+
+  const af = $("afarm-filter"), prevAf = af.value;
+  af.textContent = "";
+  af.appendChild(el("option", "Visi ūkiai")).value = "";
+  for(const f of farms){
+    const o = el("option", f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+    o.value = f.id;
+    af.appendChild(o);
+  }
+  if([...af.options].some(o=>o.value===prevAf)) af.value = prevAf;
+
+  for(const id of ["sowner", "jowner", "jdowner"]){
+    const s = $(id), prev = s.value;
+    s.textContent = "";
+    s.appendChild(el("option", "Visi sandėliai (Mano + Ūkių)")).value = "";
+    s.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
+    for(const f of farms){
+      const o = el("option", "Ūkis: " + f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+      o.value = f.id;
+      s.appendChild(o);
+    }
+    if([...s.options].some(o=>o.value===prev)) s.value = prev;
+  }
+
+  for(const id of ["bio-owner", "bio-log-owner"]){
+    const s = $(id), prev = s.value || (id==="bio-owner" ? prevTop : "");
+    s.textContent = "";
+    if(id==="bio-log-owner") s.appendChild(el("option", "Visi sandėliai (Mano + Ūkių)")).value = "";
+    s.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
+    for(const f of farms){
+      const o = el("option", "Ūkis: " + f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+      o.value = f.id;
+      s.appendChild(o);
+    }
+    if([...s.options].some(o=>o.value===prev)) s.value = prev;
+    else if(id==="bio-owner" && [...s.options].some(o=>o.value===prevTop)) s.value = prevTop;
+  }
+
+  for(const id of ["t-farm", "tview-farm"]){
+    const s = $(id), prev = s.value;
+    s.textContent = "";
+    if(id==="tview-farm") s.appendChild(el("option", "Visi ūkiai")).value = "";
+    for(const f of farms){
+      const o = el("option", f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+      o.value = f.id;
+      s.appendChild(o);
+    }
+    if([...s.options].some(o=>o.value===prev)) s.value = prev;
+  }
+  renderFarmsTable();
+}
+
+$("active-farm").onchange = () => {
+  const v = $("active-farm").value;
+  $("afarm-filter").value = v === VET_OWNER ? "" : v;
+  $("sowner").value = v;
+  $("jowner").value = v;
+  $("jdowner").value = v;
+  $("bio-owner").value = v;
+  if(v !== VET_OWNER){
+    if([...$("t-farm").options].some(o=>o.value===v)) $("t-farm").value = v;
+    if([...$("tview-farm").options].some(o=>o.value===v)) $("tview-farm").value = v;
+  }
+  renderA();
+  renderM();
+  renderT();
+  renderBio();
+};
+
+function renderFarmsTable(){
+  const aDb = loadA();
+  const farms = Object.values(aDb.farms).sort((a,b)=>(a.holder||"").localeCompare(b.holder||""));
+  const animals = Object.values(aDb.animals);
+  const tbl = $("farmtable"); tbl.textContent = "";
+  const hr = el("tr");
+  ["Ūkis / Laikytojas","Valda","Adresas","Gyvulių sk.","Veiksmai"].forEach(h=>hr.appendChild(el("th",h)));
+  const th = el("thead"); th.appendChild(hr); tbl.appendChild(th);
+  const tb = el("tbody");
+  const vetTr = el("tr");
+  vetTr.appendChild(el("td","Mano (veterinaro) sandėlis"));
+  vetTr.appendChild(el("td","–"));
+  vetTr.appendChild(el("td","Bendras veterinaro krepšys (galima nurašyti visiems ūkiams)"));
+  vetTr.appendChild(el("td","–"));
+  vetTr.appendChild(el("td","Pagrindinis"));
+  tb.appendChild(vetTr);
+
+  for(const f of farms){
+    const tr = el("tr");
+    const cnt = animals.filter(a=>a.farm_id===f.id).length;
+    tr.appendChild(el("td", f.holder || "–"));
+    tr.appendChild(el("td", f.holding || "–"));
+    tr.appendChild(el("td", f.herd_address || f.holder_address || "–"));
+    tr.appendChild(el("td", String(cnt)));
+    const tdAct = el("td");
+    const bDel = el("button", "Pašalinti ūkį", "danger");
+    bDel.type = "button";
+    bDel.style.padding = "3px 8px";
+    bDel.style.fontSize = ".82rem";
+    bDel.onclick = () => {
+      if(!confirm(`Pašalinti ūkį „${f.holder}“ iš sąrašo? (Jo gyvuliai ir vaistai išliks duomenų bazėje, bet ūkio kortelė bus pašalinta.)`)) return;
+      const d = loadA(); delete d.farms[f.id]; persist(STORE_A, d); syncFarmSelectors();
+    };
+    tdAct.appendChild(bDel);
+    tr.appendChild(tdAct);
+    tb.appendChild(tr);
+  }
+  tbl.appendChild(tb);
+}
+
+$("addfarm").onclick = () => {
+  const fmsg = $("farmmsg"); fmsg.textContent = "";
+  const holder = norm($("newfarm-name").value);
+  const holding = norm($("newfarm-holding").value);
+  const addr = norm($("newfarm-addr").value);
+  if(!holder){ msg(fmsg, "err", "Įrašyk ūkio arba laikytojo pavadinimą."); return; }
+  const db = loadA();
+  const fid = makeFarmId(holder, holding);
+  db.farms[fid] = { id: fid, holder, holding, herd: "", holder_code: "", holder_address: addr, herd_address: addr };
+  persist(STORE_A, db);
+  $("newfarm-name").value = ""; $("newfarm-holding").value = ""; $("newfarm-addr").value = "";
+  msg(fmsg, "ok", `Ūkis „${holder}“ pridėtas.`);
+  syncFarmSelectors();
+};
+

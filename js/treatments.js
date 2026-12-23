@@ -1,0 +1,852 @@
+"use strict";
+/* =====================================================================
+   GYDYMAI (VMVT B1-457 1 priedas)
+   ===================================================================== */
+let tMedRows = [];
+let tDraft = null;
+
+$("t-date").value = todayStr();
+$("t-dose-time").value = currentLocalTimeValue();
+$("t-onset").value = todayStr();
+$("t-vet").value = localStorage.getItem(VETSTORE) || "";
+
+function availableBatchesForFarm(farmId){
+  const mDb = loadM();
+  return Object.values(mDb.batches)
+    .filter(b => availableQty(b) > 0 && ((b.owner||VET_OWNER) === VET_OWNER || (farmId && b.owner === farmId)))
+    .sort((a,b) => (a.expiry||"9999").localeCompare(b.expiry||"9999") || a.name.localeCompare(b.name));
+}
+
+function openNarcoticEdit(withdrawalId){
+  const nDb=loadN(), tDb=loadT();
+  const pending=nDb.pending.find(row=>row.id===withdrawalId);
+  if(!pending){ alert("Šis laukiamas nurašymas jau pasikeitė. Atnaujink skirtuką."); return; }
+  const linked=findPendingTreatmentMed(tDb,pending);
+  if(!linked){ alert("Nepavyko susieti nurašymo su gydymo įrašu. Nieko nepakeista."); return; }
+  narcEditId=withdrawalId;
+  const { treatment, med }=linked, mDb=loadM();
+  const batchSelect=$("t-narc-edit-batch");
+  batchSelect.textContent="";
+  const ownerAllowed=b=>((b.owner||VET_OWNER)===VET_OWNER || (treatment.farm_id && b.owner===treatment.farm_id));
+  const batches=Object.values(mDb.batches).filter(b=>{
+    if(b.kind!=="narkotinis" || !ownerAllowed(b)) return false;
+    if(b.id===pending.batchId) return true;
+    return availableQty(b,nDb.pending.filter(row=>row.id!==pending.id))>0;
+  }).sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999")||a.name.localeCompare(b.name));
+  for(const b of batches){
+    const free=availableQty(b,nDb.pending.filter(row=>row.id!==pending.id));
+    const option=el("option",`${b.name} [ser. ${b.serial||"–"}; likutis ${fmtQ(free)} ${b.unit}]`);
+    option.value=b.id;
+    batchSelect.appendChild(option);
+  }
+  batchSelect.value=pending.batchId;
+  $("t-narc-edit-qty").value=med.qty;
+  $("t-narc-edit-dose").value=med.dose||"";
+  $("t-narc-edit-course").value=med.course||"";
+  const hasStructuredCourse=med.courseDays!==null&&med.courseDays!==undefined
+    ||med.intervalHours!==null&&med.intervalHours!==undefined;
+  const hasLegacyCourse=!hasStructuredCourse&&Boolean(med.course);
+  $("t-narc-edit-legacy-course-label").classList.toggle("hidden",!hasLegacyCourse);
+  $("t-narc-edit-course-days-label").classList.toggle("hidden",hasLegacyCourse);
+  $("t-narc-edit-interval-label").classList.toggle("hidden",hasLegacyCourse);
+  $("t-narc-edit-course-days").value=med.courseDays??"";
+  $("t-narc-edit-interval-hours").value=med.intervalHours??"";
+  $("t-narc-edit-summary").textContent=`Gydymo Nr. ${treatment.seq_no||"?"}, ${treatment.date||""}, gyvulys ${treatment.animal_num||"–"}. Redaguojama tik ši narkotinio vaisto eilutė; kiti gydymo duomenys ir vaistai nekeičiami.`;
+  $("t-narc-edit-msg").textContent="";
+  $("t-narc-edit-card").classList.remove("hidden");
+  $("t-new-card").classList.add("hidden");
+  $("t-review-card").classList.add("hidden");
+  switchTab("treat");
+}
+
+$("t-narc-edit-save").onclick=()=>{
+  if(!narcEditId) return;
+  const nDb=loadN(), tDb=loadT(), mDb=loadM();
+  const pending=nDb.pending.find(row=>row.id===narcEditId);
+  if(!pending){ msg($("t-narc-edit-msg"),"err","Laukiantis nurašymas jau pasikeitė. Atverk nurašymų lapą iš naujo."); return; }
+  const linked=findPendingTreatmentMed(tDb,pending);
+  if(!linked){ msg($("t-narc-edit-msg"),"err","Nepavyko rasti susieto gydymo įrašo; niekas nepakeista."); return; }
+  const batch=mDb.batches[$("t-narc-edit-batch").value];
+  const q=Number($("t-narc-edit-qty").value);
+  if(!batch || batch.kind!=="narkotinis"){
+    msg($("t-narc-edit-msg"),"err","Pasirink galiojančią narkotinio vaisto partiją."); return;
+  }
+  const allowedOwner=(batch.owner||VET_OWNER)===VET_OWNER || (linked.treatment.farm_id && batch.owner===linked.treatment.farm_id);
+  if(!allowedOwner){ msg($("t-narc-edit-msg"),"err","Ši partija nepriklauso gydymo ūkiui ar veterinaro sandėliui."); return; }
+  if(!Number.isFinite(q) || q<=0){ msg($("t-narc-edit-msg"),"err","Įvesk teigiamą vaisto kiekį."); return; }
+  const otherPending=nDb.pending.filter(row=>row.id!==pending.id);
+  const free=availableQty(batch,otherPending);
+  if(free+0.0000001<q){ msg($("t-narc-edit-msg"),"err",`Nepakanka laisvo likučio. Laisva: ${fmtQ(free)} ${batch.unit}.`); return; }
+
+  const { treatment, med }=linked;
+  const owner=batch.owner||VET_OWNER;
+  let courseChanges;
+  if(!$("t-narc-edit-course-days-label").classList.contains("hidden")){
+    const daysText=$("t-narc-edit-course-days").value.trim();
+    const intervalText=$("t-narc-edit-interval-hours").value.trim();
+    const courseDays=daysText===""?null:Number(daysText);
+    const intervalHours=intervalText===""?null:Number(intervalText);
+    if(daysText!==""&&(!Number.isSafeInteger(courseDays)||courseDays<1)){
+      msg($("t-narc-edit-msg"),"err","Kurso trukmė turi būti sveikas dienų skaičius, ne mažesnis už 1."); return;
+    }
+    if(intervalText!==""&&(!Number.isFinite(intervalHours)||intervalHours<=0)){
+      msg($("t-narc-edit-msg"),"err","Tarpas tarp dozių turi būti didesnis už 0 valandų."); return;
+    }
+    courseChanges={
+      courseDays,
+      intervalHours,
+      plannedLastDoseAt:plannedLastDoseAt(treatment.firstDoseAt||med.firstDoseAt,courseDays,intervalHours)
+    };
+  }else courseChanges={course:norm($("t-narc-edit-course").value)};
+  Object.assign(pending,{batchId:batch.id,owner,name:batch.name,serial:batch.serial,expiry:batch.expiry,qty:q,unit:batch.unit,status:"pending"});
+  const medKey=batch.med_key||med.med_key||"";
+  const medicationChanged=medKey!==med.med_key;
+  const withdrawalSpecies=treatment.withdrawalSpecies||med.withdrawalSpecies||"";
+  const withdrawalRulesSnapshot=medicationChanged
+    ?matchingWithdrawalRules(mDb.catalog[medKey],withdrawalSpecies,med.route)
+    :med.withdrawalRulesSnapshot;
+  if(medicationChanged) Object.assign(med,{
+    withdrawalSpecies,
+    withdrawalRulesSnapshot,
+    withdrawalStatus:withdrawalRulesSnapshot.length&&withdrawalRulesSnapshot.every(hasKnownWithdrawalDuration)?"known":"unknown"
+  });
+  Object.assign(med,{batchId:batch.id,med_key:medKey,owner,name:batch.name,kind:"narkotinis",serial:batch.serial,expiry:batch.expiry,qty:q,unit:batch.unit,dose:norm($("t-narc-edit-dose").value),...courseChanges,narcoticStatus:"pending"});
+  delete med.narcoticStatusReason;
+  const withdrawal=nDb.withdrawals.find(row=>row.id===pending.id);
+  if(withdrawal) Object.assign(withdrawal,pending,{status:"pending"});
+  else nDb.withdrawals.push({...pending,status:"pending"});
+  try{
+    persistMany([[STORE_T,tDb],[STORE_N,nDb]]);
+  }catch(e){
+    msg($("t-narc-edit-msg"),"err","Nepavyko išsaugoti pataisymo: "+e.message); return;
+  }
+  narcEditId=null;
+  $("t-narc-edit-card").classList.add("hidden");
+  $("t-new-card").classList.remove("hidden");
+  renderT(); renderN(); switchTab("narc");
+};
+
+$("t-narc-edit-later").onclick=()=>{
+  narcEditId=null;
+  $("t-narc-edit-card").classList.add("hidden");
+  $("t-new-card").classList.remove("hidden");
+  switchTab("narc");
+};
+
+function syncTreatForm(){
+  const aDb = loadA();
+  const farms = aDb.farms;
+  const farmId = $("t-farm").value;
+  const aSel = $("t-animal-sel");
+  const prevA = aSel.value;
+  aSel.textContent = "";
+  aSel.appendChild(el("option", "— pasirink gyvulį iš sąrašo —")).value = "";
+  const farmAnimals = Object.values(aDb.animals)
+    .filter(a => a.farm_id === farmId)
+    .sort((a,b) => a.number.localeCompare(b.number));
+  for(const a of farmAnimals){
+    const o = el("option", `${a.number}${a.name ? " – " + a.name : ""} (${a.species || "gyvulys"}, ${ageMonths(a.birth_date) || "?"} mėn.)`);
+    o.value = a.farm_id + "::" + a.number;
+    aSel.appendChild(o);
+  }
+  if([...aSel.options].some(o=>o.value===prevA)) aSel.value = prevA;
+  renderTreatMedRows();
+}
+
+$("t-farm").onchange = () => {
+  $("t-animal-num").value = "";
+  $("t-species-sex").value = "";
+  $("t-withhold-species").value = "";
+  $("t-age").value = "";
+  syncTreatForm();
+};
+
+$("t-animal-sel").onchange = () => {
+  const val = $("t-animal-sel").value;
+  if(!val) return;
+  const a = loadA().animals[val];
+  if(!a) return;
+  $("t-animal-num").value = a.number || "";
+  $("t-species-sex").value = [a.species, a.sex].filter(Boolean).join(", ");
+  $("t-withhold-species").value = a.species || "";
+  const m = ageMonths(a.birth_date);
+  $("t-age").value = m ? (m + " mėn.") : "";
+  renderTreatMedRows();
+};
+
+function resetTreatmentRuleDraft(row,batch,species){
+  const card=batch&&loadM().catalog[batch.med_key];
+  const rules=matchingWithdrawalRules(card,species,row.route);
+  row.withdrawalRulesDraft=rules.map(rule=>({...rule,duration:rule.duration===null?"":String(rule.duration)}));
+  row.withdrawalRuleContext=[batch&&batch.med_key||"",normalizeWithdrawalMatch(species),normalizeWithdrawalMatch(row.route)].join("|");
+  row.withdrawalCardSignature=JSON.stringify(rules);
+}
+
+function renderTreatmentWithdrawalRules(box,row,batch,species,index){
+  box.textContent="";
+  if(!batch){box.appendChild(el("p","Pasirink vaistą, kad patikrintum jo preparato kortelę.","mut"));return;}
+  const context=[batch.med_key||"",normalizeWithdrawalMatch(species),normalizeWithdrawalMatch(row.route)].join("|");
+  if(row.withdrawalRuleContext!==context||!Array.isArray(row.withdrawalRulesDraft)) resetTreatmentRuleDraft(row,batch,species);
+  const rules=row.withdrawalRulesDraft;
+  if(!species||!row.route) box.appendChild(el("p","Nurodyk gyvūno rūšį ir vaisto naudojimo būdą. Jei kortelėje tokios išlaukas nėra, reikšmė liks nežinoma.","mut"));
+  else if(!rules.length) box.appendChild(el("p","Preparato kortelėje šiai rūšiai ir būdui išlauka nenurodyta.","mut"));
+
+  rules.forEach((rule,ruleIndex)=>{
+    const registry=rule.source==="registry";
+    const line=el("div"); line.className="withdrawal-condition";
+    const productionLabel=el("label"); productionLabel.appendChild(el("span","Produkcija"));
+    const production=el("input"); production.value=rule.production||""; production.placeholder="pvz. pienas, mėsa";
+    production.disabled=registry; production.oninput=()=>{rule.production=production.value;};
+    productionLabel.appendChild(production); line.appendChild(productionLabel);
+    const durationLabel=el("label"); durationLabel.appendChild(el("span","Išlauka (tuščia = nežinoma)"));
+    const duration=el("input"); duration.type="number"; duration.min="0"; duration.step="0.01";
+    duration.value=rule.duration??""; duration.disabled=registry;
+    duration.oninput=()=>{rule.duration=duration.value;};
+    durationLabel.appendChild(duration); line.appendChild(durationLabel);
+    const unitLabel=el("label"); unitLabel.appendChild(el("span","Vienetas"));
+    const unit=el("select"); unit.disabled=registry;
+    [["hours","valandos"],["days","paros"]].forEach(([value,label])=>{const option=el("option",label);option.value=value;unit.appendChild(option);});
+    unit.value=rule.unit==="hours"?"hours":"days";
+    unit.onchange=()=>{rule.unit=unit.value;};
+    unitLabel.appendChild(unit); line.appendChild(unitLabel);
+    line.appendChild(el("span",registry?"Iš registro (tik skaityti)":"Preparato kortelė","mut"));
+    if(!registry&&!rule.id){
+      const remove=el("button","Pašalinti","danger");remove.type="button";remove.style.padding="5px 9px";
+      remove.onclick=()=>{rules.splice(ruleIndex,1);renderTreatmentWithdrawalRules(box,row,batch,species,index);};
+      line.appendChild(remove);
+    }
+    box.appendChild(line);
+  });
+
+  const add=el("button","+ Pridėti produkcijos išlauką","sec");add.type="button";add.style.marginTop="6px";
+  add.disabled=!species||!row.route;
+  add.onclick=()=>{
+    rules.push({id:"",species,route:row.route,production:"",duration:"",unit:"days",source:"manual",sourceReference:""});
+    renderTreatmentWithdrawalRules(box,row,batch,species,index);
+  };
+  box.appendChild(add);
+}
+
+function renderTreatMedRows(){
+  const box = $("t-meds-list"); box.textContent = "";
+  const farmId = $("t-farm").value;
+  const species = norm($("t-withhold-species").value);
+  const farms = loadA().farms;
+  const batches = availableBatchesForFarm(farmId);
+
+  if(!tMedRows.length){
+    box.appendChild(el("p", "Kol kas vaistų nepridėta. Paspausk „+ Pridėti vaistą“, jei gydyme sunaudojai vaistų iš likučių.", "mut"));
+    return;
+  }
+
+  tMedRows.forEach((row, idx) => {
+    const wrap = el("div", null, "med-line");
+
+    const l1 = el("label"); l1.appendChild(el("span", "Vaistas ir partija (iš ūkio arba Mano sandėlio)"));
+    const s = el("select");
+    s.appendChild(el("option", "— pasirink vaistą —")).value = "";
+    for(const b of batches){
+      const reserved = pendingNarcQty(b.id);
+      const stockText = b.kind === "narkotinis"
+        ? `fizinis: ${fmtQ(b.qty_left)}, rezervuota: ${fmtQ(reserved)}, laisva: ${fmtQ(availableQty(b))}`
+        : `likutis: ${fmtQ(b.qty_left)}`;
+      const o = el("option", `${b.name} [ser. ${b.serial||"–"}, gal. ${b.expiry||"–"}] — ${stockText} ${b.unit} (${ownerLabel(b.owner,farms)})`);
+      o.value = b.id;
+      s.appendChild(o);
+    }
+    s.value = row.batchId || "";
+    s.onchange = () => { row.batchId = s.value; row.route=""; row.withdrawalRulesDraft=null; renderTreatMedRows(); };
+    l1.appendChild(s); wrap.appendChild(l1);
+
+    const l2 = el("label"); l2.appendChild(el("span", "Sunaudotas kiekis"));
+    const iq = el("input"); iq.type = "number"; iq.step = "0.001"; iq.min = "0"; iq.placeholder = "pvz. 15"; iq.value = row.qty || "";
+    iq.oninput = () => { row.qty = iq.value; };
+    l2.appendChild(iq); wrap.appendChild(l2);
+
+    const l3 = el("label"); l3.appendChild(el("span", "Dozavimas / būdas"));
+    const idose = el("input"); idose.type = "text"; idose.placeholder = "pvz. 15 ml i/m, 1x/d"; idose.value = row.dose || "";
+    idose.oninput = () => { row.dose = idose.value; };
+    l3.appendChild(idose); wrap.appendChild(l3);
+
+    const medBatch = mDbBatch(row.batchId);
+    const routes = medBatch ? [...new Set((loadM().catalog[medBatch.med_key]?.withdrawalRules||[])
+      .filter(rule=>normalizeWithdrawalMatch(rule.species)===normalizeWithdrawalMatch(species))
+      .map(rule=>norm(rule.route)).filter(Boolean))] : [];
+    const routeListId=`t-route-options-${idx}`;
+    const routeList=el("datalist"); routeList.id=routeListId;
+    routes.forEach(route=>{const option=el("option");option.value=route;routeList.appendChild(option);});
+    const l4 = el("label"); l4.appendChild(el("span", "Vaisto naudojimo būdas (kortelei)"));
+    const iroute = el("input"); iroute.type="text"; iroute.setAttribute("list",routeListId); iroute.placeholder="pvz. į raumenis"; iroute.value=row.route||"";
+    iroute.oninput = () => { row.route=iroute.value; };
+    iroute.onchange = () => { row.route=iroute.value; row.withdrawalRulesDraft=null; renderTreatMedRows(); };
+    l4.appendChild(iroute); wrap.appendChild(l4); wrap.appendChild(routeList);
+
+    const l5 = el("label"); l5.appendChild(el("span", "Kurso trukmė iš viso (paromis)"));
+    const idays = el("input"); idays.type="number"; idays.min="1"; idays.step="1"; idays.placeholder="pvz. 3";
+    idays.value=row.courseDays??""; idays.oninput=()=>{row.courseDays=idays.value;};
+    l5.appendChild(idays); wrap.appendChild(l5);
+
+    const l6 = el("label"); l6.appendChild(el("span", "Tarpas tarp dozių (val.)"));
+    const iinterval=el("input"); iinterval.type="number"; iinterval.min="0.01"; iinterval.step="0.01"; iinterval.placeholder="pvz. 24 arba 12";
+    iinterval.value=row.intervalHours??""; iinterval.oninput=()=>{row.intervalHours=iinterval.value;};
+    l6.appendChild(iinterval); wrap.appendChild(l6);
+
+    const ruleBox=el("div"); ruleBox.style.gridColumn="1 / -1";
+    renderTreatmentWithdrawalRules(ruleBox,row,medBatch,species,idx);
+    wrap.appendChild(ruleBox);
+
+    const bRem = el("button", "Pašalinti", "danger"); bRem.type = "button"; bRem.style.padding = "6px 10px";
+    bRem.onclick = () => { tMedRows.splice(idx, 1); renderTreatMedRows(); };
+    wrap.appendChild(bRem);
+
+    box.appendChild(wrap);
+  });
+}
+
+function mDbBatch(batchId){
+  return batchId ? loadM().batches[batchId]||null : null;
+}
+
+function saveTreatmentWithdrawalRules(mDb,med,now){
+  const rules=med.withdrawalRulesToSave||[];
+  if(!rules.length) return;
+  if(!med.med_key) throw new Error(`Nepavyko nustatyti preparato rakto vaistui „${med.name}“.`);
+  let card=mDb.catalog[med.med_key];
+  if(!card) card=mDb.catalog[med.med_key]={name:med.name,kind:med.kind,withdrawalRules:[]};
+  const cardRules=Array.isArray(card.withdrawalRules)?card.withdrawalRules:[];
+  for(const rule of rules){
+    const signature=[rule.species,rule.route,rule.production].map(normalizeWithdrawalMatch).join("|");
+    const existingIndex=cardRules.findIndex(item=>item.id===rule.id
+      ||[item.species,item.route,item.production].map(normalizeWithdrawalMatch).join("|")===signature);
+    if(existingIndex<0){
+      cardRules.push(rule);
+      continue;
+    }
+    if(cardRules[existingIndex].source==="registry"){
+      throw new Error(`Preparato „${med.name}“ registro išlauka negali būti perrašyta.`);
+    }
+    cardRules[existingIndex]={...cardRules[existingIndex],...rule};
+  }
+  card.withdrawalRules=cardRules;
+  card.updated_at=now;
+}
+
+$("t-withhold-species").onchange=()=>{
+  tMedRows.forEach(row=>{row.withdrawalRulesDraft=null;});
+  renderTreatMedRows();
+};
+
+$("t-add-med").onclick = () => {
+  tMedRows.push({ batchId: "", qty: "", dose: "", route: "", courseDays: "", intervalHours: "", withdrawalRulesDraft: null });
+  renderTreatMedRows();
+};
+
+$("t-to-review").onclick = () => {
+  const tmsg = $("t-msgs"); tmsg.textContent = "";
+  const farmId = $("t-farm").value;
+  const date = $("t-date").value;
+  const doseTime = $("t-dose-time").value;
+  const firstDoseAt = localDateTimeToIso(date,doseTime);
+  const animalNum = norm($("t-animal-num").value);
+  const withdrawalSpecies = norm($("t-withhold-species").value);
+  const diag = norm($("t-diag").value);
+
+  if(!farmId){ msg(tmsg, "err", "Pasirink ūkį (jei jo nėra, pridėk skiltyje „Ūkiai ir nustatymai“)."); return; }
+  if(!date){ msg(tmsg, "err", "Nurodyk gydymo datą."); return; }
+  if(!animalNum){ msg(tmsg, "err", "Įrašyk gyvulio ženklinimo numerį arba tvarto/gardo numerį."); return; }
+  if(!diag){ msg(tmsg, "err", "Įrašyk diagnozę."); return; }
+
+  const mDb = loadM(), aDb = loadA(), farms = aDb.farms;
+  const medItems = [];
+  let errs = [];
+  tMedRows.forEach((r, idx) => {
+    if(!r.batchId && !r.qty) return;
+    const b = mDb.batches[r.batchId];
+    const q = num(r.qty);
+    if(!b){ errs.push(`${idx+1} eilutėje nepasirinktas vaistas.`); return; }
+    if(!(q > 0)){ errs.push(`${idx+1} eilutėje nurodyk teisingą sunaudotą kiekį.`); return; }
+    const courseDaysText=String(r.courseDays||"").trim();
+    const intervalText=String(r.intervalHours||"").trim();
+    const courseDays=courseDaysText===""?null:Number(courseDaysText);
+    const intervalHours=intervalText===""?null:Number(intervalText);
+    if(courseDaysText!==""&&(!Number.isSafeInteger(courseDays)||courseDays<1)){
+      errs.push(`${idx+1} eilutėje kurso trukmė turi būti sveikas dienų skaičius, ne mažesnis už 1.`);return;
+    }
+    if(intervalText!==""&&(!Number.isFinite(intervalHours)||intervalHours<=0)){
+      errs.push(`${idx+1} eilutėje tarpas tarp dozių turi būti didesnis už 0 valandų.`);return;
+    }
+    const alreadyAdded = medItems.filter(m => m.batchId === b.id).reduce((sum, m) => sum + m.qty, 0);
+    const free = Math.max(0, availableQty(b) - alreadyAdded);
+    if(q > free){
+      errs.push(`Vaisto „${b.name}“ laisvas likutis yra ${fmtQ(free)} ${b.unit} (fizinis: ${fmtQ(b.qty_left)} ${b.unit}); prašoma ${fmtQ(q)} ${b.unit}.`);
+      return;
+    }
+    const rules=Array.isArray(r.withdrawalRulesDraft)?r.withdrawalRulesDraft:[];
+    const withdrawalRules=[];
+    for(let ruleIndex=0;ruleIndex<rules.length;ruleIndex++){
+      const rule=rules[ruleIndex];
+      const production=norm(rule.production);
+      const durationText=rule.duration===null||rule.duration===undefined?"":String(rule.duration).trim();
+      if(!rule.id&&!production&&durationText==="") continue;
+      if(!production){
+        errs.push(`${idx+1} eilutės ${ruleIndex+1} išlaukoje nurodyk produkciją arba pašalink naują tuščią eilutę.`);continue;
+      }
+      if(!withdrawalSpecies||!norm(r.route)){
+        errs.push(`${idx+1} eilutės ${ruleIndex+1} išlaukoje nurodyk gyvūno rūšį ir naudojimo būdą.`);continue;
+      }
+      if(durationText!==""&&(!Number.isFinite(Number(durationText))||Number(durationText)<0)){
+        errs.push(`${idx+1} eilutės ${ruleIndex+1} išlauka turi būti 0 arba didesnis skaičius; jei nežinoma, palik tuščią.`);continue;
+      }
+      const nextRule={
+        id:rule.id||uid(),species:withdrawalSpecies,route:norm(r.route),production,
+        duration:durationText===""?null:Number(durationText),
+        unit:rule.unit==="hours"?"hours":"days",
+        source:rule.source==="registry"?"registry":"manual",
+        sourceReference:String(rule.sourceReference||"")
+      };
+      const signature=[nextRule.species,nextRule.route,nextRule.production].map(normalizeWithdrawalMatch).join("|");
+      if(withdrawalRules.some(item=>[item.species,item.route,item.production].map(normalizeWithdrawalMatch).join("|")===signature)){
+        errs.push(`${idx+1} eilutėje ta pati produkcijos išlauka įvesta kelis kartus.`);continue;
+      }
+      withdrawalRules.push(nextRule);
+    }
+    medItems.push({
+      batchId: b.id,
+      owner: b.owner || VET_OWNER,
+      ownerName: ownerLabel(b.owner, farms),
+      med_key: b.med_key,
+      name: b.name,
+      kind: b.kind,
+      serial: b.serial,
+      expiry: b.expiry,
+      qty: q,
+      unit: b.unit,
+      dose: norm(r.dose),
+      course: "",
+      route: norm(r.route),
+      courseDays,
+      intervalHours,
+      firstDoseAt,
+      plannedLastDoseAt: plannedLastDoseAt(firstDoseAt,courseDays,intervalHours),
+      withdrawalSpecies,
+      withdrawalRulesSnapshot: withdrawalRules,
+      withdrawalStatus: withdrawalRules.length&&withdrawalRules.every(hasKnownWithdrawalDuration)?"known":"unknown",
+      withdrawalCardSignature: JSON.stringify(matchingWithdrawalRules(mDb.catalog[b.med_key],withdrawalSpecies,r.route)),
+      withdrawalRulesToSave: withdrawalRules.filter(rule=>rule.source==="manual")
+    });
+  });
+
+  const stagedRuleValues=new Map();
+  for(const med of medItems){
+    for(const rule of med.withdrawalRulesToSave){
+      const signature=[med.med_key,rule.species,rule.route,rule.production].map(normalizeWithdrawalMatch).join("|");
+      const previous=stagedRuleValues.get(signature);
+      if(previous&&(previous.duration!==rule.duration||previous.unit!==rule.unit)){
+        errs.push(`Preparatui „${med.name}“ tame pačiame gydyme nurodytos nesutampančios tos pačios produkcijos išlaukos.`);
+      }else stagedRuleValues.set(signature,rule);
+    }
+  }
+
+  if(errs.length){ errs.forEach(e => msg(tmsg, "err", e)); return; }
+  if(medItems.length&&!firstDoseAt){msg(tmsg,"err","Nurodyk galiojantį pirmos dozės laiką.");return;}
+
+  const farm = farms[farmId] || { holder: "Ūkis", holding: "", herd_address: "" };
+  const year = date.slice(0, 4);
+  const existingForYear = loadT().treatments.filter(x => x.farm_id === farmId && (x.date||"").startsWith(year));
+  const nextSeq = existingForYear.length + 1;
+
+  tDraft = {
+    seq_no: nextSeq,
+    farm_id: farmId,
+    holder_info: `${farm.holder}${farm.holding ? ", valda " + farm.holding : ""}${farm.herd_address ? ", " + farm.herd_address : ""}`,
+    date,
+    firstDoseAt,
+    animal_num: animalNum,
+    species_sex: norm($("t-species-sex").value),
+    withdrawalSpecies,
+    age: norm($("t-age").value),
+    onset: $("t-onset").value || "",
+    state: norm($("t-state").value),
+    tests: norm($("t-tests").value),
+    diag,
+    withhold: norm($("t-withhold").value),
+    outcome: norm($("t-outcome").value),
+    vet: norm($("t-vet").value),
+    meds: medItems
+  };
+
+  const sumBox = $("t-review-summary"); sumBox.textContent = "";
+  const chkBox = $("t-review-checks"); chkBox.textContent = "";
+  const p = el("div");
+  p.innerHTML = `<b>Ūkio gydymų žurnalo Nr.:</b> ${tDraft.seq_no} (${year} m.) &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
+    <b>Laikytojas:</b> ${esc(tDraft.holder_info)}<br>
+    <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}`;
+  sumBox.appendChild(p);
+
+  if(tDraft.meds.length){
+    const ul = el("ul");
+    for(const m of tDraft.meds){
+      const courseText=m.courseDays?`${m.courseDays} d., kas ${m.intervalHours||"?"} val.`:"kurso pabaiga nežinoma";
+      const li = el("li", `${m.name} (ser. ${m.serial||"–"}) — nurašyti ${fmtQ(m.qty)} ${m.unit} iš [${m.ownerName}]${m.dose ? " | dozė: " + m.dose : ""} | kursas: ${courseText} | ${formatMedicationWithhold(m)}`);
+      ul.appendChild(li);
+    }
+    sumBox.appendChild(ul);
+    if(tDraft.meds.some(m => m.owner === VET_OWNER)){
+      msg(chkBox, "ok", "Naudojami Mano (veterinaro) sandėlio vaistai – įrašas bus matomas tiek šio ūkio, tiek tavo bendrame gydymų žurnale.");
+    }
+    if(tDraft.meds.some(m => m.kind === "narkotinis")){
+      msg(chkBox, "warn", "Narkotinio vaisto kiekis bus rezervuotas. Po gydymo išsaugojimo nurašymą galėsi patvirtinti arba atverti šios eilutės taisymą.");
+    }
+    if(tDraft.meds.some(m=>m.withdrawalStatus==="unknown"||!m.plannedLastDoseAt)){
+      msg(chkBox,"warn","Kai kurių vaistų išlauka arba preliminari kurso pabaiga nežinoma. Gydymas gali būti patvirtintas, tačiau išlauka nebus laikoma nuline.");
+    }
+  } else {
+    msg(chkBox, "warn", "Gydymas be vaistų nurašymo iš sandėlio.");
+  }
+
+  $("t-commit").textContent = tDraft.meds.length ? "Patvirtinti gydymą ir nurašyti" : "Patvirtinti gydymą";
+  $("t-review-card").classList.remove("hidden");
+  $("t-review-card").scrollIntoView({ behavior: "smooth" });
+};
+
+$("t-cancel").onclick = () => { tDraft = null; $("t-review-card").classList.add("hidden"); };
+
+$("t-commit").onclick = () => {
+  if(!tDraft) return;
+  const tDb = loadT(), mDb = loadM(), now = new Date().toISOString();
+  const tid = uid();
+
+  const nDb = loadN();
+  for(const m of tDraft.meds){
+    const currentSignature=JSON.stringify(matchingWithdrawalRules(mDb.catalog[m.med_key],tDraft.withdrawalSpecies,m.route));
+    if(currentSignature!==m.withdrawalCardSignature){
+      alert(`Preparato „${m.name}“ išlauka pasikeitė po peržiūros. Atšauk peržiūrą ir patikrink gydymo informaciją dar kartą.`);
+      return;
+    }
+  }
+  for(const m of tDraft.meds){
+    try{saveTreatmentWithdrawalRules(mDb,m,now);}
+    catch(e){alert("Nepavyko paruošti preparato kortelės: "+e.message);return;}
+  }
+
+  /* Paprastus vaistus nurašome iškart, o narkotinius rezervuojame patvirtinimo eilei */
+  for(let i=0;i<tDraft.meds.length;i++){
+    const m = tDraft.meds[i];
+    const b = mDb.batches[m.batchId];
+    if(!b){
+      alert(`Nerasta vaisto partija „${m.name}“. Gydymas neišsaugotas.`);
+      return;
+    }
+    const free = availableQty(b, nDb.pending);
+    if(free < m.qty){
+      alert(`Nepakanka laisvo likučio vaistui „${m.name}“ (laisva: ${fmtQ(free)} ${b.unit}). Gydymas neišsaugotas.`);
+      return;
+    }
+    if(b.kind === "narkotinis"){
+      m.narcoticStatus = "pending";
+      const pending = {
+        id: uid(),
+        created_at: now,
+        treatment_id: tid,
+        medIndex: i,
+        seq_no: tDraft.seq_no,
+        date: tDraft.date,
+        farm_id: tDraft.farm_id,
+        holder_info: tDraft.holder_info,
+        animal_num: tDraft.animal_num,
+        batchId: b.id,
+        owner: m.owner,
+        name: b.name,
+        serial: b.serial,
+        expiry: b.expiry,
+        qty: m.qty,
+        unit: b.unit,
+        vet: tDraft.vet
+      };
+      nDb.pending.push(pending);
+      nDb.withdrawals.push({ ...pending, status: "pending" });
+    } else {
+      b.qty_left = Math.round((b.qty_left - m.qty) * 1000) / 1000;
+      mDb.movements.push({
+        id: uid(),
+        at: now,
+        type: "nurašymas",
+        owner: m.owner,
+        received_at: tDraft.date,
+        batch: b.id,
+        name: b.name,
+        kind: b.kind,
+        serial: b.serial,
+        expiry: b.expiry,
+        qty: -m.qty,
+        unit: b.unit,
+        treatment_id: tid,
+        farm_id: tDraft.farm_id,
+        animal_num: tDraft.animal_num,
+        seq_no: tDraft.seq_no
+      });
+    }
+  }
+
+  const record = {
+    id: tid,
+    created_at: now,
+    ...tDraft
+  };
+  for(const med of record.meds){
+    delete med.withdrawalCardSignature;
+    delete med.withdrawalRulesToSave;
+  }
+  tDb.treatments.push(record);
+
+  try{
+    persistMany([[STORE_M, mDb], [STORE_T, tDb], [STORE_N, nDb]]);
+  }catch(e){
+    alert("Nepavyko išsaugoti: " + e.message);
+    return;
+  }
+
+  tDraft = null;
+  tMedRows = [];
+  $("t-review-card").classList.add("hidden");
+  $("t-animal-num").value = "";
+  $("t-species-sex").value = "";
+  $("t-withhold-species").value = "";
+  $("t-age").value = "";
+  $("t-state").value = "";
+  $("t-tests").value = "";
+  $("t-diag").value = "";
+  $("t-withhold").value = "";
+  $("t-outcome").value = "";
+  renderTreatMedRows();
+  const hasPendingNarc = record.meds.some(m => m.narcoticStatus === "pending");
+  msg($("t-msgs"), "ok", hasPendingNarc
+    ? `Gydymo įrašas Nr. ${record.seq_no} išsaugotas. Narkotinių vaistų kiekis rezervuotas ir laukia atskiro patvirtinimo; kiti vaistai nurašyti.`
+    : `Gydymo įrašas Nr. ${record.seq_no} išsaugotas, o vaistai nurašyti iš likučių.`);
+  renderM();
+  renderT();
+  renderN();
+};
+
+function formatTreatmentMeds(meds){
+  if(!meds || !meds.length) return "–";
+  return meds.map(m => {
+    const status = m.narcoticStatus === "pending"
+      ? " [narkotinio nurašymas laukia patvirtinimo]"
+      : m.narcoticStatus === "editing"
+        ? " [narkotinio nurašymas taisomas]"
+        : m.narcoticStatus === "rejected"
+          ? ` [ankstesnėje versijoje atmestas nurašymas: ${m.narcoticStatusReason || "priežastis nenurodyta"}]`
+          : m.narcoticStatus === "cancelled"
+            ? " [narkotinio nurašymas atšauktas]"
+            : "";
+    const course=m.courseDays
+      ? `${m.courseDays} d., kas ${m.intervalHours||"?"} val.`
+      : (m.course||"");
+    return `${m.name} (ser. ${m.serial||"–"}) – ${fmtQ(m.qty)} ${m.unit}${m.dose ? ", " + m.dose : ""}${course ? ", " + course : ""}${m.route ? ", " + m.route : ""}${status}`;
+  }).join("; ");
+}
+
+function formatMedicationWithhold(med){
+  const rules=Array.isArray(med.withdrawalRulesSnapshot)?med.withdrawalRulesSnapshot:[];
+  const lastDose=med.plannedLastDoseAt||"";
+  const lastDoseText=lastDose?`numatoma paskutinė dozė ${formatWithdrawalDateTime(lastDose)}`:"numatomas paskutinės dozės laikas nežinomas";
+  if(!rules.length) return `${med.name||"Vaistas"}: išlauka nežinoma; ${lastDoseText}; išlauka skaičiuojama nuo paskutinio vaisto panaudojimo`;
+  return rules.map(rule=>{
+    if(!hasKnownWithdrawalDuration(rule)){
+          return `${rule.production||"Produkcija"}: išlauka nežinoma; ${lastDoseText}; skaičiuojama nuo paskutinio vaisto panaudojimo`;
+    }
+    const unit=rule.unit==="hours"?"val.":"par.";
+    const end=withdrawalEndAt(lastDose,rule);
+    const endText=end?`; preliminari pabaiga ${formatWithdrawalDateTime(end)}`:"; kurso pabaiga nežinoma, todėl išlauka nesuskaičiuojama";
+    return `${rule.production||"Produkcija"}: ${rule.duration} ${unit}; ${lastDoseText}; skaičiuojama nuo paskutinio vaisto panaudojimo${endText}`;
+  }).join("; ");
+}
+
+function formatTreatmentWithhold(treatment){
+  const parts=[];
+  if(norm(treatment.withhold)) parts.push(norm(treatment.withhold));
+  for(const med of treatment.meds||[]) parts.push(formatMedicationWithhold(med));
+  return parts.join("; ");
+}
+
+function renderActiveWithholds(){
+  const now=Date.now(), farms=loadA().farms, entries=[];
+  let unknownCount=0;
+  for(const treatment of loadT().treatments){
+    for(const med of treatment.meds||[]){
+      const rules=Array.isArray(med.withdrawalRulesSnapshot)?med.withdrawalRulesSnapshot:[];
+      const lastDoseText=med.plannedLastDoseAt
+        ?`numatoma paskutinė dozė ${formatWithdrawalDateTime(med.plannedLastDoseAt)}`
+        :"numatomas paskutinės dozės laikas nežinomas";
+      const details=rules.map(rule=>{
+        if(!hasKnownWithdrawalDuration(rule)){
+          return `${rule.production||"Produkcija"}: išlauka nežinoma; ${lastDoseText}`;
+        }
+        const end=withdrawalEndAt(med.plannedLastDoseAt,rule);
+        if(Number(rule.duration)===0) return `${rule.production||"Produkcija"}: žinoma nulinė išlauka`;
+        if(!end) return `${rule.production||"Produkcija"}: ${rule.duration} ${rule.unit==="hours"?"val.":"par."}; ${lastDoseText}; kurso pabaiga nežinoma, todėl išlauka nesuskaičiuojama`;
+        return `${rule.production||"Produkcija"}: ${rule.duration} ${rule.unit==="hours"?"val.":"par."}; ${lastDoseText}; preliminari pabaiga ${formatWithdrawalDateTime(end)}`;
+      });
+      if(!details.length) details.push(`Išlauka nežinoma; ${lastDoseText}`);
+      const unknown=!rules.length||rules.some(rule=>!hasKnownWithdrawalDuration(rule))
+        ||rules.some(rule=>Number(rule.duration)>0&&!withdrawalEndAt(med.plannedLastDoseAt,rule));
+      const active=unknown||rules.some(rule=>{
+        if(!Number.isFinite(Number(rule.duration))||Number(rule.duration)<=0) return false;
+        const end=withdrawalEndAt(med.plannedLastDoseAt,rule);
+        return !end||new Date(end).valueOf()>now;
+      });
+      if(!active) continue;
+      if(unknown) unknownCount++;
+      const endTimes=rules.map(rule=>withdrawalEndAt(med.plannedLastDoseAt,rule)).filter(Boolean).sort();
+      entries.push({
+        treatment,med,unknown,
+        details:details.join("; "),
+        earliestEnd:endTimes[0]||""
+      });
+    }
+  }
+  entries.sort((a,b)=>(a.earliestEnd||"9999").localeCompare(b.earliestEnd||"9999")
+    ||(a.treatment.date||"").localeCompare(b.treatment.date||""));
+
+  $("t-withhold-count").textContent=entries.length?`(${entries.length})`:"";
+  $("t-withhold-empty").classList.toggle("hidden",entries.length>0);
+  $("t-withhold-table").classList.toggle("hidden",entries.length===0);
+  const warning=$("t-withhold-warning"); warning.textContent="";
+  if(unknownCount) msg(warning,"warn",`${unknownCount} vaisto eilutėse išlauka arba jos apskaičiavimo pabaiga nežinoma. Patikrink preparato kortelę ir kurso duomenis; nežinoma reikšmė nelaikoma nuliu.`);
+  tableOf($("t-withhold-table"),
+    ["Būsena","Ūkis / laikytojas","Gyvūnas","Gydymo data","Vaistas","Išlauka ir skaičiavimo pagrindas"],
+    entries.map(({treatment,med,unknown,details})=>({
+      cells:[
+        unknown?"Išlauka nežinoma":"Preliminari",
+        treatment.holder_info||ownerLabel(treatment.farm_id,farms),
+        treatment.animal_num||"–",
+        treatment.date||"",
+        med.name||"Vaistas",
+        `${details}; išlauka skaičiuojama nuo paskutinio vaisto panaudojimo`
+      ]
+    }))
+  );
+}
+
+function getFilteredTreatments(){
+  const tDb = loadT();
+  const mode = $("tview-mode").value;
+  const fId = $("tview-farm").value;
+  const m1 = $("tfrom").value, m2 = $("tto").value;
+  const q = norm($("tq").value).toLowerCase();
+
+  let from = m1 || "0000-01", to = m2 || m1 || "9999-12";
+  if(from > to) [from, to] = [to, from];
+
+  return tDb.treatments.filter(t => {
+    const ym = (t.date || "").slice(0, 7);
+    if(ym < from || ym > to) return false;
+    if(mode === "farm"){
+      if(fId && t.farm_id !== fId) return false;
+    } else {
+      /* Mano (veterinaro) gydymų žurnalas: rodo gydymus, kuriuose panaudoti veterinaro vaistai arba visi jo atlikti */
+      const usedVetMeds = (t.meds || []).some(m => m.owner === VET_OWNER);
+      if(!usedVetMeds && fId && t.farm_id !== fId) return false;
+    }
+    if(q){
+      const hay = [t.animal_num, t.holder_info, t.diag, formatTreatmentWithhold(t), t.outcome, formatTreatmentMeds(t.meds)].join(" ").toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a,b) => (b.date||"").localeCompare(a.date||"") || b.seq_no - a.seq_no);
+}
+
+function renderT(){
+  renderActiveWithholds();
+  const rows = getFilteredTreatments();
+  $("tcount").textContent = rows.length ? `(${rows.length})` : "";
+  $("tempty").classList.toggle("hidden", rows.length > 0);
+  $("ttable").classList.toggle("hidden", !rows.length);
+
+  tableOf($("ttable"),
+    ["1. Eil. Nr.","2. Data","3. Laikytojo duomenys","4. Rūšis ir lytis","5. Amžius","6. Ženklinimo Nr.","7. Pirmų požymių data","8. Sveikatos būklė","9. Tyrimai","10. Diagnozė","11. Gydymas (vaistas, dozė, kursas)","12. Išlauka","13. Ligos baigtis","14. Gydytojas"],
+    rows.map((t, i) => ({
+      cells: [
+        String(t.seq_no || (rows.length - i)),
+        t.date || "",
+        t.holder_info || "",
+        t.species_sex || "",
+        t.age || "",
+        t.animal_num || "",
+        t.onset || "",
+        t.state || "",
+        t.tests || "",
+        t.diag || "",
+        formatTreatmentMeds(t.meds),
+        formatTreatmentWithhold(t),
+        t.outcome || "",
+        t.vet || ""
+      ]
+    }))
+  );
+}
+
+["tview-mode","tview-farm","tfrom","tto","tq"].forEach(id => {
+  $(id).oninput = renderT;
+  $(id).onchange = renderT;
+});
+
+$("tprint").onclick = () => {
+  const pmsg = $("tprintmsg"); pmsg.textContent = "";
+  const rows = getFilteredTreatments().slice().reverse();
+  if(!rows.length){ msg(pmsg, "warn", "Pagal pasirinktus filtrus gydymo įrašų nerasta."); return; }
+
+  const mode = $("tview-mode").value;
+  const fId = $("tview-farm").value;
+  const farm = fId ? loadA().farms[fId] : null;
+  const m1 = $("tfrom").value, m2 = $("tto").value;
+  const periodLabel = m1 ? (m2 && m2 !== m1 ? `${m1} – ${m2}` : m1) : "Visas laikotarpis";
+  const sub = mode === "vet"
+    ? "Veterinarijos gydytojo atliktų gydymų suvestinė"
+    : (farm ? `Laikytojas: <b>${esc(farm.holder)}</b>${farm.holding ? ", valda: " + esc(farm.holding) : ""}` : "Visi ūkiai");
+
+  let html = `<div class="p-page">
+    <h1>Gydomų gyvūnų registracijos žurnalas (VMVT įsakymo B1-457 1 priedas)</h1>
+    <div class="p-meta">${sub} &nbsp;|&nbsp; Laikotarpis: <b>${esc(periodLabel)}</b> &nbsp;|&nbsp; Įrašų: <b>${rows.length}</b></div>
+    <table><thead><tr>
+      <th>1. Eil. Nr.</th>
+      <th>2. Data</th>
+      <th>3. Laikytojas</th>
+      <th>4. Rūšis, lytis</th>
+      <th>5. Amžius</th>
+      <th>6. Ženklinimo Nr.</th>
+      <th>7. Požymių data</th>
+      <th>8. Būklė</th>
+      <th>9. Tyrimai</th>
+      <th>10. Diagnozė</th>
+      <th>11. Gydymas</th>
+      <th>12. Išlauka</th>
+      <th>13. Baigtis</th>
+      <th>14. Gydytojas, parašas</th>
+    </tr></thead><tbody>`;
+
+  for(const t of rows){
+    html += `<tr>
+      <td>${esc(t.seq_no || "")}</td>
+      <td>${esc(t.date || "")}</td>
+      <td>${esc(t.holder_info || "")}</td>
+      <td>${esc(t.species_sex || "")}</td>
+      <td>${esc(t.age || "")}</td>
+      <td>${esc(t.animal_num || "")}</td>
+      <td>${esc(t.onset || "")}</td>
+      <td>${esc(t.state || "")}</td>
+      <td>${esc(t.tests || "")}</td>
+      <td>${esc(t.diag || "")}</td>
+      <td>${esc(formatTreatmentMeds(t.meds))}</td>
+      <td>${esc(formatTreatmentWithhold(t))}</td>
+      <td>${esc(t.outcome || "")}</td>
+      <td>${esc(t.vet || "")}</td>
+    </tr>`;
+  }
+  html += `</tbody></table></div>`;
+
+  $("print-sheet").innerHTML = html;
+  window.print();
+};
+

@@ -1,0 +1,170 @@
+"use strict";
+/* =====================================================================
+   NUSTATYMAI
+   ===================================================================== */
+function clearSupplierForm(){
+  ["supplier-name","supplier-code","supplier-vat","supplier-address","supplier-phone","supplier-email","supplier-notes"].forEach(id=>$(id).value="");
+  $("supplier-save").dataset.id="";
+  $("supplier-save").textContent="Pridėti tiekėją";
+  $("supplier-cancel").classList.add("hidden");
+}
+function fillSupplierForm(s){
+  $("supplier-name").value=s.name||"";
+  $("supplier-code").value=s.company_code||"";
+  $("supplier-vat").value=s.vat_code||"";
+  $("supplier-address").value=s.address||"";
+  $("supplier-phone").value=s.phone||"";
+  $("supplier-email").value=s.email||"";
+  $("supplier-notes").value=s.notes||"";
+  $("supplier-save").dataset.id=s.id;
+  $("supplier-save").textContent="Išsaugoti pakeitimus";
+  $("supplier-cancel").classList.remove("hidden");
+  $("supplier-msg").textContent="";
+  $("supplier-name").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("supplier-save").onclick=()=>{
+  const box=$("supplier-msg"); box.textContent="";
+  try{
+    const supplier=saveSupplierRecord({
+      id:$("supplier-save").dataset.id||"",
+      name:$("supplier-name").value,
+      company_code:$("supplier-code").value,
+      vat_code:$("supplier-vat").value,
+      address:$("supplier-address").value,
+      phone:$("supplier-phone").value,
+      email:$("supplier-email").value,
+      notes:$("supplier-notes").value
+    });
+    clearSupplierForm(); renderSuppliersTable();
+    msg(box,"ok",`Tiekėjo kortelė „${supplier.name}“ išsaugota.`);
+  }catch(e){ msg(box,"err","Nepavyko išsaugoti tiekėjo: "+e.message); }
+};
+$("supplier-cancel").onclick=()=>{ clearSupplierForm(); $("supplier-msg").textContent=""; };
+$("supplier-msg").textContent="";
+$("vetname").value = localStorage.getItem(VETSTORE) || "";
+$("vetsave").onclick = () => {
+  const v = norm($("vetname").value);
+  localStorage.setItem(VETSTORE, v);
+  $("t-vet").value = v;
+  $("vetmsg").textContent = "Išsaugota.";
+};
+
+$("key").value=localStorage.getItem(KEYSTORE)||"";
+$("keysave").onclick = ()=>{ const v=norm($("key").value); if(!v) return; localStorage.setItem(KEYSTORE,v); $("keymsg").textContent=""; msg($("keymsg"),"ok","Raktas išsaugotas šioje naršyklėje."); };
+$("keyclear").onclick = ()=>{ localStorage.removeItem(KEYSTORE); $("key").value=""; $("keymsg").textContent=""; msg($("keymsg"),"ok","Raktas pašalintas."); };
+$("keytest").onclick = async()=>{
+  $("keymsg").textContent=""; const v=norm($("key").value); if(v) localStorage.setItem(KEYSTORE,v);
+  try{ await callClaude([{type:"text",text:"Atsakyk vienu žodžiu: veikia"}],10); msg($("keymsg"),"ok","Raktas veikia."); }
+  catch(e){ msg($("keymsg"),"err","Nepavyko: "+e.message); }
+};
+function createBackupData(){
+  return {gyvuliai:loadA(),vaistai:loadM(),gydymai:loadT(),narkotiniai:loadN(),tiekejai:loadSuppliers()};
+}
+function downloadBackup(){
+  const blob=new Blob([JSON.stringify(createBackupData(),null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="vet_kopija_"+todayStr()+".json"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$("dl").onclick = ()=>downloadBackup();
+
+function backupObject(value){ return value !== null && typeof value === "object" && !Array.isArray(value); }
+function validateBackupData(data){
+  if(!backupObject(data)) throw new Error("Failo turinys turi būti JSON objektas.");
+  const a=data.gyvuliai, m=data.vaistai, t=data.gydymai, n=data.narkotiniai;
+  if(!backupObject(a) || !backupObject(a.farms) || !backupObject(a.animals)) throw new Error("Nerasti arba netinkami gyvulių duomenys.");
+  if(!backupObject(m) || !backupObject(m.catalog) || !backupObject(m.batches) || !Array.isArray(m.movements)) throw new Error("Nerasti arba netinkami vaistų duomenys.");
+  if(!backupObject(t) || !Array.isArray(t.treatments)) throw new Error("Nerasti arba netinkami gydymų duomenys.");
+  if(!backupObject(n) || !Array.isArray(n.pending) || !Array.isArray(n.rejected) || !Array.isArray(n.corrections)) throw new Error("Nerasti arba netinkami narkotinių vaistų duomenys.");
+  if(n.dismissedAlerts !== undefined && !Array.isArray(n.dismissedAlerts)) throw new Error("Netinkami narkotinių vaistų priminimų duomenys.");
+  if(n.withdrawals !== undefined && !Array.isArray(n.withdrawals)) throw new Error("Netinkami narkotinių vaistų nurašymų duomenys.");
+  if(data.tiekejai !== undefined && (!Array.isArray(data.tiekejai) || data.tiekejai.some(s => !backupObject(s) || !s.id || !s.name || !s.company_code))) throw new Error("Netinkami tiekėjų kortelių duomenys.");
+  if(Object.values(a.animals).some(animal => !backupObject(animal) || typeof animal.number !== "string" || !animal.number)) throw new Error("Netinkami gyvūnų identifikavimo duomenys.");
+  for(const [id,b] of Object.entries(m.batches)){
+    if(!backupObject(b) || typeof b.name !== "string" || typeof b.unit !== "string" || !Number.isFinite(Number(b.qty_left)) || Number(b.qty_left)<0) throw new Error(`Netinkami vaisto likučio duomenys (${id}).`);
+  }
+  for(const [label,rows] of [["gyvulių",Object.values(a.farms)],["gyvūnų",Object.values(a.animals)],["vaistų judėjimų",m.movements],["gydymų",t.treatments],["laukiančių narkotinių nurašymų",n.pending],["atmestų narkotinių nurašymų",n.rejected],["narkotinių korekcijų",n.corrections]]){
+    if(rows.some(row => !backupObject(row))) throw new Error(`Netinkamas įrašas (${label} duomenyse).`);
+  }
+  if(t.treatments.some(treatment => treatment.meds !== undefined && (!Array.isArray(treatment.meds) || treatment.meds.some(med => !backupObject(med))))) throw new Error("Netinkamos gydymų vaistų eilutės.");
+  if(m.movements.some(movement => movement.qty !== undefined && !Number.isFinite(Number(movement.qty)))) throw new Error("Netinkamas vaistų judėjimo kiekis.");
+  if(n.pending.some(row => !row.id || !row.treatment_id || !row.batchId || !Number.isFinite(Number(row.qty)) || Number(row.qty)<=0)) throw new Error("Laukiančiame narkotinio vaisto nurašyme trūksta susiejimo ar teisingo kiekio.");
+  if(n.corrections.some(row => row.qty !== undefined && !Number.isFinite(Number(row.qty)))) throw new Error("Netinkamas narkotinių vaistų korekcijos kiekis.");
+  if(n.withdrawals && n.withdrawals.some(row => !backupObject(row))) throw new Error("Netinkamas narkotinio nurašymo įrašas.");
+  if(n.withdrawals && n.withdrawals.some(row => !row.id)) throw new Error("Narkotinio nurašymo įraše trūksta identifikatoriaus.");
+  return {
+    stores: [
+      [STORE_A, a],
+      [STORE_M, m],
+      [STORE_T, t],
+      [STORE_N, { ...n, dismissedAlerts: n.dismissedAlerts || [], withdrawals: n.withdrawals || [] }]
+    ],
+    hasSuppliers: Array.isArray(data.tiekejai),
+    suppliers: data.tiekejai
+  };
+}
+let restoreCandidate=null, restoreCopyDownloaded=false;
+function clearRestorePreview(){
+  restoreCandidate=null; restoreCopyDownloaded=false;
+  $("restore-preview").classList.add("hidden");
+  $("restore-confirm").checked=false;
+  $("restore-apply").disabled=true;
+  $("restore-download-current").textContent="Pirmiausia atsisiųsti dabartinių duomenų kopiją";
+}
+$("restore-file").onchange = async()=>{
+  clearRestorePreview(); $("restore-msg").textContent="";
+  const file=$("restore-file").files && $("restore-file").files[0];
+  if(!file) return;
+  try{
+    const parsed=validateBackupData(JSON.parse(await file.text()));
+    restoreCandidate=parsed;
+    const n=parsed.stores.find(([store])=>store===STORE_N)[1];
+    const summary=[
+      `Failas: ${file.name}`,
+      `Ūkių: ${Object.keys(parsed.stores[0][1].farms).length}; gyvūnų: ${Object.keys(parsed.stores[0][1].animals).length}; vaistų partijų: ${Object.keys(parsed.stores[1][1].batches).length}; gydymų: ${parsed.stores[2][1].treatments.length}.`,
+      `Laukiančių narkotinių nurašymų: ${n.pending.length}; nurašymų įrašų: ${n.withdrawals.length}.`,
+      parsed.hasSuppliers ? `Tiekėjų kortelių: ${parsed.suppliers.length}.` : "Tai senesnė kopija be tiekėjų kortelių; šiuo metu esami tiekėjai liks nepakeisti."
+    ];
+    $("restore-summary").textContent=summary.join(" ");
+    $("restore-preview").classList.remove("hidden");
+  }catch(e){
+    msg($("restore-msg"),"err","Kopijos atkurti negalima: "+e.message);
+  }
+};
+$("restore-download-current").onclick = ()=>{
+  try{
+    downloadBackup(); restoreCopyDownloaded=true;
+    $("restore-download-current").textContent="Dabartinės kopijos atsisiuntimas pradėtas";
+    $("restore-apply").disabled=!$("restore-confirm").checked;
+  }catch(e){ msg($("restore-msg"),"err","Nepavyko atsisiųsti dabartinės kopijos: "+e.message); }
+};
+$("restore-confirm").onchange = ()=>{
+  $("restore-apply").disabled=!(restoreCandidate && restoreCopyDownloaded && $("restore-confirm").checked);
+};
+$("restore-apply").onclick = ()=>{
+  if(!restoreCandidate || !restoreCopyDownloaded || !$("restore-confirm").checked) return;
+  const stores=restoreCandidate.stores.slice();
+  if(restoreCandidate.hasSuppliers) stores.push([STORE_SUP,restoreCandidate.suppliers]);
+  try{
+    persistMany(stores);
+  }catch(e){
+    msg($("restore-msg"),"err","Atkūrimas nepavyko; dabartinių duomenų nepakeista: "+e.message);
+    return;
+  }
+  clearRestorePreview(); $("restore-file").value="";
+  $("restore-download-current").textContent="Pirmiausia atsisiųsti dabartinių duomenų kopiją";
+  $("restore-msg").textContent="";
+  syncFarmSelectors(); renderA(); renderM(); renderT(); renderN(); renderSuppliersTable();
+  msg($("restore-msg"),"ok","Atsarginė kopija atkurta. API raktas ir gydytojo nustatymas nepakeisti.");
+};
+$("wipeA").onclick = ()=>{ if(confirm("Tikrai ištrinti visą gyvulių sąrašą? Tai nebeatstatoma, nebent turi atsarginę kopiją.")){ localStorage.removeItem(STORE_A); syncFarmSelectors(); renderA(); } };
+$("wipeM").onclick = ()=>{
+  if(loadN().pending.length){ alert("Pirmiausia patvirtink nurašymus arba pataisyk laukiančias narkotinių vaistų eilutes."); return; }
+  if(loadM().movements.some(m=>m.kind==="narkotinis"&&m.type==="nurašymas")||loadN().withdrawals.some(w=>w.status==="approved"||w.status==="cancelled")){ alert("Vaistų ištrinti negalima, nes nurašymų lape yra išsaugotų narkotinių vaistų nurašymų. Pirminiai įrašai turi likti atsekami."); return; }
+  if(confirm("Tikrai ištrinti visus vaistus, likučius ir žurnalą? Tai nebeatstatoma, nebent turi atsarginę kopiją.")){ localStorage.removeItem(STORE_M); renderM(); }
+};
+$("wipeT").onclick = ()=>{
+  if(loadN().pending.length){ alert("Pirmiausia patvirtink nurašymus arba pataisyk laukiančias narkotinių vaistų eilutes."); return; }
+  if(loadM().movements.some(m=>m.kind==="narkotinis"&&m.type==="nurašymas")||loadN().withdrawals.some(w=>w.status==="approved"||w.status==="cancelled")){ alert("Gydymų ištrinti negalima, nes jų narkotinių vaistų nurašymų įrašai turi likti susieti ir atsekami."); return; }
+  if(confirm("Tikrai ištrinti visus gydymo įrašus? (Vaistų likučiai nebus atstatyti.)")){ localStorage.removeItem(STORE_T); renderT(); }
+};
+
