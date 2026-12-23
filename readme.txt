@@ -1,0 +1,352 @@
+VETERINARINĖ PROGRAMĖLĖ | VAISTŲ APSKAITA
+Darbo konspektas ir užduotis programuojančiam DI • 2026-12-21
+
+Pagrindinis tikslas
+Vytas vieną kartą patvirtina sąskaitą, gydymo peržiūroje patvirtina faktinį kiekį
+ir iš karto mato, kiek vaisto liko, kur jis yra ir iki kada jį galima
+naudoti. Kiekvieno naujo buteliuko ranka registruoti neturėtų reikėti.
+
+Programavimo prioritetas – paprasti pataisymai ir mažesnės DI sąnaudos
+Keičiant funkcijas palaipsniui skaidyti kodą į aiškios paskirties modulius.
+Bendras taisykles laikyti vienoje vietoje. Pavyzdžiui, individualiam ir
+grupiniam gydymui naudoti tą pačią vaistų nurašymo logiką.
+
+Parengti ir atnaujinti trumpą failų žemėlapį. Prie kiekvienos funkcijos
+nurodyti pagrindinius failus, bendras priklausomybes ir susijusius testus.
+Pataisymą pradėti nuo šių failų. Keičiant bendrą taisyklę patikrinti visas
+ją naudojančias funkcijas.
+
+Pirmiausia perskaityk kontekstas.md, tada šį failą. Žemiau išdėstytos užduotys. Jų įgyvendinimą patikrink naujausiame vetas3.html. Išsaugok veikiančias funkcijas ir nurodyk skirtumus.
+Prieš keisdamas funkciją perskaityk jos skyrių faile Funkciju_ir_teises_aktu_aprasymas.md. Patikrink dabartinį kodą. Oficialiuose šaltiniuose palygink taikomą teisės akto redakciją ir konkrečius punktus su aprašu. Įrašyk tikrinimo datą, šaltinį, redakcijos įsigaliojimo datą, kas pasikeitė ir kurias funkcijas tai veikia. Jei patikrinti nepavyko, pažymėk „nepatikrinta“. Atskirai aprašyk teisinius reikalavimus, sutartus programos sprendimus ir atvirus klausimus. Po pakeitimų atnaujink visus tris dokumentus ir užrašyk bandymų rezultatus.
+
+
+1. KĄ SUTARĖME SU VYTU
+
+• Išsaugoti esamą sandėlių taisyklę (kontekstas.md, sandėlių aprašymas): iš veterinaro sandėlio (vet) vaistus galima nurašyti bet kurio aptarnaujamo ūkio gyvuliams, iš konkretaus ūkio sandėlio – tik to ūkio gyvuliams.
+
+• Palikti dabartinį sąskaitų nuskaitymą. DI pasiūlo reikšmes, Vytas gali
+  taisyti visus laukus ir vienu veiksmu patvirtina visą sąskaitą.
+  Nereikia antro privalomo kiekvienos prekės kortelės patvirtinimo.
+• Sąskaitoje išsaugoti pirminius kiekius, kainas ir vienetus. Sandėlyje
+  užpajamuoti pakuočių turinį. Tais pačiais vienetais rodyti likučius
+  ir registruoti sunaudojimą.
+    5 buteliukai po 100 ml → 500 ml
+    2 pakuotės po 10 tablečių → 20 tablečių
+    2 pakuotės po 0,5 kg → 1 000 g
+    1 butelis po 1,5 l → 1 500 ml
+• Rodyti bendrą likutį, neatidarytų pakuočių skaičių pagal dydį ir
+  kiekvienos pradarytos pakuotės likutį.
+• Kiekvienam konkrečiam preparatui įsiminti jo terminą po atidarymo
+  ar paruošimo, išreikštą valandomis arba dienomis. Ši galimybė svarbi
+  visiems preparatams, kuriems taikomas toks terminas, įskaitant vakcinas.
+  28 dienos ir pokalbyje minėti vaistai tėra pavyzdžiai.
+• Pasibaigus terminui likučio gydymui nebesiūlyti. Rodyti jį atskirai
+  tarp tvarkytinų likučių. Jokio galutinio nurašymo be patvirtinimo.
+
+
+2. KĄ TAISYČIAU PROJEKTO APRAŠE
+
+2.1. Atidarymo laikas priklauso konkrečiai pakuotei
+Pagal „Kas toliau“ 5 punktą atidarymo laiką saugoti kiekvienam flakonui atskirai. Kitų tos pačios partijos flakonų galiojimas nekinta.
+Siūlau tris tarpusavyje susietus duomenų lygius.
+
+  Preparatas – pastovus identifikatorius, pavadinimas, stiprumas, forma,
+  apskaitos vienetas, taikomas terminas ir įvykis, nuo kurio jį skaičiuoti.
+  Tą patį pavadinimą turintys skirtingo stiprumo vaistai turi būti atskirti.
+
+  Partija – esamos serijos, pagaminimo ir galiojimo datos, ryšys su
+  gavimo įrašu, sąskaita ir sandėliu. Nekeičiame jau veikiančio atskyrimo
+  pagal partijos ID. Išsaugome kiekvieno gavimo kilmę ir pakuotės dydį.
+
+  Pakuotė – konkretaus flakono numeris, pradinė talpa, likutis, faktinis
+  atidarymo ir, kai aktualu, paruošimo laikas bei apskaičiuotas terminas.
+  Neatidarytas vienodas pakuotes galima grupuoti. Atidarius vieną,
+  grupėje lieka viena mažiau. Bendras kiekis vien dėl atidarymo nekinta.
+
+Šešis esamus vaistų filtrus palikti nekeičiamais pavadinimais ir išsaugoti jų veikimą. Individualiai informacijai apie preparatą vartoti terminą „preparato aprašas“. Tai atskira planuojama funkcija. Pradžiai siūlau papildyti esamą
+katalogą ir leisti redaguoti preparato taisykles iš likučių. Atskiro
+naujo katalogo ekrano poreikį suderinti su Vytu.
+
+2.2. Pakuotės dydis ir koncentracija atlieka skirtingą darbą
+Jei etiketėje yra „100 mg/ml, 50 ml“, viename flakone apskaitoma 50 ml.
+Jeigu nuskaityta „2 dėžutės po 5 flakonus po 10 ml“, gauname 10 atskirai
+atidaromų flakonų ir 100 ml. Jei sąskaitoje jau pateiktas bendras ml
+kiekis, antrą kartą jo nedauginti. Kainą tikrinti pagal sąskaitos vienetą.
+Peržiūroje parodyti skaičiavimą. Jei duomenų trūksta, prašyti patikslinti
+tik neaiškią eilutę. Dozėmis pažymėtoms vakcinoms nespėti ml santykio.
+Netaikyti vaistų perskaičiavimo visoms 19 prekių rūšių.
+
+2.3. Iš bendro kiekio negalima atkurti pakuočių būklės
+Du pradaryti 100 ml flakonai su 60 ir 40 ml sudaro 100 ml, tačiau pilnų
+neatidarytų flakonų yra nulis. Jei pradaryti keli vienodi flakonai, rodyti
+trumpą žymą, pvz., F1 ir F2, kurią galima užrašyti ant pakuotės.
+Leisti patikslinti, iš kurio flakono realiai paimta.
+
+2.4. Galiojimas ir fizinis likutis
+Siūlomas vaizdas telefone po 15 ml panaudojimo iš 5 × 100 ml
+
+  Iš viso 485 ml   |   Tinkama 485 ml   |   Tvarkytina 0 ml
+  Neatidaryta 4 × 100 ml
+  F1 • liko 85 ml • atidaryta 12-21 09.00 • tinka iki [data ir laikas]
+
+Pasibaigus F1 terminui, kol likutis fiziškai yra vietoje
+
+  Iš viso 485 ml   |   Tinkama 400 ml   |   Tvarkytina 85 ml
+
+Patvirtinus faktinį 85 ml pašalinimą iš sandėlio lieka 400 ml.
+Tvarkytinas kiekis jau įeina į bendrą likutį. Antrą kartą jo nepridėti.
+Atskirti nurašymą, perdavimą atliekų tvarkytojui ir sunaikinimo faktą.
+Kiekį atimti vieną kartą. Sunaikinimo nežymėti vien dėl pasibaigusio laiko.
+
+2.5. Laiko kontrolė
+• Pirmą kartą naudojant pasiūlyti faktinį atidarymo laiką, leisti taisyti
+  prieš patvirtinimą. Numatyti atidarymą ar paruošimą dar iki gydymo.
+• Taikyti ankstyviausią iš gamintojo galiojimo ir visų konkrečiai
+  pakuotei taikomų terminų. Pakartotinis paėmimas termino nepratęsia.
+• Atskirti „sunaudoti nedelsiant“, „papildomas terminas netaikomas“
+  ir „terminas nežinomas“. Nežinomo termino nelaikyti neribotu.
+  Tikslinti pagal konkretaus preparato oficialią informaciją.
+• Tablečių dėžutės atplėšimas savaime nereiškia, kad atidarytos visos
+  sandarios lizdinės pakuotės. Sekti tą pakuotę, kuriai taikoma taisyklė.
+• Saugoti faktinio veiksmo ir jo įvedimo laikus. Pavyzdžiui, 09.00
+  paruoštas preparatas su bandomuoju 2 val. terminu baigia galioti 11.00.
+  Vakare registruojant 10.00 panaudojimą tikrinti tuometinį likutį.
+  Jei vėlesnis nurašymas jau patvirtintas, parodyti konfliktą ir siūlyti
+  atsekamą korekciją. Tyliai nekeisti vėlesnių įrašų.
+• Būklę perskaičiuoti atidarius programą, grįžus į ją ir prieš patvirtinant.
+  Net jei naršyklė buvo uždaryta, pasibaigusi pakuotė turi būti blokuojama.
+
+
+2.6. Preparato aprašo užpildymas iš Veterinarinių vaistų registro
+Planuojama funkcija (2026-12-21). Dar neįdiegta.
+
+Iš likučių atidaręs preparato aprašą (vaisto kortelę), veterinarijos gydytojas
+pasirenka „Ieškoti registre“. Programa ieško pagal registracijos numerį arba
+pavadinimą. Jei tinka keli įrašai, rodo stiprumą, farmacinę formą ir pakuotę,
+kad gydytojas galėtų pasirinkti tikslų preparatą.
+
+Programa prie kortelės prideda prieinamus oficialius dokumentus arba jų
+nuorodas – vaisto aprašą, pakuotės lapelį ir etiketę (ženklinimo tekstą).
+Iš registro ir dokumentų automatiškai užpildo peržiūrą. Joje pateikia
+registracijos numerį, pavadinimą, veikliąsias medžiagas, stiprumą, formą,
+pakuotės dydį, tinkamumo laiką po atidarymo ar paruošimo ir išlaukas pagal
+gyvūno rūšį, naudojimo būdą bei produkciją. Išsaugo šaltinį, patikros datą
+ir dokumento redakciją, jei nurodyta.
+
+Siūloma tvarka. Prieš įrašant parodyti skirtumus ir leisti patvirtinti arba
+atšaukti. Trūkstamų duomenų nelaikyti nuliu. Jei šaltiniai nesutampa,
+pažymėti neatitikimą ir neperrašyti lauko be gydytojo sprendimo. Jei registras
+nepasiekiamas, palikti esamą aprašą. Kortelės atnaujinimas nekeičia likučių,
+ankstesnių gydymų ar sąskaitos patvirtinimo tvarkos.
+
+Prieš diegiant patikrinti registro prieigos sąlygas ir dokumentų prieinamumą.
+Bandymas. Kai tuo pačiu pavadinimu yra du stiprumai, programa leidžia
+pasirinkti vieną ir rodo tik jo dokumentus. Atšaukus kortelė nepasikeičia.
+
+3. GYDYMAS IR PERDAVIMAS LAIKYTOJUI
+
+Sutarta įvedimo eiga (užduotis programuojančiam DI)
+Įprastam gydymui, įvestam balsu ar tekstu, taikyk tą pačią vieno patvirtinimo tvarką. Peržiūroje parodyk sandėlį, partiją ir vieną siūlomą nurašyti kiekį kiekvienam vaistui. Apskaičiuok jį pagal kursą, jei duomenų pakanka. Vienu mygtuku „Patvirtinti gydymą ir nurašyti“ gydytojas patvirtina, kad rodomas kiekis jau panaudotas arba faktiškai perduotas laikytojui. Papildomos varnelės ir pakartotinio kiekio įvedimo nereikia. Vien paskyrimas likučio nekeičia.
+Prieš mygtuką palik suskleistą skiltį „Papildomos parinktys“. Siūlomos išimtys – koreguoti faktinį kiekį, išsaugoti tik receptą be nurašymo arba pasirinkti tinkamą ūkio sandėlį. Tikslų parinkčių sąrašą dar suderinti. Iš anksto nepriskirk perdavimo fakto. Perduoto kiekio vėliau nenurašyk antrą kartą. Narkotiniams vaistams išlaikyk atskirą patvirtinimo eilę. Bendras gydymo patvirtinimas narkotinių vaistų nenurašo. Juos nurašyk tik po atskiro papildomo patvirtinimo.
+Kol sprendimas nepriimtas, nurašymas lieka eilėje. Jei gydytojas narkotinių vaistų žurnale atmeta nurašymą, gydymo įraše grąžink taisyti tik atmesto narkotinio vaisto eilutę. Jo likučio nekeisk. Kitų vaistų nurašymus palik galioti ir taisant jų nekartok. Patikrinus faktinį sunaudojimą ir pataisius eilutę, tik ją vėl pateik atskirai patvirtinti. Nurašyk vieną kartą tik patvirtinus žurnale.
+Atskirk sandėlio pokytį nuo mėnesio žurnalo 6 skilties. Kol neaišku, kuriam mėnesiui priskirti perduotą, dar nesunaudotą kiekį, šio atvejo neautomatizuok pagal metinės ataskaitos taisyklę. Klausimas VMVT ir bandymų pavyzdžiai pateikti funkcijų aprašo 1 skyriuje.
+
+Toliau pateikti skaičiai skirti apskaitai išbandyti. Jie nėra dozavimo
+rekomendacija. Gydymo schemą įveda veterinarijos gydytojas.
+
+Pavyzdys. Flakone 100 ml. Plane 20 ml kartą per dieną 3 dienas.
+Visam kursui 60 ml, šiandien suleista 20 ml, likusiam kursui reikia 40 ml.
+
+  Kas vyksta po pirmo vizito            Iš veterinaro atsargų   Lieka
+  Veterinaras gydymą tęs vėliau              20 ml             80 ml
+  Jis dar perdavė 40 ml tęstiniam gydymui    60 ml             40 ml
+  Toliau bus naudojami ūkio vaistai          20 ml             80 ml
+
+Pirmoji dozė visose eilutėse paimta iš veterinaro sandėlio. Kiekviena
+eilutė yra atskiras scenarijus. Antrasis galimas tik kai pats perdavimas
+ir perdavimo būdas tinkami. Lentelė nenustato vaisto išfasavimo būdo.
+
+Atsekamumo duomenys. Jau žinomus duomenis užpildyti automatiškai. Papildomai klausti tik trūkstamų būtinų duomenų.
+  • Vienkartinis kiekis, dažnis, trukmė arba konkrečių dozių grafikas.
+  • Jau panaudota, kada, kas panaudojo ir iš kurio sandėlio bei pakuotės.
+  • Kas tęs gydymą ir iš kur bus imamas vaistas. Tai atskiri pasirinkimai.
+  • Faktiškai perduota, kam, kada, iš kurios pakuotės, kokie nurodymai
+    ir dokumentai įteikti. Pradžioje perduotas kiekis lygus nuliui.
+
+Svarbiausia apsauga nuo dvigubo nurašymo
+  Planas likučio nekeičia. Jei iš krepšio suleista 20 ml ir perduota
+  40 ml, iš jo išėjo 60 ml. Ūkininkui vėliau patvirtinus dar dvi dozes,
+  gydymo istorijoje suleista iš viso 60 ml, krepšyje tebėra 40 ml.
+  Perdavimą susieti su konkrečiu kursu. Nekurti laisvų ūkio atsargų.
+  Jei ūkis preparatą pirko pats, jo sunaudojimą registruoti iš to ūkio
+  sandėlio. Vienas gydymas gali matytis dviejuose žurnaluose be antro
+  atsargų judėjimo.
+
+Papildomas patikrinimas
+  Jei rytoj iš perduotų 40 ml jau suleista 20 ml, dar reikia 20 ml
+  ir laikytojas juos turi. Papildomai perduoti reikia 0 ml. Skaičiuojant
+  atimti tik dar nepanaudotą, tam kursui turimą tinkamą perduotą likutį.
+  Nutraukus ar pakeitus gydymą, likutį pažymėti peržiūrai. Automatiškai
+  jo negrąžinti į krepšį ir nepriskirti kitam gyvuliui.
+
+  Jei reikėjo 40 ml, o įvesta 80 ml, rodyti 40 ml neatitikimą.
+  Prieš perdavimą stabdyti įprastą patvirtinimą. Jeigu perdavimas jau
+  įvyko, leisti užregistruoti tikrąjį kiekį ir aplinkybes atskiru įrašu.
+  Negalima rodyti neegzistuojančio likučio ar išgalvoto suleidimo.
+
+
+Grupinis gydymas ir vakcinacija (planuojama, 2026-12-21)
+
+Dažniausias atvejis – grupinė vakcinacija. Pasirinkęs ūkį gydytojas gali
+įkelti iš anksto parengtą gyvulių numerių sąrašą arba žymėti gyvulius
+vietoje, vakcinuodamas. Abiem atvejais numerius visada galima įvesti ir
+taisyti ranka, pridėti praleistą gyvulį ar pašalinti nevakcinuotą.
+
+Vakcina, partija ir dozė vienam gyvuliui įvedamos vieną kartą grupei.
+Programa sutikrina numerius su pasirinkto ūkio gyvuliais, pažymi dublikatus
+ir neaiškius atitikmenis. Įkeltas sąrašas yra ruošinys. Peržiūroje gydytojas
+patikrina, kurie gyvuliai iš tikrųjų vakcinuoti, jų skaičių ir bendrą kiekį.
+Pataisius sąrašą, kiekis perskaičiuojamas. Tik patvirtinus kiekvieno
+vakcinuoto gyvulio istorijoje sukuriamas įrašas ir iš pasirinkto sandėlio
+vieną kartą nurašomas patvirtintas vakcinos kiekis pagal partiją.
+
+Bandymas abiem būdais. Iš 50 skirtingų gyvulių pašalinus 2 nevakcinuotus,
+lieka 48 įrašai ir 48 dozės. Pakartotas numeris kiekio nedidina.
+Atšaukus peržiūrą, gydymo istorija ir likučiai nesikeičia.
+
+4. KĄ PATIKRINAU IR KAS LIEKA ATVIRA
+
+• B1-457 43.9 papunktis sieja perdavimą su paties gydytojo teikiant
+  paslaugą naudotu vaistu ir pradėto kurso poreikiu. Patikrinti, ar
+  preparatas nėra skirtas tik veterinarijos gydytojui. Laikytojui
+  pateikti naudojimo informaciją ir pakuotės lapelį ar jo kopiją.
+  Ūkininko parašas arba pažadas dėl būsimo iškvietimo savaime nesuteikia
+  pagrindo palikti perteklių kitam atvejui.
+• 6 priedo paaiškinime paslaugų teikėjo įsigytų antimikrobinių vaistų
+  sunaudojimui priskiriamas ir jo apskaitoje registruotas tęstiniam
+  gydymui perduotas kiekis. Pavyzdyje tai 60 ml, nors gydytojas pats
+  suleido 20 ml. Atskirti įsigijimą pagal receptą ir ūkio darbuotojo
+  veterinaro apskaitą. Metinės ataskaitos skiltis sieti su aktualia forma.
+  Vieno sandėlio suma nepakeičia visų ataskaitos laukų.
+• Perdavimas iš anksto pritrauktuose švirkštuose kitoms dienoms lieka
+  neišspręstas. Flakono termino automatiškai švirkštui nepriskirti.
+  Prieš siūlant tokią funkciją gauti VMVT išaiškinimą dėl perdavimo,
+  ženklinimo ir konkretaus preparato duomenis apie stabilumą bei sterilumą.
+• Pokalbyje aptartų baudų ir spėjimų dėl atsakomybės nekoduoti.
+  Nėra atlikta visų teisės aktų atitikties patikra. Ypač patikrinti
+  kontekste minimas 2027 m. formų redakcijas, datas ir preparatų
+  priskyrimą specialiai apskaitai prieš keičiant oficialias ataskaitas.
+
+Šaltiniai patikrai
+B1-457, 43.9 papunktis ir 6 priedo pastabos
+https://e-seimas.lrs.lt/rs/actualedition/TAIS.426691/CKyVRcjKEN/
+https://e-tar.lt/portal/lt/legalActPrint?actualEditionId=nZEOBCQgEz&documentId=TAR.6BBBF9F95FF8
+VMVT ataskaitos ir formos
+https://vmvt.lrv.lt/lt/veiklos-sritys/privati-veterinarija/privati-veterinarija-ataskaitos/
+Naršyklės vietinės saugyklos rizikos
+https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html
+
+
+5. KAIP ĮDIEGTI NEPRARANDANT ESAMŲ DUOMENŲ
+
+Pirmas etapas. Duomenų apsauga
+  Patikrinti naujausią vetas3.html ir susijusius JS failus. Surasti,
+  kur keičiamas likutis ir iš ko skaičiuojami žurnalai. Pirmiausia
+  išbandyti pilną JSON eksportą ir atkūrimą izoliuotoje naršyklėje.
+  Aprašas patvirtina eksportą, o atkūrimas dar nurodytas kaip darbas.
+  Prieš atkūrimą tikrinti versiją, ryšius, įrašų skaičius ir sumas.
+  Sugadintas failas negali pakeisti veikiančių duomenų. Prieš pakeitimą
+  išsaugoti seną kopiją. Tikrų duomenų bandymams nenaudoti.
+
+  Automatinis telefono ir kompiuterio sinchronizavimas (sutartas reikalavimas, dar reikia įdiegti ir išbandyti).
+  • Ūkyje be interneto turi būti galima įvesti ir išsaugoti gydymą telefone. Įrašas ir jo siuntimo būsena turi išlikti užvėrus ir vėl atidarius programą. Tik sėkmingai išsaugojus vietoje rodyti „Išsaugota telefone – laukiama sinchronizavimo“.
+  • Grįžus ryšiui automatiškai perduoti laukiančius įrašus. Jei siuntimas nutrūko ar programa buvo užverta, automatiškai pratęsti kitą kartą ją atidarius. Gavus patvirtinimą rodyti „Sinchronizuota“. Prisijungusiame kompiuteryje gydymas turi atsirasti be rankinio failų perkėlimo. JSON kopijas palikti atkūrimui.
+  • Kartojant siuntimą išlaikyti tuos pačius įrašo ir nurašymo identifikatorius. Sinchronizavimas negali pakartoti nurašymo ar pakeisti narkotinio vaisto patvirtinimo būsenos be gydytojo veiksmo. Aptikus nesuderinamus pakeitimus išsaugoti abi versijas ir pažymėti peržiūrai.
+  • Bandymas su išgalvotais duomenimis. Be ryšio išsaugoti gydymą, užverti programą ir vėl atidarius patikrinti įrašą. Atkurti ryšį, nutraukti ir pakartoti siuntimą. Abiejuose įrenginiuose turi matytis tas pats vienas gydymas ir kiekvienas patvirtintas nurašymas tik vieną kartą.
+  Iki sinchronizavimo patikros realius įrašus vesti viename pagrindiniame įrenginyje.
+  API rakto nedėti į eksportą, viešą kodą ar kitam DI perduodamus failus.
+  Rekomenduoju atsisakyti ilgalaikio rakto saugojimo localStorage.
+  Jei sistema taps bendra, rakto naudojimą perkelti į apsaugotą serverį.
+
+Antras etapas. Vienetai, pakuotės ir senų įrašų perkėlimas
+  Senų „vnt.“ automatiškai nelaikyti buteliukais ar tabletėmis. Parodyti
+  pirminę eilutę, siūlomą perskaičiavimą ir neaiškius atvejus. Kai žinomas
+  tik bendras tūris, pažymėti „reikia sutikrinti pakuotes“. Neišgalvoti
+  pradūrimo datų. Perkėlimas pakartotinai neturi dauginti likučių.
+  Išlaikyti ankstesnių laikotarpių žurnalus ir pradines reikšmes.
+
+Trečias etapas. Nurašymas ir atsekamumas
+  Siūlyti anksčiausiai baigsiančią galioti tinkamą pradarytą pakuotę.
+  Leisti parinkti faktiškai naudotą. Jei kiekis imtas iš kelių pakuočių,
+  peržiūroje parodyti kiekvieną dalį. Tai tik apskaitos paskirstymas.
+  Vienas patvirtinimas turi išsaugoti visą veiksmą arba nieko.
+  Prieš įrašymą dar kartą tikrinti sandėlį, partiją, laiką ir kiekį.
+  Drausti neigiamus likučius, dvigubus paspaudimus ir pakartotinius įrašus.
+
+  Gydymą, perdavimą, nuostolį ir korekciją saugoti kaip skirtingus
+  veiksmus. Sudužimas, išsiliejimas, galiojimo pabaiga ir inventorizacijos
+  skirtumas turi turėti priežastį, laiką, kiekį ir atsakingą asmenį.
+  Taisymas susiejamas su pirminiu įrašu. Jo istorija išlieka.
+  Patvirtinimo atšaukimas po realaus pradūrimo flakono neužsandarina.
+
+Ketvirtas etapas. Žurnalai ir ataskaitos
+  Pakuočių suma turi sutapti su partijos likučiu tame pačiame sandėlyje.
+  Žurnaluose sumuoti pagal partijos ID ir laikotarpį. Išlaikyti tiekėjų
+  katalogą, sąskaitų dublikatų patikrą, gyvulių importą, šešis filtrus,
+  biocidų žurnalą, spausdinimą ir abiejų sandėlių prieigos taisykles.
+  Narkotiniams palikti atskirą patvirtinimo eilę. Laukiantį kiekį rodyti
+  atskirai, apsaugoti nuo pakartotinio paskyrimo. Galutinis nurašymas
+  atliekamas vieną kartą. Atmetus išsiaiškinti faktinį sunaudojimą.
+  Naujas pakuotes, taisykles, perdavimus ir korekcijas įtraukti į kopijas.
+
+
+6. KADA LAIKYTI PAKEITIMĄ BAIGTU
+
+Bandymus atlikti su išgalvotais įrašais. Toliau pateikti laukiami
+rezultatai. Šio konspekto rengimo metu programa nebuvo paleista.
+
+01. Sąskaitos peržiūros atšaukimas → sandėlyje jokių pokyčių.
+02. 5 × 100 ml, sunaudota 15 ml → 4 pilni, viename 85 ml, iš viso 485 ml.
+03. 2 × 10 tablečių, sunaudotos 3 → 1 pilna pakuotė ir 7, iš viso 17.
+04. 2 × 0,5 kg, sunaudota 12,5 g → 987,5 g. Priimamas dešimtainis kablelis.
+05. 3 × 100 ml + 2 × 250 ml + 35 ml pradarytame → 835 ml.
+06. Du tos pačios partijos flakonai atidaryti skirtingu metu →
+    pasibaigus pirmojo terminui antrasis ir neatidaryti lieka vertinami atskirai.
+07. Gamintojo terminas baigiasi anksčiau → atidarymas jo nepratęsia.
+08. Iš 15 ml likučio ir kitos 100 ml pakuotės registruojamas 20 ml
+    sunaudojimas → atskirai 15 ir 5, antroje lieka 95 ml.
+09. 20 ml suleista ir 40 ml perduota → po laikytojo suleidimų patvirtinimo
+    iš pradinio 100 ml veterinarui vis dar lieka 40 ml.
+10. Ūkio A gyvuliui leisti pasirinkti ir nurašyti vaistus iš veterinaro arba A sandėlio, bet neleisti pasirinkti B pakuotės net pakeitus aktyvų sandėlį. Pakartoti su B gyvuliu: leisti veterinaro arba B sandėlį, neleisti A.
+11. Dvigubas patvirtinimas, atšaukimas ar nepakankamas kiekis →
+    jokio antro ar dalinio nurašymo. Atskirai patikrinti narkotinių eilę.
+12. Mėnesio sandūra, pavėluotas įrašas, korekcija, JSON atkūrimas →
+    sutampa kiekvienos partijos pradžios ir pabaigos likučiai, ekranas ir PDF.
+13. Patikrinti realiai sukurtą PDF ir užtamsintą bandomąją sąskaitą.
+    Jei patikrintas tik spausdinimo vaizdas ar naudotas imituotas DI
+    atsakymas, pažymėti, kas dar neišbandyta.
+
+
+7. SPRENDIMAI KITAM POKALBIUI
+
+1) Kur patogiausia nustatyti terminą – preparato apraše, atidaromame iš likučių, ar atskirame kataloge? Siūlau pradėti nuo likučių.
+2) Kas patvirtins ūkyje suleistą dozę ir jos laiką? Kol to nežinome,
+   planuotą paskutinę dozę rodyti kaip planą. Išlaukų skydelyje aiškiai
+   pažymėti, kai paskutinio suleidimo faktas dar nepatvirtintas.
+3) Ar dažnai vienu metu naudojami keli to paties vaisto flakonai?
+   Jei taip, išbandyti trumpas žymas ant buteliukų ir telefone.
+
+Vėlesni darbai iš kontekstas.md
+  Diktavimas balsu su gyvulio parinkimo patikra, aktyvios išlaukos,
+  metinė antimikrobinių ataskaita, ilgalaikė gyvulio ligos istorija ir
+  svorio duomenys. Juos planuoti atskirai. Įvedimas balsu. Gyvulio ieškoti pasirinktame ūkyje pagal vardą arba paskutinius 4–5 numerio skaitmenis. Jei tame ūkyje tą patį vardą turi keli gyvuliai, balsu paprašyti paskutinių keturių numerio skaitmenų ir tikrinti juos tik tarp to vardo gyvulių. Jei sutampa ir šie skaitmenys, toliau tikslinti numerį toje pačioje grupėje. Jei pagal paskutinius 4–5 numerio skaitmenis vis dar tinka keli gyvuliai, balsu pasakyti atitikmenų skaičių ir paprašyti pakartoti vienu skaitmeniu ilgesnę numerio galūnę. Pavyzdžiui, išgirdus „2548“, atsakyti „Radau du gyvulius. Pasakyk paskutinius penkis numerio skaitmenis.“ Jei vis dar tinka keli, prašyti šešių ir taip tęsti, kol lieka vienas. Išsaugoti pradžioje ištartus nulius. Jeigu atitikmenų nėra arba patikslinti nepavyksta, nespėti ir leisti pakartoti numerį balsu. Kol gyvulys vienareikšmiškai nenustatytas, gydymo nepriskirti ir neleisti patvirtinti. Ekrane galima papildomai rodyti visus atitikmenis su pilnais numeriais. Balsu patikslinus numerį, rinktis ekrane nereikia. Nustačius vieną gyvulį, prieš tęsiant gydymo įvedimą balsu pakartoti visą jo numerį ir vardą, jei jis įrašytas. Papildomo patvirtinimo neprašyti. Leisti iškart balsu pataisyti pasirinkimą. Išgirdus pataisymą, iš naujo atlikti paiešką pasirinktame ūkyje ir pakartoti rasto gyvulio duomenis.
+
+Darbo perdavimas kitam DI
+  Pateikti šį failą, kontekstas.md, Funkciju_ir_teises_aktu_aprasymas.md ir naujausią programos kodą be
+  duomenų bei raktų. Dirbti etapais su viena aktualia kodo versija.
+  Pirmiausia parodyti, kas kode jau yra ir kur kyla dvigubo nurašymo
+  rizika. Po kiekvieno etapo grąžinti pakeistus failus, išbandytų
+  scenarijų rezultatus ir trumpą instrukciją Vytui. Atnaujinti
+  „Padaryta“, „Kas toliau“ ir „Darbo žurnalą“ pagal faktinius darbus.
+  Jei darbą perima kitas DI, nurodyti paskutinį baigtą etapą, likusias
+  problemas ir artimiausią bandymą. Nežymėti pasiūlymų kaip įdiegtų.
