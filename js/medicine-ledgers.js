@@ -84,7 +84,7 @@ function renderMedicineCardRules(){
     unit.onchange=()=>{rule.unit=unit.value;medicineCardDirty=true;};
     unitLabel.appendChild(unit); row.appendChild(unitLabel);
     const source=rule.source==="registry"?"Registro reikšmė (tik skaityti)":"Rankinis įrašas";
-    row.appendChild(el("span",source,"mut"));
+    row.appendChild(el("span",source+(rule.registryNote?" • "+rule.registryNote:""),"mut"));
     if(rule.source!=="registry"){
       const remove=el("button","Pašalinti","danger"); remove.type="button"; remove.style.padding="5px 9px";
       remove.onclick=()=>{medicineCardRules.splice(index,1);medicineCardDirty=true;renderMedicineCardRules();};
@@ -107,7 +107,7 @@ function renderMedicineCards(db=loadM()){
   $("med-card-empty").classList.toggle("hidden",entries.length>0);
   $("med-card-editor").classList.toggle("hidden",entries.length===0);
   if(!entries.length){
-    medicineCardKey=""; medicineCardRules=[]; medicineCardDirty=false;
+    medicineCardKey=""; medicineCardRules=[]; medicineCardDirty=false; prepViewKey=""; prepClearSearch();
     return;
   }
   const available=entries.some(([id])=>id===previous);
@@ -120,6 +120,7 @@ function renderMedicineCards(db=loadM()){
   $("med-card-name").textContent=`${card.name}${card.kind?" — "+card.kind:""}`;
   $("med-card-msg").textContent="";
   renderMedicineCardRules();
+  renderMedicineCardDescription(card);
 
   const speciesOptions=$("t-withhold-species-options");
   speciesOptions.textContent="";
@@ -191,6 +192,21 @@ function renderM(){
   tableOf($("stock"),["Sandėlis","Vaistas","Rūšis","Serija","Pagaminimo data","Galioja iki","Fizinis likutis","Rezervuota","Laisva naudoti","Vnt.","Pakuotė"],
     bs.map(b=>({cells:[ownerLabel(b.owner,farms),b.name,b.kind,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",fmtQ(b.qty_left),fmtQ(pendingNarcQty(b.id)),fmtQ(availableQty(b)),b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:"")],exp:b.expiry})),
     r=>({cls:r.exp&&r.exp<today?"bad":(r.exp&&r.exp<soon?"warn":"")}));
+
+  // Atverti tą patį bendrą preparato aprašą iš konkrečios partijos.
+  Array.from($("stock").querySelectorAll("tbody tr")).forEach((row,index)=>{
+    const batch=bs[index], medKey=batch?.med_key||key(batch?.name||"");
+    if(!prepEligible(db,medKey))return;
+    const button=el("button","Aprašas","sec"); button.type="button";
+    button.style.marginLeft="6px"; button.style.padding="3px 8px";
+    button.onclick=()=>{
+      if(medicineCardDirty&&medKey!==medicineCardKey&&!confirm("Atmesti neišsaugotus išlaukų pakeitimus?"))return;
+      if(medKey!==medicineCardKey){medicineCardKey=medKey;medicineCardDirty=false;renderMedicineCards();}
+      $("prep-details").open=true;
+      $("medicine-card-section").scrollIntoView({block:"start"});
+    };
+    row.cells[1].appendChild(button);
+  });
 
   const jMovs = db.movements.filter(m => m.type==="užpajamavimas" && (!jOwn || (m.owner||VET_OWNER) === jOwn));
   renderPills("jtabs", jTab, jMovs, id=>{ jTab=id; renderM(); });
