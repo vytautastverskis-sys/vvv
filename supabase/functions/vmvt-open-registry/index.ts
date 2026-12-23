@@ -74,6 +74,21 @@ async function indexSearch(q:string,page:number){
   }).filter(x=>x.score<=threshold).sort((a,b)=>a.score-b.score||txt(a.r.medikamento_pavadinimas).localeCompare(txt(b.r.medikamento_pavadinimas),"lt")).slice(0,7);
   return {data:close.map(x=>summary(x.r)),total:close.length,approximate:close.length>0};
 }
+// A separate, read-only catalogue for local matching. Fetch bounded pages only
+// when explicitly requested; do not extend the existing search index or R2 state.
+const CATALOG_PAGE=500;
+const CATALOG_FIELDS="_id,_revision,med_id,medikamento_pavadinimas,med_registracijos_numeris,registracijos_statusas,vaisto_forma,vaisto_klasifikacija,pakuociu_id,pakuociu_pavadinimai,pakuociu_kiekiai,pakuociu_vienetai";
+async function catalogPage(page:number){
+  const payload=await publicJson(SOURCE+"?select("+CATALOG_FIELDS+")&sort(_id)&limit("+CATALOG_PAGE+")&offset("+((page-1)*CATALOG_PAGE)+")&format(json)");
+  if(!Array.isArray(payload._data)||payload._data.length>CATALOG_PAGE)throw Error("Invalid open data response");
+  // Keep the source's flattened packaging fields separate; never guess relationships.
+  const data=payload._data.map((r:Row)=>{
+    if(!validRow(r)||!REV.test(txt(r._id)))throw Error("Invalid open data response");
+    const field=(k:string)=>typeof r[k]==="number"?String(r[k]):txt(r[k]);
+    return {rowId:r._id,revision:r._revision,id:r.med_id,name:r.medikamento_pavadinimas,code:r.med_registracijos_numeris,status:field("registracijos_statusas"),form:field("vaisto_forma"),legal:field("vaisto_klasifikacija"),packIds:field("pakuociu_id"),packs:field("pakuociu_pavadinimai"),packQuantities:field("pakuociu_kiekiai"),packUnits:field("pakuociu_vienetai")};
+  });
+  return {version:1,page,data,next:data.length===CATALOG_PAGE,source:"https://data.gov.lt/datasets/5343/",license:"CC BY 4.0"};
+}
 function summary(r:Row){return {id:r.med_id,name:r.medikamento_pavadinimas,code:r.med_registracijos_numeris,holder:r.med_registruotojas,status:r.registracijos_statusas};}
 function card(r:Row){
   // The flattened source cannot safely associate tissue, route, species and duration.
@@ -138,6 +153,11 @@ Deno.serve(async req=>{
       // No user-supplied name in the upstream URL: truly case-insensitive
       // matching and typo suggestions against a bounded public metadata index.
       return reply(200,await indexSearch(q,page));
+    }
+    if(type==="catalog-page"){
+      const page=Number(body.page);
+      if(!Number.isInteger(page)||page<1||page>20)return reply(400,{error:"Invalid registry request"});
+      return reply(200,await catalogPage(page));
     }
     if(!ID.test(id))return reply(400,{error:"Invalid registry request"});
     if(type==="card")return reply(200,await exact(id));

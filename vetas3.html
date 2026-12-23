@@ -95,6 +95,23 @@
       </div>
     </section>
 
+    <section class="card">
+      <details id="registry-catalog-details">
+        <summary>Oficialus vaistų katalogas (paieška be interneto)</summary>
+        <p class="mut">Atsisiųsk viešus VMVT pavadinimus, registracijos numerius, formas ir pakuočių duomenis. Tai nėra vaistų likučiai ar patvirtinti preparatų aprašai.</p>
+        <div class="row">
+          <button type="button" class="sec" id="registry-catalog-refresh">Atsisiųsti / atnaujinti katalogą</button>
+          <span id="registry-catalog-status" aria-live="polite" class="mut"></span>
+        </div>
+        <form id="registry-catalog-form" class="row" style="margin-top:8px">
+          <input id="registry-catalog-query" type="search" maxlength="180" placeholder="Pavadinimas arba registracijos Nr." aria-label="Vaisto pavadinimas arba registracijos numeris">
+          <button type="submit" class="sec">Ieškoti kataloge</button>
+        </form>
+        <div id="registry-catalog-results" aria-live="polite"></div>
+        <p class="mut"><a href="https://data.gov.lt/datasets/5343/" target="_blank" rel="noopener noreferrer">VMVT atviri duomenys</a> · CC BY 4.0. Pakuotės ir klasifikacija rodomos taip, kaip pateiktos registre; prieš naudojant patikrink.</p>
+      </details>
+    </section>
+
     <section class="card" id="medicine-card-section">
       <h2>Preparato aprašas</h2>
       <p class="mut" style="margin-top:0">Išlaukos trukmę įrašyk pagal oficialų preparato aprašą. Tuščia trukmė reiškia „nežinoma“, o 0 įrašyk tik tada, kai oficialiai nurodyta nulinė išlauka. Iš registro gautos reikšmės bus tik skaitomos.</p>
@@ -508,6 +525,7 @@
 <script src="js/preparation-documents.js"></script>
 <script src="js/preparation-descriptions.js"></script>
 <script src="js/preparation-open-registry.js"></script>
+<script src="js/registry-catalog.js"></script>
 <script src="js/medicine-ledgers.js"></script>
 <script src="js/withdrawals.js"></script>
 <script src="js/treatments.js"></script>

@@ -8,6 +8,12 @@ const ctx=vm.createContext({Deno:{serve:f=>handle=f,env:{get:k=>env[k]}},createC
   if(typeof req==="string"){
     assert.ok(req.startsWith("https://get.data.gov.lt/"));assert.doesNotMatch(req,/%2f/i);
     lastQuery=decodeURIComponent(req);
+    if(lastQuery.includes("sort(_id)")){
+      assert.match(lastQuery,/vaisto_klasifikacija/);
+      assert.match(lastQuery,/pakuociu_kiekiai/);
+      assert.match(lastQuery,/limit\(500\)/);
+      return Response.json({_data:[{...row,vaisto_klasifikacija:"Receptinis",vaisto_forma:"Injekcinė suspensija",pakuociu_kiekiai:"100",pakuociu_vienetai:"ml"}]});
+    }
     if(lastQuery.includes("select(")){indexReads++;return Response.json({_data:[row,{...row,med_id:"600000047448",medikamento_pavadinimas:"ENROTRON, 100 mg/ml"},{...row,med_id:"700000123818",medikamento_pavadinimas:"PENSTREP-400, injekcinė suspensija"}]});}
     if(lastQuery.includes("med_id=")&&rejectCard)return new Response(null,{status:400});
     if(lastQuery.includes("/"+row._id))return Response.json(row);
@@ -29,6 +35,10 @@ const request=body=>handle(new Request("https://example.test",{method:"POST",hea
  r=await request({type:"search",q:"600000096472",page:"1"});assert.equal(r.status,200);assert.equal((await r.json()).data[0].id,row.med_id);
  r=await request({type:"search",q:"SHOTAPNE",page:"1"});assert.equal(r.status,200);const suggestion=await r.json();assert.equal(suggestion.approximate,true);assert.equal(suggestion.data[0].id,row.med_id);
  assert.equal(indexReads,1);assert.equal(objects.size,0);
+ r=await request({type:"catalog-page",page:1});assert.equal(r.status,200);const catalog=await r.json();assert.equal(catalog.next,false);assert.equal(catalog.data[0].packIds,row.pakuociu_id);assert.equal(catalog.data[0].legal,"Receptinis");assert.equal(catalog.data[0].form,"Injekcinė suspensija");assert.equal(catalog.data[0].islauka,undefined);assert.equal(objects.size,0);
+ r=await request({type:"catalog-page",page:21});assert.equal(r.status,400);
+ authenticated=false;r=await request({type:"catalog-page",page:1});assert.equal(r.status,401);authenticated=true;
+
  r=await request({type:"card",id:row.med_id}); const c=await r.json();assert.equal(c.openData.raw.islauka,row.islauka);assert.equal(c.routes.length,0);assert.equal(objects.size,0);
  rejectCard=true;r=await request({type:"card",id:row.med_id});assert.equal(r.status,200);assert.equal((await r.json()).id,row.med_id);assert.match(lastQuery,new RegExp(row._id));rejectCard=false;
  const ref={id:row.med_id,revision:row._revision};

@@ -33,5 +33,18 @@ async function request(body){
   assert.ok(results[6].approximate&&results[6].data.some(r=>r.id==="600000096472"));
   const c=await request({type:"card",id:"600000096472"});assert.equal(c.id,"600000096472");assert.ok(c.openData.raw.medikamento_pavadinimas.includes("Shotapen"));
   assert.equal(indexReads,1);
+  const seen=new Set(), catalogue=[];
+  for(let page=1;page<=20;page++){
+    const result=await request({type:"catalog-page",page});
+    assert.equal(result.page,page);assert.equal(result.source,"https://data.gov.lt/datasets/5343/");
+    assert.ok(result.data.length<=500);
+    for(const row of result.data){assert.ok(!seen.has(row.rowId));seen.add(row.rowId);catalogue.push(row);}
+    if(!result.next)break;
+    assert.ok(page<20,"Catalogue exceeded bound");
+  }
+  assert.ok(catalogue.length>1000);
+  assert.ok(catalogue.some(r=>r.id==="600000096472"&&r.legal&&r.form&&r.packs));
+  console.log("Public catalogue: "+catalogue.length+" rows, "+Buffer.byteLength(JSON.stringify(catalogue))+" bytes");
+
   console.log("PASS: actual official index, case-insensitive search, strength/punctuation, registration number, typo, and exact card.");
 })().catch(e=>{console.error(e);process.exit(1)});

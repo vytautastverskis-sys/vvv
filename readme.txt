@@ -356,3 +356,70 @@ Darbo perdavimas kitam DI
   • Supabase – aktyvi privati apskaita, Cloudflare R2 ES Standard – atskiri privatūs vet-registry (katalogas bei dokumentai) ir vet-backups (užšifruotos atsarginės kopijos). PDF failus laikyti R2, vietinė IndexedDB kopija pagal poreikį darbui be interneto. GitHub tik kodas ir neprivatūs duomenys; raktai tik serverio Secrets. PDF originalams numatyti nepriklausomą atsarginę kopiją. Sąskaitų ar asmens duomenų neskelbti, nesiųsti į registro saugyklą neatskyrus prieigos.
   • Supabase savaitinė atsarginė kopija, R2 kasdienė, bet tik kai duomenys pasikeičia; ne tą pačią dieną abiejose saugyklose. Ankstesnės versijos saugomos 3 mėn. (nauja kopija atskiras objektas, neperrašyti galiojančios). Netikėtai sumažėjus įrašų skaičiui ar nepavykus vientisumo patikrai perspėti, stabdyti kopijavimą ir senų kopijų šalinimą; atkurti tik po peržiūros ir patvirtinimo. Senas kopijas šalinti tik po sėkmingos naujesnių patikros. Atsarginių kopijų grafikas, saugus atkūrimas ir abipusė sinchronizacija dar neįgyvendinti.
   • Prioritetas greitis ir patogumas: lokalus darbas be ryšio, pasikeitusių įrašų sinchronizacija fone, neperkelti viso katalogo į telefoną, dokumentai pagal poreikį, atskiros funkcijos ir moduliai. Nerealizuoti papildomų paslaugų be būtinybės; testuoti po vieną funkciją su sintetiniais duomenimis ir silpnu telefonu.
+
+2026-12-24. Su Vytu sutartas sąskaitų, VVAIS paraiškų ir dokumentų importo planas
+  Būsena: suplanuota; įdiegti atskirais etapais ir patikrinti. Ankstesnės
+  užpajamavimo, gydymų, išlaukų ir narkotinių taisyklės lieka galioti.
+  1. Viešas VMVT katalogas: visi pagrindiniai oficialūs pavadinimai, ID,
+     registracijos/pakuotės numeriai, forma, klasifikacija, pakuočių informacija
+     ir registracijos būsena. Vietinė kopija IndexedDB telefone ir kompiuteryje;
+     atsisiųsti/atnaujinti pagal poreikį. Nerodyti viso katalogo kaip atsargų;
+     išsamus aprašas, informacinis lapelis ir oficialūs PDF tik faktiškai
+     užpajamuotų / istoriškai įsigytų vaistų. Nenaudoti plokščio registro teksto
+     kaip patikrintos išlaukos ar pakuočių kiekių sąsajos. Paieškoje raidžių
+     dydžio ir skyrybos skirtumai netrukdo; siūlyti panašius pavadinimus.
+  2. Įkelti sąskaitą ir vieną ar kelias VVAIS paraiškas kartu. Pirmiausia
+     vietinis PDF teksto/lentelių skaitymas, be mokamo DI. Paraiškos numerį,
+     sudarymo ir faktinio išdavimo datas, tiekėją, oficialų preparato ir pakuotės
+     registracijos numerį, pakuotės tipą, dydį, skaičių, faktiškai išduotą kiekį,
+     seriją, galiojimą saugoti kaip šaltinio duomenis. Faktiškai išduotas kiekis
+     yra sutikrinimo viršutinė riba, ne vien užsakytas kiekis. Neužpajamuoti
+     vien pagal paraišką. Paraiškai galioja nustatytas terminas (Vytas mini
+     9–10 dienų; tikslus terminas ir dalinio išdavimo galimybė nepatikrinti,
+     prieš automatizuojant tikrinti oficialią tvarką). Vėlesnis užpajamavimas
+     nebūtinai reiškia pavėluotą išdavimą; datos atskirai.
+  3. Vienai sąskaitai kelios paraiškos, vienai paraiškai kelios sąskaitos,
+     jei neviršytas išduotas ir dar nesusietas kiekis. Pakuotės tapatybė
+     (registracijos nr., tipas, dydis, skaičius), serija bei galiojimas –
+     sutikrinami prieš patvirtinant; tas pats bendras ml/g kiekis nekeičia
+     pakuotės tapatybės. 5×100 ml nėra automatiškai 10×50 ml. Likučiai pagal
+     bazinius vienetus; atskirai pakuotės. Receptiniai ir nereceptiniai
+     vaistai būna vienoje sąskaitoje; nereceptiniams nereikalauti paraiškos.
+     Kitas prekes rodyti, bet automatiškai neįtraukti į vaistų apskaitą;
+     išsaugoti esamus biocidų ir kitų priemonių apskaitos veiksmus.
+  4. Geltona – neaiškus nuskaitytas laukas, raudona – neatitikimas.
+     Neradus paraiškos, parodyti įspėjimą ir leisti rankinį patikslinimą bei
+     rankinį patvirtinimą (ne deklaruoti kaip automatiškai sutikrintą).
+     Žinomą viršijimą, dublį ir pakuotės konfliktą išspręsti iki įrašymo.
+     Galutinai viską patvirtina Vytas. Rankinis įvedimas visada prieinamas.
+  5. PDF su tekstu skaityti tiesiogiai. Tik nuotraukai / skenuotam PDF
+     prireikus įkelti vietinio OCR modulį (pvz. Tesseract.js/WASM, LT modelis).
+     Modelį laikyti įrenginyje, nevalyti be reikalo, atsisiųsti vieną kartą
+     iš neprivatų statinių failų šaltinio; atskirai nuo privačių saugyklų.
+     OCR workerį sustabdyti po naudojimo, atlaisvinti vaizdų atmintį.
+     Mokamą debesies DI palikti tik atskiru rankiniu mygtuku, be automatinio
+     kvietimo. Privačių sąskaitų nesiųsti nepasirinkus DI.
+  6. Originalūs sąskaitų ir VVAIS PDF – privačioje R2 saugykloje, atskirta
+     prieiga pagal paskyrą. Vienas originalas pagal turinio hash, nuorodos
+     iš užpajamavimo istorijos bei vaisto kortelės net sunaudojus atsargas.
+     Dokumentų sąrašas, filtrai nuo–iki, tiekėjas, vaistas, sąskaitos nr.;
+     originalo atidarymas/atsisiuntimas, spausdinti atskirai ar pasirinkto
+     laikotarpio sąskaitas su pasirinktinai pridedamomis paraiškomis.
+     Sujungti tik paprašius, didelius rinkinius dalimis, originalų nekeisti.
+     Dokumento failo ir apskaitos nuorodos patikra; saugi pakartotina siunta
+     ir nepriklausoma atsarginė kopija, ne PDF į aktyvų JSON sinchronizavimą.
+     Kreditinės sąskaitos / grąžinimai: šiuo metu atidėta, plėsti vėliau.
+  7. Apsauga nuo pasikartojimo: tiekėjo ID + normalizuotas sąskaitos numeris,
+     dokumento turinio hash ir jau susietos paraiškos eilutės/kiekiai.
+     Pakartotinis importas rodo esamą įrašą. Nepriklausomai nuo įrenginio,
+     patvirtinimas nekeičia likučių dukart. Kol pilnas dvikryptis sinchronizavimas
+     neįdiegtas, negalima teigti, kad tarpusavio konfliktai jau išspręsti.
+     Offline konfliktą sustabdyti prieš sujungimą, išsaugoti abu duomenų
+     variantus peržiūrai; serverio atomines sąlygas testuoti atskiru etapu.
+  8. Etapai: (a) vietinis viešas katalogas ir paieška; (b) struktūrinio
+     VVAIS PDF nuskaitymo bandymas su skirtingomis anonimizuotomis formomis;
+     (c) kelių tiekėjų sąskaitų nuskaitymas ir bendras sutikrinimo juodraštis;
+     (d) dokumentų archyvas ir spausdinimas; (e) OCR pagal poreikį;
+     (f) integruoti su apskaita bei dvipuse sinchronizacija tik po testų.
+     Tikri PDF, asmens duomenys ir raktai niekada į viešą GitHub.
+     Vytas turi pateikti kelių tiekėjų anonimizuotų sąskaitų pavyzdžius.
