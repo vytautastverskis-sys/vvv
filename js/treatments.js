@@ -209,7 +209,7 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
     unit.value=rule.unit==="hours"?"hours":"days";
     unit.onchange=()=>{rule.unit=unit.value;};
     unitLabel.appendChild(unit); line.appendChild(unitLabel);
-    line.appendChild(el("span",registry?"Iš registro (tik skaityti)":"Preparato kortelė","mut"));
+    line.appendChild(el("span",registry?("Iš registro (tik skaityti)"+(rule.registryNote?" • "+rule.registryNote:"")):"Preparato kortelė","mut"));
     if(!registry&&!rule.id){
       const remove=el("button","Pašalinti","danger");remove.type="button";remove.style.padding="5px 9px";
       remove.onclick=()=>{rules.splice(ruleIndex,1);renderTreatmentWithdrawalRules(box,row,batch,species,index);};
@@ -402,7 +402,8 @@ $("t-to-review").onclick = () => {
         duration:durationText===""?null:Number(durationText),
         unit:rule.unit==="hours"?"hours":"days",
         source:rule.source==="registry"?"registry":"manual",
-        sourceReference:String(rule.sourceReference||"")
+        sourceReference:String(rule.sourceReference||""),
+        registryNote:String(rule.registryNote||"")
       };
       const signature=[nextRule.species,nextRule.route,nextRule.production].map(normalizeWithdrawalMatch).join("|");
       if(withdrawalRules.some(item=>[item.species,item.route,item.production].map(normalizeWithdrawalMatch).join("|")===signature)){
@@ -654,7 +655,7 @@ function formatMedicationWithhold(med){
   if(!rules.length) return `${med.name||"Vaistas"}: išlauka nežinoma; ${lastDoseText}; išlauka skaičiuojama nuo paskutinio vaisto panaudojimo`;
   return rules.map(rule=>{
     if(!hasKnownWithdrawalDuration(rule)){
-          return `${rule.production||"Produkcija"}: išlauka nežinoma; ${lastDoseText}; skaičiuojama nuo paskutinio vaisto panaudojimo`;
+          return `${rule.production||"Produkcija"}: ${rule.registryNote||"išlauka nežinoma"}; ${lastDoseText}; skaičiuojama nuo paskutinio vaisto panaudojimo`;
     }
     const unit=rule.unit==="hours"?"val.":"par.";
     const end=withdrawalEndAt(lastDose,rule);
