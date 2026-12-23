@@ -159,6 +159,10 @@ async function prepEdgeFailure(error){
       "Origin not allowed":"neleidžiamas programos adresas",
       "Invalid registry request":"registro užklausos parametrai netinkami",
       "Registry unavailable":"VMVT serveris negrąžino tinkamo atsakymo",
+      "Registry upstream HTTP error":"VMVT serveris atmetė užklausą",
+      "Registry empty response":"VMVT atsakymas tuščias",
+      "Registry invalid JSON":"VMVT grąžino netinkamą JSON",
+      "Registry request timed out":"VMVT užklausos laikas baigėsi",
       "Registry request failed":"VMVT užklausa serveryje nepavyko",
       "Registry response too large":"VMVT atsakymas per didelis",
       "Registry did not return PDF":"VMVT negrąžino PDF",
@@ -166,6 +170,7 @@ async function prepEdgeFailure(error){
     };
     let detail="";
     try{const body=await response.json();detail=Object.hasOwn(labels,body?.error)?labels[body.error]:Object.hasOwn(labels,body?.message)?labels[body.message]:"";
+      if(Object.hasOwn(labels,body?.error)&&Number.isInteger(body?.upstream_status)&&body.upstream_status>=100&&body.upstream_status<=599)detail+=" (VMVT HTTP "+body.upstream_status+")";
       if(!detail&&["UNAUTHORIZED_INVALID_JWT","UNAUTHORIZED_NO_AUTH_HEADER","NOT_FOUND","BOOT_ERROR","WORKER_ERROR","WORKER_RESOURCE_LIMIT","JWT_EXPIRED"].includes(body?.code))detail=body.code;
     }catch{}
     if(!detail)detail=({401:"nepavyko patvirtinti prisijungimo",403:"prieiga neleidžiama",404:"funkcija nerasta",429:"per daug užklausų",500:"serverio funkcijos klaida",502:"registro ryšio klaida",503:"serveris nepasiekiamas",504:"serverio užklausos laikas baigėsi"})[status]||"serverio atsakymo klaida";

@@ -7,7 +7,12 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "";
   const allowed = origin === "https://vytautastverskis-sys.github.io" || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   const headers = {"Access-Control-Allow-Origin": allowed ? origin : "https://vytautastverskis-sys.github.io", "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin", "Cache-Control":"no-store"};
-  const reply=(status:number, error:string)=>Response.json({error},{status,headers});
+  const reply=(status:number, error:string, extra:Record<string,number>={})=>Response.json({error,...extra},{status,headers});
+  // Log only a fixed diagnostic and numeric HTTP status; never log tokens, queries or response bodies.
+  const upstreamFailure=(error:string, upstreamStatus?:number)=>{
+    console.warn("vmvt-registry:",error,upstreamStatus??"");
+    return reply(502,error,upstreamStatus===undefined?{}:{upstream_status:upstreamStatus});
+  };
   if(origin&&!allowed) return reply(403,"Origin not allowed");
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
   if(req.method!=="POST")return reply(405,"POST required");
@@ -28,15 +33,20 @@ Deno.serve(async (req) => {
     } else return reply(400,"Invalid registry request");
     const pdf=type==="document",max=pdf?25*1024*1024:2*1024*1024;
     const upstream=await fetch(BASE+path,{redirect:"error",signal:AbortSignal.timeout(18000),headers:{Accept:pdf?"application/pdf":"application/json"}});
-    if(!upstream.ok||Number(upstream.headers.get("content-length"))>max||!upstream.body)return reply(502,"Registry unavailable");
+    if(!upstream.ok)return upstreamFailure("Registry upstream HTTP error",upstream.status);
+    if(Number(upstream.headers.get("content-length"))>max)return upstreamFailure("Registry response too large",upstream.status);
+    if(!upstream.body)return upstreamFailure("Registry empty response",upstream.status);
     const reader=upstream.body.getReader(), chunks:Uint8Array[]=[];let size=0;
-    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();return reply(502,"Registry response too large");}chunks.push(value);}
+    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();return upstreamFailure("Registry response too large",upstream.status);}chunks.push(value);}
     const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
     if(pdf){
-      if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return reply(502,"Registry did not return PDF");
+      if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return upstreamFailure("Registry did not return PDF",upstream.status);
       return new Response(bytes,{headers:{...headers,"Content-Type":"application/pdf"}});
     }
-    const json=JSON.parse(new TextDecoder().decode(bytes));
+    if(!size)return upstreamFailure("Registry empty response",upstream.status);
+    let json:unknown;
+    try{json=JSON.parse(new TextDecoder().decode(bytes));}
+    catch{return upstreamFailure("Registry invalid JSON",upstream.status);}
     return Response.json(json,{headers});
-  }catch{return reply(502,"Registry request failed");}
+  }catch(e){return upstreamFailure(e instanceof Error&&["AbortError","TimeoutError"].includes(e.name)?"Registry request timed out":"Registry request failed");}
 });
