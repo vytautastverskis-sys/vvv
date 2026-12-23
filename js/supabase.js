@@ -1,5 +1,5 @@
 // Supabase prisijungimo ir sinchronizacijos modulis (vetas3.html)
-// BANDOMOJI VERSIJA: nenaudoti su tikrais apskaitos duomenimis, kol nepatikrinta schema, RLS ir sinchronizavimas.
+// Kopijų įkėlimas: reikalinga supabase/sync_snapshots.sql schema ir patikrinta RLS. Duomenų parsiuntimo dar nėra.
 (function () {
   const SUPABASE_URL = "https://rywgcpjmivreklczzmpy.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_Lw-AY-bhMOFjo46kf2eWqA_t_-oPcWf";
@@ -32,49 +32,108 @@
       updateAuthUI(null);
     });
   }
+  const ALLOWED_STORES = new Set(["vet_gyvuliai_v1", "vet_vaistai_v1", "vet_gydymai_v1", "vet_narkotiniai_v1", "vet_tiekejai_v1"]);
+  let activeUser = null;
+  let running = false;
+  let timer;
+  function status(text) {
+    const node = document.getElementById("sb-status");
+    if (node) node.textContent = text;
+  }
   function getQueue() {
-    try { return JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || "[]"); }
-    catch { return []; }
+    const raw = localStorage.getItem(SYNC_QUEUE_KEY);
+    const q = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(q)) throw new Error("Neteisingas vietinės eilės formatas; eilė nepakeista.");
+    return q;
   }
   function saveQueue(q) {
     localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(q));
   }
+  function scheduleSync() {
+    clearTimeout(timer);
+    timer = setTimeout(() => syncNow(false), 350);
+  }
   window.vetQueueSync = function (table, record) {
-    const q = getQueue();
-    q.push({ table, record: { ...record, updated_at: new Date().toISOString() }, queued_at: new Date().toISOString() });
-    saveQueue(q);
-    if (navigator.onLine) syncNow(false);
+    if (!ALLOWED_STORES.has(table)) return;
+    try {
+      const q = getQueue();
+      q.push({ id: crypto.randomUUID(), table, record, user_id: activeUser?.id || null, queued_at: new Date().toISOString() });
+      saveQueue(q);
+      if (navigator.onLine && activeUser) scheduleSync();
+    } catch (e) {
+      status("Debesis: nepavyko įrašyti siuntimo eilės; vietiniai duomenys išsaugoti.");
+      console.warn("Sinchronizavimo eilės klaida", e.name);
+    }
   };
-  async function syncNow(manual) {
-    const statusEl = document.getElementById("sb-status");
-    if (!navigator.onLine) {
-      if (manual) alert("Šiuo metu nėra interneto ryšio. Pakeitimai išsaugoti lokaliai.");
-      return;
+  function migrateLegacy(item) {
+    // Sena versija masyvą pavertė objektu su skaitiniais raktais.
+    const raw = item.record;
+    if (item.table === "vet_tiekejai_v1" && raw && !Array.isArray(raw)) {
+      const keys = Object.keys(raw).filter(k => k !== "updated_at");
+      if (keys.every((k, i) => k === String(i))) return keys.map(k => raw[k]);
     }
-    const { data: sessionData } = await sb.auth.getSession();
+    return raw;
+  }
+  async function sendQueue(manual) {
+    if (!navigator.onLine) { status("Debesis: nėra interneto; duomenys vietoje."); return; }
+    const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+    if (sessionError) throw sessionError;
     const user = sessionData?.session?.user;
-    if (!user) return;
-    const q = getQueue();
-    if (q.length === 0) {
-      if (manual && statusEl) statusEl.textContent = "Debesis: " + user.email + " (viskas sinchronizuota)";
-      return;
+    if (!user || activeUser?.id !== user.id) return;
+    let q = getQueue();
+    const unowned = q.filter(item => ALLOWED_STORES.has(item.table) && !item.user_id);
+    if (unowned.length && manual && confirm("Rasta " + unowned.length + " vietinių įrašų be paskyros. Ar įkelti juos į " + user.email + " Supabase paskyrą?")) {
+      q = q.map(item => ALLOWED_STORES.has(item.table) && !item.user_id ? {
+        ...item, id: item.id || crypto.randomUUID(), user_id: user.id
+      } : item);
+      saveQueue(q);
     }
-    if (statusEl) statusEl.textContent = "Sinchronizuojama (" + q.length + ")...";
-    const remaining = [];
-    for (const item of q) {
+    const eligible = q.filter(item => ALLOWED_STORES.has(item.table) && item.user_id === user.id && item.id);
+    let errorText = "";
+    for (const item of eligible) {
+      if (activeUser?.id !== user.id) break;
       try {
-        const payload = { ...item.record, user_id: user.id };
-        const { error } = await sb.from(item.table).upsert(payload, { onConflict: "id" });
-        if (error) remaining.push(item);
-      } catch { remaining.push(item); }
+        const payload = {
+          id: item.id, user_id: user.id, store_key: item.table,
+          payload: migrateLegacy(item), queued_at: item.queued_at || new Date().toISOString()
+        };
+        // Nekeičiame jau įrašytų kopijų; pakartojus užklausą nedubliuojame.
+        const { error } = await sb.from("vet_sync_snapshots").upsert(payload, { onConflict: "id", ignoreDuplicates: true });
+        if (error) throw error;
+        const result = await sb.from("vet_sync_snapshots").select("id").eq("id", item.id).eq("user_id", user.id).maybeSingle();
+        if (result.error || !result.data) throw result.error || new Error("Serveris nepatvirtino kopijos.");
+        // Perskaitome Naujai: siuntimo metu pridėti įrašai išlieka.
+        saveQueue(getQueue().filter(x => x.id !== item.id || x.user_id !== user.id));
+      } catch (e) {
+        errorText = e.code ? e.code + ": " + (e.message || "") : (e.message || "Nežinoma klaida");
+        break;
+      }
     }
-    saveQueue(remaining);
-    localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
-    if (statusEl) {
-      statusEl.textContent = remaining.length === 0
-        ? "Debesis: " + user.email + " (sinchronizuota)"
-        : "Debesis: liko " + remaining.length + " nesinchronizuotų";
+    const remaining = getQueue();
+    if (activeUser?.id !== user.id) return;
+    if (errorText) {
+      status("Debesis: liko " + remaining.length + " – " + errorText);
+      if (manual) alert("Sinchronizavimo klaida: " + errorText + "\nVietiniai duomenys ir eilė išsaugoti. Jei lentelė nerasta, įvykdykite supabase/sync_snapshots.sql.");
+    } else if (remaining.length) {
+      status("Debesis: liko " + remaining.length + " (nepatvirtinti arba kitos paskyros įrašai)");
+    } else {
+      localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
+      status("Debesis: " + user.email + " (kopijos išsiųstos)");
     }
+  }
+  async function syncNow(manual) {
+    if (running) return;
+    running = true;
+    try {
+      if (navigator.locks) {
+        await navigator.locks.request("vet-sync-queue", { ifAvailable: true }, async lock => { if (lock) await sendQueue(manual); });
+      } else {
+        await sendQueue(manual);
+      }
+    } catch (e) {
+      status("Debesis: nepavyko sinchronizuoti; eilė išsaugota. " + (e.message || ""));
+      if (manual) alert("Sinchronizavimo klaida: " + (e.message || "") + "\nVietiniai duomenys nekeičiami.");
+    } finally { running = false; }
   }
   window.vetSyncNow = () => syncNow(true);
   async function openLoginPrompt() {
@@ -96,19 +155,21 @@
       alert("Prisijungimo klaida: " + error.message);
       updateAuthUI(null);
     } else {
-      const user = data.user || (await sb.auth.getUser()).data.user;
+      const user = data.session?.user || (await sb.auth.getSession()).data?.session?.user || null;
       updateAuthUI(user);
       syncNow(false);
     }
   }
   function updateAuthUI(user) {
+    activeUser = user || null;
     const statusEl = document.getElementById("sb-status");
     const loginBtn = document.getElementById("sb-login-btn");
     const logoutBtn = document.getElementById("sb-logout-btn");
     const syncBtn = document.getElementById("sb-sync-btn");
     if (!statusEl || !loginBtn || !logoutBtn || !syncBtn) return;
     if (user) {
-      const qLen = getQueue().length;
+      let qLen = 0;
+      try { qLen = getQueue().length; } catch { status("Debesis: eilės klaida; vietiniai duomenys nepakeisti."); }
       statusEl.textContent = "Debesis: " + (user.email || "prisijungta") + (qLen ? ` (eilėje: ${qLen})` : "");
       statusEl.style.color = "var(--acc)";
       loginBtn.style.display = "none";
@@ -128,6 +189,7 @@
     updateAuthUI(data?.session?.user || null);
     sb.auth.onAuthStateChange((_event, session) => updateAuthUI(session?.user || null));
     window.addEventListener("online", () => syncNow(false));
+    if (activeUser && navigator.onLine) scheduleSync();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
