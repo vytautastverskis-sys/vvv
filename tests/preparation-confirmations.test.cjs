@@ -1,0 +1,18 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+let calls=0,accept=true;
+const context=vm.createContext({confirm:()=>{calls++;return accept;},console});
+vm.runInContext(fs.readFileSync("js/withdrawals.js","utf8"),context);
+const rule={source:"registry",sourceVersion:"1",id:"reg:1",species:"Galvijas",route:"IM",production:"Pienas",duration:0,unit:"hours"};
+const card={preparationDescription:{record:{id:123456}},withdrawalRules:[rule]};
+const med={name:"TEST",withdrawalRulesSnapshot:[rule]};
+Object.assign(context,{card,med});
+const run=()=>vm.runInContext('confirmRegistryWithdrawalRules(card,med,"now")',context);
+assert.equal(run(),true);assert.equal(calls,1);
+assert.equal(run(),true);assert.equal(calls,1);
+rule.sourceVersion="2";accept=false;assert.equal(run(),false);assert.equal(calls,2);
+accept=true;assert.equal(run(),true);assert.equal(calls,3);
+rule.duration=null;assert.equal(run(),true);assert.equal(calls,3);
+vm.runInContext(fs.readFileSync("js/preparation-documents.js","utf8"),context);
+const sections=vm.runInContext('prepDocumentSections("Pradžia\\n1. PAVADINIMAS\\nTestas\\n2. SUDĖTIS\\nKitas tekstas")',context);
+assert.equal(sections.length,3);assert.equal(sections[2].text,"Kitas tekstas");
+console.log("PASS: pirmas patvirtinimas, versijos pakeitimas, atmetimas, nežinoma išlauka, PDF skyrių išskyrimas.");
