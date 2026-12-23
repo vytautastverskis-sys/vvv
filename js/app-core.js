@@ -321,7 +321,11 @@ $("active-farm").onchange = () => {
 function renderFarmsTable(){
   const aDb = loadA();
   const farms = Object.values(aDb.farms).sort((a,b)=>(a.holder||"").localeCompare(b.holder||""));
-  const animals = Object.values(aDb.animals);
+  // Skaičiuojame vieną kartą, o ne perrenkame gyvulius kiekvienam ūkiui.
+  const animalCounts = new Map();
+  for(const animal of Object.values(aDb.animals)){
+    animalCounts.set(animal.farm_id, (animalCounts.get(animal.farm_id) || 0) + 1);
+  }
   const tbl = $("farmtable"); tbl.textContent = "";
   const hr = el("tr");
   ["Ūkis / Laikytojas","Valda","Adresas","Gyvulių sk.","Veiksmai"].forEach(h=>hr.appendChild(el("th",h)));
@@ -337,7 +341,7 @@ function renderFarmsTable(){
 
   for(const f of farms){
     const tr = el("tr");
-    const cnt = animals.filter(a=>a.farm_id===f.id).length;
+    const cnt = animalCounts.get(f.id) || 0;
     tr.appendChild(el("td", f.holder || "–"));
     tr.appendChild(el("td", f.holding || "–"));
     tr.appendChild(el("td", f.herd_address || f.holder_address || "–"));
