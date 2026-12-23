@@ -311,3 +311,35 @@ $("prep-accept").onclick=()=>{
     }).catch(()=>{});
   }
 };
+
+async function prepR2Check(){
+  const button=$("prep-r2-check"),box=$("prep-r2-status");
+  if(button.disabled)return;
+  box.textContent="";
+  if(typeof window==="undefined"||!window.vetSupabase){msg(box,"warn","Pirmiausia prisijunk prie Supabase programėlėje.");return;}
+  button.disabled=true;msg(box,"ok","Tikrinamas Cloudflare R2 ryšys…");
+  try{
+    const {data,error}=await window.vetSupabase.functions.invoke("r2-registry-check",{body:{type:"check"}});
+    box.textContent="";
+    if(!error&&data?.ok===true&&data.write===true&&data.read===true&&data.cleanup===true){
+      msg(box,"ok","Cloudflare R2 veikia: bandomasis failas įrašytas, nuskaitytas ir pašalintas.");return;
+    }
+    const response=error?.context,code=Number(response?.status);
+    let detail="";
+    try{
+      const payload=await response.json();
+      const names={"R2 secrets missing":"trūksta Supabase R2 slaptųjų laukų","R2 endpoint invalid":"netinkamas ES R2 adresas","Sign in required":"reikia prisijungti","R2 connection test failed":"R2 bandymas nepavyko"};
+      const stages={write:"įrašymas",read:"skaitymas",verify:"turinio patikra",cleanup:"bandomojo failo pašalinimas",connection:"prisijungimas"};
+      if(Object.hasOwn(names,payload?.error))detail=names[payload.error];
+      if(Object.hasOwn(stages,payload?.stage))detail+=" – "+stages[payload.stage];
+      if(Number.isInteger(payload?.r2_status)&&payload.r2_status>=100&&payload.r2_status<=599)detail+=" (R2 HTTP "+payload.r2_status+")";
+      if(payload?.cleanup===false)detail+=". Saugykloje galėjo likti tik bandomasis failas";
+    }catch{}
+    if(code===404&&!detail)detail="dar neįdiegta r2-registry-check funkcija";
+    if(code===401&&!detail)detail="reikia prisijungti";
+    msg(box,"warn","Cloudflare R2 patikra nepavyko"+(Number.isInteger(code)&&code>=100&&code<=599?" (Supabase HTTP "+code+")":"")+(detail?": "+detail:"")+". Apskaitos duomenys nepakeisti.");
+  }catch{
+    box.textContent="";msg(box,"warn","Cloudflare R2 patikra nepavyko. Apskaitos duomenys nepakeisti.");
+  }finally{button.disabled=false;}
+}
+$("prep-r2-check").onclick=prepR2Check;

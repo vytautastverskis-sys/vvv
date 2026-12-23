@@ -58,6 +58,16 @@ ctx.raw=raw;
  ctx.window.vetSupabase.functions.invoke=async()=>({data:{data:[raw],total:1},error:null});
  await vm.runInContext("prepSearch()",ctx);
  assert.doesNotMatch($('prep-search-msg').textContent,/nepavyko gauti/);
+ ctx.window.vetSupabase.functions.invoke=async(name,options)=>{
+   assert.equal(name,"r2-registry-check");assert.equal(options.body.type,"check");
+   return {data:{ok:true,write:true,read:true,cleanup:true},error:null};
+ };
+ await vm.runInContext("prepR2Check()",ctx);
+ assert.match($('prep-r2-status').textContent,/Cloudflare R2 veikia/);
+ ctx.window.vetSupabase.functions.invoke=async()=>({data:null,error:{context:{status:502,json:async()=>({error:"R2 connection test failed",stage:"write",r2_status:403,secret:"NEVER_SHOW_THIS"})}}});
+ await vm.runInContext("prepR2Check()",ctx);
+ assert.match($('prep-r2-status').textContent,/R2 HTTP 403/);
+ assert.doesNotMatch($('prep-r2-status').textContent,/NEVER_SHOW_THIS/);
  delete ctx.window;delete ctx.location;
  const actualPath=process.argv[2];if(actualPath){
    ctx.actual=JSON.parse(fs.readFileSync(actualPath,"utf8"));
