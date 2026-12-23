@@ -1,9 +1,4 @@
-# Supabase – bandomoji integracija
-
-Šioje šakoje įkeltas naudotojo pateiktas prototipas. Pagrindinė main šaka nepakeista. Nenaudoti su tikrais duomenimis ir nejungti į main, kol nėra patikrintas sinchronizavimas.
-
-- index.html jau egzistavo ir paliktas nepakeistas.
-- persist funkcija yra js/app-core.js, todėl kvietimas į eilę pridėtas ten.
-- Dabartinis persist siunčia visą localStorage duomenų objektą, o ne atskirą eilutę su id; reikia suderinti su Supabase lentelių schema.
-- Prototipas tik siunčia, bet neparsiunčia duomenų. Sinchronizavimo eilė nėra izoliuota pagal naudotoją; lygiagretūs siuntimai gali prarasti pakeitimus. persistMany atšaukimo atvejai irgi turi būti suderinti.
-- Prieš bandant su tikrais duomenimis patikrinti RLS ir prieigos izoliavimą; pradėti tik su fiktyviais duomenimis ir atskiru naršyklės profiliu.
+# Supabase kopijų įkėlimas
+Paleiskite `supabase/sync_snapshots.sql` savo projekto SQL Editor (vieną kartą). Neištrinkite naršyklės duomenų ar senos siuntimo eilės. Prieš bandymą išsaugokite JSON atsarginę kopiją. Prisijunkite prie programos ir spauskite Sinchronizuoti; programa paprašys priskirti senus įrašus konkrečiai paskyrai. Klaidos rodomos su serverio kodu. 
+Kopijos saugomos atskirai vienoje JSONB lentelėje. Pakartotiniai siuntimai nedubliuoja patvirtintų įrašų, o nauji pakeitimai eilėje nepašalinami. Nepatvirtinti įrašai lieka vietoje. Pakeisti duomenų bazės lentelių nepavyko patikrinti, nes nėra administravimo prieigos. Patikrinkite RLS ir bandykite su fiktyviais duomenimis.
+Tai įkėlimas, ne dvikryptis sinchronizavimas. Duomenų parsisiuntimas, konfliktų sprendimas, visų įrenginių sinchronizacija ir ilgalaikė kopijų saugojimo politika dar neįgyvendinti.
