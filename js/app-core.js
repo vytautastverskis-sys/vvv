@@ -203,7 +203,7 @@ function renderSuppliersTable(){
   }
   table.appendChild(tbody);
 }
-function persist(k,db){ localStorage.setItem(k, JSON.stringify(db)); }
+function persist(k,db){ localStorage.setItem(k, JSON.stringify(db)); if(typeof window.vetQueueSync==="function") window.vetQueueSync(k, db); }
 function persistMany(entries){
   const previous = entries.map(([store]) => [store, localStorage.getItem(store)]);
   try{
