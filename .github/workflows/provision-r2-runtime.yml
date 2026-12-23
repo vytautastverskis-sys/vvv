@@ -1,0 +1,189 @@
+name: Provision scoped R2 runtime keys (one-time)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/provision-r2-runtime.yml'
+permissions:
+  contents: read
+concurrency:
+  group: provision-r2-runtime
+  cancel-in-progress: false
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Create narrowly scoped R2 credentials, test and configure Supabase
+        env:
+          CLOUDFLARE_SETUP_TOKEN: ${{ secrets.CLOUDFLARE_SETUP_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, json, hashlib, re, sys, shutil, tempfile, subprocess, uuid
+          import urllib.request, urllib.error
+          
+          CF_TOKEN = os.environ.get("CLOUDFLARE_SETUP_TOKEN", "")
+          SB_TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
+          ACCOUNT = "e557c9968f38f2673b7c689f9eb421a2"
+          CF = "https://api.cloudflare.com/client/v4/user/tokens"
+          SB = "https://api.supabase.com/v1/projects/rywgcpjmivreklczzmpy/secrets"
+          ENDPOINT = f"https://{ACCOUNT}.eu.r2.cloudflarestorage.com"
+          GROUP = "2efd5506f9c8494dacb1fa10a3e7d5b6"
+          BUCKETS = {"vet-registry": "R2_REGISTRY", "vet-backups": "R2_BACKUPS"}
+          RUN = os.environ.get("GITHUB_RUN_ID", "local")
+          ATTEMPT = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
+          if not re.fullmatch(r"[0-9]+", RUN) or not re.fullmatch(r"[0-9]+", ATTEMPT):
+              raise SystemExit("Require an authenticated GitHub Actions run")
+          if not CF_TOKEN or not SB_TOKEN:
+              raise SystemExit("Missing temporary setup secret")
+          if not shutil.which("aws"):
+              raise SystemExit("AWS CLI unavailable; no tokens created")
+          
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          
+          opener = urllib.request.build_opener(NoRedirect())
+          def api(method, url, token, body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              headers = {"Authorization": "Bearer " + token, "Accept": "application/json"}
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=headers, method=method)
+              try:
+                  with opener.open(req, timeout=30) as resp:
+                      raw = resp.read(2_000_000)
+                      try:
+                          payload = json.loads(raw) if raw else None
+                      except ValueError:
+                          payload = None
+                      return resp.status, payload
+              except urllib.error.HTTPError as ex:
+                  # Never print remote bodies or credential material.
+                  return ex.code, None
+              except Exception:
+                  return 0, None
+          
+          def success(code, data):
+              return 200 <= code < 300 and isinstance(data, dict) and data.get("success") is True
+          
+          def aws_probe(bucket, key_id, secret):
+              # Test only a freshly generated synthetic object in the specified EU bucket.
+              # No actual documents, existing objects or accounting data are read or deleted.
+              object_name = "_vet_diagnostics/setup-" + uuid.uuid4().hex + ".txt"
+              with tempfile.TemporaryDirectory() as tmp:
+                  src = os.path.join(tmp, "test.txt")
+                  dst = os.path.join(tmp, "read.txt")
+                  config = os.path.join(tmp, "aws-config")
+                  with open(src, "wb") as fd:
+                      fd.write(b"Vet R2 connection test\n")
+                  with open(config, "w") as fd:
+                      fd.write("[default]\nregion = auto\ns3 =\n    addressing_style = path\n")
+                  env = {k:v for k,v in os.environ.items() if not k.startswith("AWS_") and k not in ("CLOUDFLARE_SETUP_TOKEN", "SUPABASE_ACCESS_TOKEN")}
+                  env.update(AWS_ACCESS_KEY_ID=key_id, AWS_SECRET_ACCESS_KEY=secret,
+                             AWS_CONFIG_FILE=config, AWS_SHARED_CREDENTIALS_FILE=os.path.join(tmp, "unused"),
+                             AWS_EC2_METADATA_DISABLED="true", AWS_MAX_ATTEMPTS="1",
+                             AWS_REQUEST_CHECKSUM_CALCULATION="when_required",
+                             AWS_RESPONSE_CHECKSUM_VALIDATION="when_required", AWS_PAGER="")
+                  base = ["aws", "--no-cli-pager", "--region", "auto", "--endpoint-url", ENDPOINT, "s3api"]
+                  allowed_errors = ["AccessDenied", "InvalidAccessKeyId", "SignatureDoesNotMatch", "NoSuchBucket", "Forbidden", "NotEntitled", "InvalidToken"]
+                  def call(op, rest):
+                      try:
+                          proc = subprocess.run(base + [op, "--bucket", bucket, "--key", object_name] + rest,
+                                                env=env, capture_output=True, timeout=45, check=False)
+                          if proc.returncode:
+                              # Only publish a fixed allowlisted label, never raw subprocess output.
+                              detail = next((name for name in allowed_errors if name.encode() in proc.stderr), "unknown")
+                              print(f"{bucket} {op} failed ({detail})", flush=True)
+                              return False
+                          print(f"{bucket} {op} OK", flush=True)
+                          return True
+                      except Exception:
+                          print(f"{bucket} {op} failed (timeout or execution error)", flush=True)
+                          return False
+                  if not call("put-object", ["--body", src]):
+                      return False
+                  verified = False
+                  cleaned = False
+                  try:
+                      if call("get-object", [dst]):
+                          with open(dst, "rb") as fd:
+                              verified = fd.read(100) == b"Vet R2 connection test\n"
+                  finally:
+                      cleaned = call("delete-object", [])
+                  return verified and cleaned
+          
+          # Read-only checks before creating any credentials.
+          code, data = api("GET", CF + "/verify", CF_TOKEN)
+          print("Cloudflare user token verify HTTP", code, flush=True)
+          if not success(code, data) or (data.get("result") or {}).get("status") != "active":
+              raise SystemExit("Temporary user token not verified; no changes made")
+          code, data = api("GET", CF + "?per_page=5", CF_TOKEN)
+          print("Cloudflare user token management HTTP", code, flush=True)
+          if not success(code, data):
+              raise SystemExit("User token management not permitted; no changes made")
+          code, data = api("GET", SB, SB_TOKEN)
+          print("Supabase secret management HTTP", code, flush=True)
+          if code != 200 or not isinstance(data, list):
+              raise SystemExit("Supabase read verification failed; no changes made")
+          del data
+          
+          # Track only credentials created by this invocation, and clean them up if
+          # the configuration definitely has not been applied.
+          created = []
+          config = []
+          keep = False
+          try:
+              for bucket, prefix in BUCKETS.items():
+                  name = f"{bucket}-runtime-{RUN}-{ATTEMPT}"
+                  body = {"name": name, "policies": [{
+                      "effect": "allow",
+                      "resources": {f"com.cloudflare.edge.r2.bucket.{ACCOUNT}_eu_{bucket}": "*"},
+                      "permission_groups": [{"id": GROUP}]
+                  }]}
+                  code, result = api("POST", CF, CF_TOKEN, body)
+                  print(f"Create scoped runtime token {name}: HTTP {code}", flush=True)
+                  if not success(code, result):
+                      raise RuntimeError("Runtime token create failed; no secret update")
+                  token = result.get("result") or {}
+                  key_id = token.get("id", "")
+                  raw = token.get("value", "")
+                  if not re.fullmatch(r"[a-fA-F0-9]{32}", key_id):
+                      raise RuntimeError("Unexpected token id; inspect token name in Cloudflare")
+                  created.append((name, key_id))
+                  if not isinstance(raw, str) or not raw:
+                      raise RuntimeError("Token value missing; no secret update")
+                  secret = hashlib.sha256(raw.encode()).hexdigest()
+                  del raw, result, token
+                  if not aws_probe(bucket, key_id, secret):
+                      raise RuntimeError(f"EU access test failed for {bucket}; no secret update")
+                  config += [{"name": prefix + "_ACCESS_KEY_ID", "value": key_id},
+                             {"name": prefix + "_SECRET_ACCESS_KEY", "value": secret}]
+              config.append({"name": "R2_ENDPOINT", "value": ENDPOINT})
+              # This is the only project mutation: set the five named R2 secrets after both tests pass.
+              # Uncertain outcomes must never revoke credentials that may already be in use.
+              keep = True
+              code, _ = api("POST", SB, SB_TOKEN, config)
+              print("Supabase update only five R2 secrets HTTP", code, flush=True)
+              if code in (400,401,403,404,422):
+                  keep = False
+                  raise RuntimeError("Supabase rejected R2 secret write")
+              if code not in (200,201,204):
+                  raise RuntimeError("Supabase write status uncertain; keep created tokens and inspect")
+              code, records = api("GET", SB, SB_TOKEN)
+              wanted = {item["name"] for item in config}
+              if code != 200 or not isinstance(records, list) or not wanted.issubset({r.get("name") for r in records if isinstance(r,dict)}):
+                  raise RuntimeError("R2 secrets saved but verification inconclusive; keep created tokens")
+              print("Both EU R2 buckets verified; five runtime secrets saved in Supabase.", flush=True)
+          except RuntimeError as err:
+              print(str(err), flush=True)
+              sys.exit(1)
+          finally:
+              if not keep:
+                  for name, key_id in reversed(created):
+                      code, result = api("DELETE", CF + "/" + key_id, CF_TOKEN)
+                      print(f"Revoke only unused newly created token {name}: HTTP {code}", flush=True)
+          PY
