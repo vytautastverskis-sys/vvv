@@ -1,0 +1,49 @@
+name: Deploy R2 backups check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-r2-backups-check
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Deploy only the diagnostic function
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SUPABASE_ACCESS_TOKEN" ]]; then
+            echo 'SUPABASE_ACCESS_TOKEN secret is missing.' >&2
+            exit 1
+          fi
+          test -f supabase/functions/r2-backups-check/index.ts
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          # Deploy only the fixed diagnostic function. Never change SQL or secrets.
+          status=$(curl --silent --show-error --max-time 180 \
+            --output "$response" --write-out '%{http_code}' \
+            --request POST \
+            --url 'https://api.supabase.com/v1/projects/rywgcpjmivreklczzmpy/functions/deploy?slug=r2-backups-check' \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --form 'metadata={"name":"r2-backups-check","entrypoint_path":"index.ts","verify_jwt":true}' \
+            --form 'file=@supabase/functions/r2-backups-check/index.ts;filename=index.ts')
+          echo "Supabase deployment HTTP $status"
+          if [[ "$status" != 201 && "$status" != 200 ]]; then
+            echo 'Supabase rejected the deployment; no response body printed.' >&2
+            exit 1
+          fi
+          jq -e '.slug == "r2-backups-check" and .status == "ACTIVE" and .verify_jwt == true' "$response" > /dev/null
+          echo 'r2-backups-check deployed and ACTIVE; JWT verification enabled.'
