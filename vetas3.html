@@ -98,9 +98,11 @@
     <section class="card">
       <details id="registry-catalog-details">
         <summary>Oficialus vaistų katalogas (paieška be interneto)</summary>
-        <p class="mut">Atsisiųsk viešus VMVT pavadinimus, registracijos numerius, formas ir pakuočių duomenis. Tai nėra vaistų likučiai ar patvirtinti preparatų aprašai.</p>
+        <p class="mut">Įkelk visą viešą VMVT atvirų duomenų JSON katalogą. Tai informaciniai duomenys, o ne vaistų likučiai ar patvirtinti preparatų aprašai.</p>
         <div class="row">
-          <button type="button" class="sec" id="registry-catalog-refresh">Atsisiųsti / atnaujinti katalogą</button>
+          <a href="https://get.data.gov.lt/datasets/gov/vmvt/medikamentai/Medikamentas/:format/json" target="_blank" rel="noopener noreferrer">Atidaryti oficialų JSON</a>
+          <button type="button" class="sec" id="registry-catalog-refresh">Įkelti / atnaujinti JSON katalogą</button>
+          <input type="file" id="registry-catalog-file" accept=".json,application/json" hidden aria-label="Pasirinkti oficialų JSON katalogą">
           <span id="registry-catalog-status" aria-live="polite" class="mut"></span>
         </div>
         <form id="registry-catalog-form" class="row" style="margin-top:8px">
@@ -108,7 +110,7 @@
           <button type="submit" class="sec">Ieškoti kataloge</button>
         </form>
         <div id="registry-catalog-results" aria-live="polite"></div>
-        <p class="mut"><a href="https://data.gov.lt/datasets/5343/" target="_blank" rel="noopener noreferrer">VMVT atviri duomenys</a> · CC BY 4.0. Pakuotės ir klasifikacija rodomos taip, kaip pateiktos registre; prieš naudojant patikrink.</p>
+        <p class="mut"><a href="https://data.gov.lt/datasets/5343/" target="_blank" rel="noopener noreferrer">VMVT atviri duomenys</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Programoje duomenų laukai pervardyti paieškai; klinikinės reikšmės nekeičiamos. Išlaukas tikrink oficialioje kortelėje.</p>
       </details>
     </section>
 

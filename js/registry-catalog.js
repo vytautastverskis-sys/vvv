@@ -3,13 +3,16 @@
    user-specific data, cloud backups or localStorage. Loaded only on demand. */
 (function(root){
   const SOURCE="https://data.gov.lt/datasets/5343/";
+  const RAW_TYPE="datasets/gov/vmvt/medikamentai/Medikamentas";
+  const RAW_FIELDS={rowId:"_id",revision:"_revision",id:"med_id",name:"medikamento_pavadinimas",code:"med_registracijos_numeris",status:"registracijos_statusas",form:"vaisto_forma",legal:"vaisto_klasifikacija",packIds:"pakuociu_id",packs:"pakuociu_pavadinimai",packQuantities:"pakuociu_kiekiai",packUnits:"pakuociu_vienetai",atcvet:"atcvet_kodas",ingredients:"veiklioji_medziaga",species:"gyvunu_rusys",indications:"indikacijos",routes:"naudojimo_budas",withdrawalText:"islauka",registrationDate:"med_registracijos_data",holder:"med_registruotojas",country:"med_reg_salis",countryCode:"med_reg_salies_kodas"};
+  const SOURCE_FIELDS=Object.keys(RAW_FIELDS);
   const FIELDS=["rowId","revision","id","name","code","status","form","legal","packIds","packs","packQuantities","packUnits"];
   const UUID=/^[a-f0-9-]{36}$/i;
   const MAX_ROWS=10000,MAX_BYTES=8*1024*1024,PAGE_SIZE=500;
   const fold=s=>String(s??"").normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("lt");
   const compact=s=>fold(s).replace(/[^\p{L}\p{N}]+/gu,"");
   function safeRow(row){
-    if(!row||!FIELDS.every(k=>typeof row[k]==="string"&&row[k].length<=32768)||!UUID.test(row.rowId)||!UUID.test(row.revision)||!/^\d{6,15}$/.test(row.id)||!row.name.trim()||!row.code.trim())throw Error("Netinkamas katalogo įrašas");
+    if(!row||!FIELDS.every(k=>typeof row[k]==="string"&&row[k].length<=32768)||!UUID.test(row.rowId)||!UUID.test(row.revision)||!/^\d{6,15}$/.test(row.id)||!row.name.trim())throw Error("Netinkamas katalogo įrašas");
     return Object.fromEntries(FIELDS.map(k=>[k,row[k]]));
   }
   async function collect(invoke,progress=()=>{}){
@@ -40,12 +43,35 @@
     const found=[];
     for(const row of records){
       const name=fold(row.name),code=compact(row.code),packs=compact(row.packIds);
-      const exact=compact(name)===key||code===key;
-      if(exact || (reg?code.includes(key)||packs.includes(key):words.every(w=>name.includes(w))||code.includes(key)||packs.includes(key)))
+      const exact=compact(name)===key||code===key||row.id===key;
+      if(exact || (reg?code.includes(key)||packs.includes(key):words.every(w=>name.includes(w))||code.includes(key)||packs.includes(key)||row.id.includes(key)))
         found.push({row,score:exact?0:name.startsWith(q)?1:2});
     }
     found.sort((a,b)=>a.score-b.score||a.row.name.localeCompare(b.row.name,"lt"));
     return {total:found.length,data:found.slice(0,Math.min(100,Math.max(1,limit))).map(x=>x.row)};
+  }
+  // Import the original public JSON export, not inferred medicine rules.
+  // Empty fields remain unknown; the source does not link withdrawal tissue to duration.
+  function parsePublicJson(text){
+    if(typeof text!=="string"||new TextEncoder().encode(text).length>MAX_BYTES)throw Error("Katalogas per didelis");
+    let payload;
+    try{payload=JSON.parse(text);}catch{throw Error("Netinkamas JSON failas");}
+    if(!Array.isArray(payload?._data)||payload._data.length<1000||payload._data.length>MAX_ROWS)throw Error("Netinkamas arba nepilnas viešo katalogo failas");
+    const rows=[],ids=new Set(),rowIds=new Set();
+    for(const raw of payload._data){
+      if(!raw||raw._type!==RAW_TYPE||!SOURCE_FIELDS.every(k=>Object.hasOwn(raw,RAW_FIELDS[k])))throw Error("Netinkama katalogo eilutė");
+      const row={};
+      for(const field of SOURCE_FIELDS){
+        const value=raw[RAW_FIELDS[field]];
+        if(value!==null&&typeof value!=="string"&&typeof value!=="number")throw Error("Netinkama katalogo reikšmė");
+        row[field]=value==null?"":String(value);
+        if(row[field].length>32768)throw Error("Katalogo laukelis per didelis");
+      }
+      safeRow(row);
+      if(ids.has(row.id)||rowIds.has(row.rowId))throw Error("Kataloge pasikartojantis vaisto ID");
+      ids.add(row.id);rowIds.add(row.rowId);rows.push(row);
+    }
+    return {version:2,source:SOURCE,license:"CC BY 4.0",fetchedAt:new Date().toISOString(),records:rows};
   }
   async function database(){
     return new Promise((resolve,reject)=>{
@@ -68,14 +94,25 @@
   // Commit only a fully downloaded, validated snapshot, in one transaction.
   const write=snapshot=>transaction("readwrite",s=>s.put(snapshot,"current"));
   let refreshing=null;
+  async function storeSnapshot(snapshot){
+    const old=await read();
+    if(old?.records?.length&&snapshot.records.length<old.records.length*0.75)throw Error("Katalogas netikėtai sumažėjo; ankstesnis išsaugotas");
+    await write(snapshot);
+    return {count:snapshot.records.length,fetchedAt:snapshot.fetchedAt,missingCode:snapshot.records.filter(row=>!row.code.trim()).length};
+  }
+  function importFile(file){
+    if(refreshing)return refreshing;
+    refreshing=(async()=>{
+      if(!file||!Number.isFinite(file.size)||file.size<=0||file.size>MAX_BYTES)throw Error("Leidžiamas JSON failas iki 8 MB");
+      return storeSnapshot(parsePublicJson(await file.text()));
+    })().finally(()=>{refreshing=null;});
+    return refreshing;
+  }
   function refresh(invoke,progress){
     if(refreshing)return refreshing;
     refreshing=(async()=>{
       const snapshot=await collect(invoke,progress);
-      const old=await read();
-      if(old?.records?.length&&snapshot.records.length<old.records.length*0.75)throw Error("Katalogas netikėtai sumažėjo; ankstesnis išsaugotas");
-      await write(snapshot);
-      return {count:snapshot.records.length,fetchedAt:snapshot.fetchedAt};
+      return storeSnapshot(snapshot);
     })().finally(()=>{refreshing=null;});
     return refreshing;
   }
@@ -84,31 +121,32 @@
     if(!snapshot?.records)return null;
     return {...search(snapshot.records,query,limit),fetchedAt:snapshot.fetchedAt};
   }
-  root.vetRegistryCatalog=Object.freeze({lookup,refresh,collect,search});
+  root.vetRegistryCatalog=Object.freeze({lookup,refresh,collect,search,parsePublicJson,importFile});
   const doc=root.document;
   if(!doc)return;
   const byId=id=>doc.getElementById(id);
-  const details=byId("registry-catalog-details"),button=byId("registry-catalog-refresh"),form=byId("registry-catalog-form"),status=byId("registry-catalog-status"),results=byId("registry-catalog-results");
-  if(!details||!button||!form||!status||!results)return;
+  const details=byId("registry-catalog-details"),button=byId("registry-catalog-refresh"),fileInput=byId("registry-catalog-file"),form=byId("registry-catalog-form"),status=byId("registry-catalog-status"),results=byId("registry-catalog-results");
+  if(!details||!button||!fileInput||!form||!status||!results)return;
   const note=s=>status.textContent=s;
   function showInfo(s){
-    note(s?.records?.length?s.records.length+" įrašų · atnaujinta "+new Date(s.fetchedAt).toLocaleString("lt-LT"):"Katalogas dar neatsiųstas.");
+    note(s?.records?.length?s.records.length+" įrašų · įkelta "+new Date(s.fetchedAt).toLocaleString("lt-LT"):"Katalogas dar neatsiųstas.");
   }
   details.addEventListener("toggle",async()=>{
     if(!details.open){results.textContent="";return;}
     if(button.disabled)return;
     try{showInfo(await read());}catch{note("Vietinė katalogo saugykla neprieinama.");}
   });
-  button.onclick=async()=>{
-    if(button.disabled)return;
-    if(!root.navigator.onLine){note("Nėra interneto. Anksčiau atsiųstame kataloge gali ieškoti.");return;}
-    button.disabled=true;note("Atsiunčiamas katalogas…");
+  button.onclick=()=>fileInput.click();
+  fileInput.onchange=async()=>{
+    const file=fileInput.files?.[0];
+    if(!file||button.disabled)return;
+    button.disabled=fileInput.disabled=true;note("Tikrinamas JSON katalogas…");
     try{
-      const meta=await refresh(body=>prepOpenInvoke(body),n=>note("Atsiųsta "+n+" įrašų…"));
-      note(meta.count+" įrašų · atnaujinta "+new Date(meta.fetchedAt).toLocaleString("lt-LT"));
+      const meta=await importFile(file);
+      note(meta.count+" įrašų · įkelta "+new Date(meta.fetchedAt).toLocaleString("lt-LT")+(meta.missingCode?" · "+meta.missingCode+" be registracijos numerio":""));
       results.textContent="";
-    }catch{note("Katalogo atnaujinti nepavyko. Ankstesnė kopija, jei buvo, palikta. Patikrink internetą ir prisijungimą.");}
-    finally{button.disabled=false;}
+    }catch{note("Katalogo įkelti nepavyko. Ankstesnė kopija, jei buvo, palikta. Pasirink pilną oficialų JSON failą.");}
+    finally{button.disabled=fileInput.disabled=false;fileInput.value="";}
   };
   let request=0;
   form.onsubmit=async ev=>{
@@ -118,12 +156,23 @@
     try{
       const found=await lookup(q);
       if(token!==request||!details.open)return;
-      if(!found){results.textContent="Pirmą kartą atsisiųsk katalogą turėdamas internetą.";return;}
+      if(!found){results.textContent="Pirmiausia įkelk oficialų JSON katalogą.";return;}
       const p=doc.createElement("p");p.textContent="Rasta: "+found.total+(found.total>found.data.length?" (rodomi pirmi "+found.data.length+")":"");results.appendChild(p);
       for(const row of found.data){
         const item=doc.createElement("p");
-        item.textContent=[row.name,row.code,row.form,row.legal,row.status,row.packs,row.packIds].filter(Boolean).join(" • ");
+        item.textContent=[row.name,row.code||"Registracijos numeris nenurodytas",row.form,row.legal,row.status,row.packs,row.packIds].filter(Boolean).join(" • ");
+        const link=doc.createElement("a");
+        link.href="https://vetvaistai.vmvt.lt/vaistas/"+encodeURIComponent(row.id);link.target="_blank";link.rel="noopener noreferrer";link.textContent=" VMVT kortelė";
+        item.appendChild(link);
         results.appendChild(item);
+        if(row.ingredients||row.indications||row.withdrawalText){
+          const extra=doc.createElement("details"), summary=doc.createElement("summary");
+          summary.textContent="Kiti katalogo duomenys";extra.appendChild(summary);
+          for(const [label,key] of [["Veikliosios medžiagos","ingredients"],["Gyvūnų rūšys","species"],["Indikacijos","indications"],["Vartojimo būdai","routes"],["Išlauka (šaltinio tekstas, tikrinti VMVT)","withdrawalText"],["ATCvet","atcvet"],["Registruotojas","holder"],["Šalis","country"],["Registracijos datos laukas","registrationDate"],["Pakuočių kiekiai","packQuantities"],["Pakuočių vienetai","packUnits"]]){
+            if(row[key]){const p=doc.createElement("p");p.textContent=label+": "+row[key];extra.appendChild(p);}
+          }
+          results.appendChild(extra);
+        }
       }
     }catch{if(token===request)results.textContent="Katalogo perskaityti nepavyko.";}
   };

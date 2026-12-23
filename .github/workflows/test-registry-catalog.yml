@@ -4,6 +4,7 @@ on:
     branches: [main, work-offline-catalog-20261224]
     paths:
       - 'js/registry-catalog.js'
+      - 'vetas3.html'
       - 'supabase/functions/vmvt-open-registry/**'
       - 'tests/*registry*.test.cjs'
       - '.github/workflows/test-registry-catalog.yml'
@@ -21,9 +22,12 @@ jobs:
       - run: |
           node --version
           node tests/registry-catalog.test.cjs
+          node tests/registry-catalog-import.test.cjs
           node tests/vmvt-open-registry.test.cjs
           node tests/preparation-open-registry.test.cjs
           node tests/preparation-descriptions.test.cjs
           node tests/preparation-confirmations.test.cjs
-      - name: Read-only public registry smoke test
+      # External services are not a dependency of the offline import.
+      - name: Read-only public registry smoke test (manual diagnostics)
+        if: github.event_name == 'workflow_dispatch'
         run: node tests/vmvt-open-registry-live.test.cjs
