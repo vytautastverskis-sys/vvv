@@ -1,6 +1,6 @@
 /* ============================================================
    METINĖ ANTIMIKROBINIŲ VAISTŲ ATASKAITA (VMVT B1-457, 6 priedas)
-   Paruošiamasis modulis: skaito esamus localStorage duomenis,
+   Paruošiamasis modulis: skaito tik esamus localStorage duomenis,
    nieko nekeičia ir aiškiai parodo, kokių laukų dar trūksta
    iki pilnos oficialios .xlsx formos (5.1, 5.2, nustatymai).
 ============================================================ */
@@ -17,6 +17,16 @@
   }
 
   function norm(s){ return String(s ?? "").trim(); }
+
+  function normKey(s){
+    return norm(s).toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function objName(v){
+    if(typeof v === "string" || typeof v === "number") return norm(v);
+    if(v && typeof v === "object") return norm(v.name || v.value || "");
+    return "";
+  }
 
   function isAntibioticKind(kind){
     return norm(kind).toLowerCase() === "antibiotikas";
@@ -37,7 +47,7 @@
 
   function fmtNum(n){
     const x = Number(n) || 0;
-    return Number.isInteger(x) ? String(x) : x.toFixed(2).replace(".", ",");
+    return Number.isInteger(x) ? String(x) : x.toFixed(3).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
   }
 
   function csvCell(v){
@@ -45,109 +55,208 @@
     return `"${s.replace(/"/g, '""')}"`;
   }
 
+  function esc(s){
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function ownerScopeLabel(owner, farms){
+    const o = norm(owner);
+    if(!o || o === "vet") return "Veterinaro sandėlis";
+    const farm = farms && farms[o];
+    if(farm && farm.holder) return `Ūkio sandėlis (${norm(farm.holder)})`;
+    return `Ūkio sandėlis (${o})`;
+  }
+
+  function extractRegistryFields(card){
+    const rec = card && card.preparationDescription && card.preparationDescription.record;
+    if(!rec || typeof rec !== "object"){
+      return {
+        regId: "",
+        officialName: "",
+        atcvet: "",
+        regNo: "",
+        form: "",
+        activeSubstance: "",
+        packInfo: ""
+      };
+    }
+
+    const regId = norm(rec.id);
+    const officialName = norm(rec.name);
+    const regNo = [norm(rec.code), norm(rec.packRange)].filter(Boolean).join(" ");
+    const form = objName(rec.extension);
+
+    const atcList = Array.isArray(rec.classif)
+      ? rec.classif.map(c => [norm(c && c.value), norm(c && c.name)].filter(Boolean).join(" ")).filter(Boolean)
+      : [];
+    const atcvet = atcList.join(", ");
+
+    const ingList = Array.isArray(rec.ingredients)
+      ? rec.ingredients.map(i => {
+          const s = (i && i.substance) || {};
+          const n = s.numerator || {};
+          const d = s.denominator || {};
+          return [
+            norm(i && i.type),
+            norm(s.name),
+            n.num != null ? `${n.num} ${norm(n.unit || n.name)}`.trim() : "",
+            d.num != null ? `/ ${d.num} ${norm(d.unit || d.name)}`.trim() : ""
+          ].filter(Boolean).join(" ");
+        }).filter(Boolean)
+      : [];
+    const activeSubstance = ingList.join("; ");
+
+    const packList = Array.isArray(rec.packs)
+      ? rec.packs.map(p => [norm(p && p.id), norm(p && p.name)].filter(Boolean).join(" • ")).filter(Boolean)
+      : [];
+    const packInfo = packList.join("; ");
+
+    return { regId, officialName, atcvet, regNo, form, activeSubstance, packInfo };
+  }
+
   function buildAnnualAntimicrobialReport(year){
     const y = Number(year) || new Date().getFullYear();
-    const mKey = (typeof STORE_M !== "undefined") ? STORE_M : "vet_meds_v1";
-    const tKey = (typeof STORE_T !== "undefined") ? STORE_T : "vet_treatments_v1";
-    const aKey = (typeof STORE_A !== "undefined") ? STORE_A : "vet_animals_v1";
-    const vKey = (typeof VETSTORE !== "undefined") ? VETSTORE : "vet_name_v1";
+    const mKey = (typeof STORE_M !== "undefined") ? STORE_M : "vet_vaistai_v1";
+    const tKey = (typeof STORE_T !== "undefined") ? STORE_T : "vet_gydymai_v1";
+    const aKey = (typeof STORE_A !== "undefined") ? STORE_A : "vet_gyvuliai_v1";
+    const vKey = (typeof VETSTORE !== "undefined") ? VETSTORE : "vet_doctor_name";
 
     const medsDb = safeJson(mKey, {});
     const treatDb = safeJson(tKey, {});
     const animDb = safeJson(aKey, {});
     const vetName = norm(localStorage.getItem(vKey) || "");
 
-    const batches = Array.isArray(medsDb.batches) ? medsDb.batches : Object.values(medsDb.batches || {});
-    const movements = Array.isArray(medsDb.movements) ? medsDb.movements : Object.values(medsDb.movements || {});
-    const treatments = Array.isArray(treatDb.items) ? treatDb.items : (Array.isArray(treatDb.treatments) ? treatDb.treatments : Object.values(treatDb || {}).filter(x => x && typeof x === "object" && (x.date || x.meds || x.drugs)));
-
-    const animalsByKey = new Map();
-    const animList = Array.isArray(animDb.animals) ? animDb.animals : Object.values(animDb.animals || animDb || {}).filter(x => x && typeof x === "object" && x.number);
-    for(const a of animList){
-      const k = `${norm(a.farm_id)}::${norm(a.number)}`;
-      animalsByKey.set(k, a);
-      if(!animalsByKey.has(norm(a.number))) animalsByKey.set(norm(a.number), a);
+    const catalog = (medsDb && medsDb.catalog && typeof medsDb.catalog === "object") ? medsDb.catalog : {};
+    const batchesRaw = (medsDb && medsDb.batches && typeof medsDb.batches === "object") ? medsDb.batches : {};
+    const batchById = new Map();
+    if(Array.isArray(batchesRaw)){
+      for(const b of batchesRaw){ if(b && b.id) batchById.set(b.id, b); }
+    }else{
+      for(const [k, b] of Object.entries(batchesRaw)){
+        if(b && typeof b === "object") batchById.set(b.id || k, b);
+      }
     }
 
-    const batchById = new Map();
+    const movements = Array.isArray(medsDb && medsDb.movements) ? medsDb.movements : [];
+    const treatments = Array.isArray(treatDb && treatDb.treatments) ? treatDb.treatments : [];
+    const farms = (animDb && animDb.farms && typeof animDb.farms === "object") ? animDb.farms : {};
+    const animalsRaw = (animDb && animDb.animals && typeof animDb.animals === "object") ? animDb.animals : {};
+
+    // Gyvūnai indeksuojami griežtai pagal ūkį (farm_id::number), kad nesusimaišytų skirtingų ūkių gyvuliai.
+    const animalsByFarmAndNum = new Map();
+    const animList = Array.isArray(animalsRaw) ? animalsRaw : Object.values(animalsRaw);
+    for(const a of animList){
+      if(!a || typeof a !== "object") continue;
+      const num = norm(a.number);
+      const fid = norm(a.farm_id);
+      if(fid && num) animalsByFarmAndNum.set(`${fid}::${num}`, a);
+    }
+
+    const catalogKeyByName = new Map();
+    for(const [mk, card] of Object.entries(catalog)){
+      if(card && card.name) catalogKeyByName.set(normKey(card.name), mk);
+    }
+
     const rows = new Map();
 
-    function getRow(key, init){
-      if(!rows.has(key)){
-        rows.set(key, {
-          name: init.name || "",
-          unit: init.unit || "",
-          ownerScope: init.ownerScope || "nežinoma",
-          atcvet: init.atcvet || "",
-          regNo: init.regNo || "",
-          activeSubstance: init.activeSubstance || "",
-          packInfo: init.packInfo || "",
+    function resolveMedKey(item, batch){
+      if(item && norm(item.med_key)) return norm(item.med_key);
+      if(batch && norm(batch.med_key)) return norm(batch.med_key);
+      const name = norm((item && item.name) || (batch && batch.name) || "");
+      if(name && catalogKeyByName.has(normKey(name))) return catalogKeyByName.get(normKey(name));
+      return name ? normKey(name) : "";
+    }
+
+    function getRow(medKey, owner, unit, nameFallback){
+      const ownerId = norm(owner) || "vet";
+      const scope = ownerScopeLabel(ownerId, farms);
+      const card = catalog[medKey] || null;
+      const reg = extractRegistryFields(card);
+      const rowKey = `${medKey}::${ownerId}::${normKey(unit)}`;
+      if(!rows.has(rowKey)){
+        const localPack = card && card.pack_size ? `${card.pack_size} ${norm(card.pack_unit)}`.trim() : "";
+        rows.set(rowKey, {
+          medKey,
+          name: reg.officialName || norm((card && card.name) || nameFallback),
+          unit: norm(unit),
+          ownerId,
+          ownerScope: scope,
+          regId: reg.regId,
+          atcvet: reg.atcvet,
+          regNo: reg.regNo,
+          form: reg.form,
+          activeSubstance: reg.activeSubstance,
+          packInfo: reg.packInfo || localPack,
           purchased: 0,
           used: 0,
           species: new Set(),
           missing: new Set()
         });
       }
-      return rows.get(key);
+      return rows.get(rowKey);
     }
 
-    for(const b of batches){
-      if(b && b.id) batchById.set(b.id, b);
-      if(!b || !isAntibioticKind(b.kind)) continue;
-      const scope = (norm(b.owner) === "vet" || !norm(b.owner)) ? "Veterinaro sandėlis" : `Ūkio sandėlis (${norm(b.owner)})`;
-      const rowKey = `${norm(b.name).toLowerCase()}::${norm(b.unit).toLowerCase()}::${scope}`;
-      getRow(rowKey, {
-        name: norm(b.name),
-        unit: norm(b.unit),
-        ownerScope: scope,
-        atcvet: norm(b.atcvet_kodas || b.atcvet || ""),
-        regNo: norm(b.med_registracijos_numeris || b.regNo || ""),
-        activeSubstance: norm(b.veiklioji_medziaga || b.activeSubstance || ""),
-        packInfo: norm(b.packInfo || b.pakuote || "")
-      });
-    }
-
-    // Pajamos iš judėjimų per pasirinktus metus
+    // 1. Užpajamavimas (pajamos) per pasirinktus metus iš medsDb.movements
     for(const mv of movements){
-      if(!mv || getYearFromDate(mv.date || mv.created_at) !== y) continue;
-      const b = mv.batchId ? batchById.get(mv.batchId) : null;
-      const kind = mv.kind || (b && b.kind) || "";
+      if(!mv || typeof mv !== "object") continue;
+      if(norm(mv.type).toLowerCase() !== "užpajamavimas") continue;
+      const yMv = getYearFromDate(mv.received_at || mv.at);
+      if(yMv !== y) continue;
+
+      const batchKey = mv.batch || mv.batchId || "";
+      const batch = batchKey ? batchById.get(batchKey) : null;
+      const medKey = resolveMedKey(mv, batch);
+      const card = catalog[medKey] || null;
+      const kind = mv.kind || (batch && batch.kind) || (card && card.kind) || "";
       if(!isAntibioticKind(kind)) continue;
-      const qty = toNum(mv.qty ?? mv.quantity ?? mv.amount);
+
+      const qty = toNum(mv.qty);
       if(qty <= 0) continue;
-      const t = norm(mv.type || mv.dir || "").toLowerCase();
-      if(t && !["in", "pajamos", "purchase", "pirkimas", "receipt"].includes(t)) continue;
-      const owner = norm(mv.owner || (b && b.owner) || "vet");
-      const scope = (owner === "vet" || !owner) ? "Veterinaro sandėlis" : `Ūkio sandėlis (${owner})`;
-      const name = norm(mv.name || (b && b.name) || "");
-      const unit = norm(mv.unit || (b && b.unit) || "");
-      if(!name) continue;
-      const row = getRow(`${name.toLowerCase()}::${unit.toLowerCase()}::${scope}`, { name, unit, ownerScope: scope });
-      row.purchased += qty;
+
+      const owner = mv.owner || (batch && batch.owner) || "vet";
+      const unit = mv.unit || (batch && batch.unit) || "";
+      const name = mv.name || (batch && batch.name) || (card && card.name) || "";
+      if(!medKey || !name) continue;
+
+      const row = getRow(medKey, owner, unit, name);
+      row.purchased = Math.round((row.purchased + qty) * 1000) / 1000;
     }
 
-    // Sunaudojimas iš gydymų per pasirinktus metus
+    // 2. Sunaudojimas per pasirinktus metus iš treatDb.treatments
     for(const tr of treatments){
-      if(!tr || getYearFromDate(tr.date || tr.startDate || tr.created_at) !== y) continue;
-      const drugs = Array.isArray(tr.meds) ? tr.meds : (Array.isArray(tr.drugs) ? tr.drugs : []);
-      const anim = animalsByKey.get(`${norm(tr.farm_id)}::${norm(tr.animalNumber || tr.number)}`)
-        || animalsByKey.get(norm(tr.animalNumber || tr.number));
-      const species = norm(tr.species || (anim && anim.species) || "");
+      if(!tr || typeof tr !== "object") continue;
+      if(getYearFromDate(tr.date) !== y) continue;
+
+      const drugs = Array.isArray(tr.meds) ? tr.meds : [];
+      const farmId = norm(tr.farm_id);
+      const animalNum = norm(tr.animal_num);
+      const anim = (farmId && animalNum) ? animalsByFarmAndNum.get(`${farmId}::${animalNum}`) : null;
+      const trSpecies = norm(tr.withdrawalSpecies || (anim && anim.species) || "");
 
       for(const d of drugs){
-        if(!d) continue;
-        const b = d.batchId ? batchById.get(d.batchId) : null;
-        const kind = d.kind || (b && b.kind) || "";
+        if(!d || typeof d !== "object") continue;
+        const batchKey = d.batchId || d.batch || "";
+        const batch = batchKey ? batchById.get(batchKey) : null;
+        const medKey = resolveMedKey(d, batch);
+        const card = catalog[medKey] || null;
+        const kind = d.kind || (batch && batch.kind) || (card && card.kind) || "";
         if(!isAntibioticKind(kind)) continue;
-        const qty = toNum(d.qty ?? d.quantity ?? d.amount);
+
+        const qty = toNum(d.qty);
         if(qty <= 0) continue;
-        const owner = norm(d.owner || (b && b.owner) || "vet");
-        const scope = (owner === "vet" || !owner) ? "Veterinaro sandėlis" : `Ūkio sandėlis (${owner})`;
-        const name = norm(d.name || (b && b.name) || "");
-        const unit = norm(d.unit || (b && b.unit) || "");
-        if(!name) continue;
-        const row = getRow(`${name.toLowerCase()}::${unit.toLowerCase()}::${scope}`, { name, unit, ownerScope: scope });
-        row.used += qty;
+
+        const owner = d.owner || (batch && batch.owner) || "vet";
+        const unit = d.unit || (batch && batch.unit) || "";
+        const name = d.name || (batch && batch.name) || (card && card.name) || "";
+        if(!medKey || !name) continue;
+
+        const row = getRow(medKey, owner, unit, name);
+        row.used = Math.round((row.used + qty) * 1000) / 1000;
+        const species = norm(d.withdrawalSpecies || trSpecies);
         if(species) row.species.add(species);
       }
     }
@@ -174,7 +283,7 @@
       "Trūksta paslaugų teikėjo rekvizitų (įmonės/asmens kodo, patvirtinimo Nr., kontaktų) nustatymuose."
     ];
     if(!vetName) globalWarnings.push("Nustatymuose neįvestas veterinarijos gydytojo vardas.");
-    if(outRows.length === 0) globalWarnings.push(`Už ${y} m. nerasta antimikrobinių vaistų (rūšis „antibiotikas“) pajamų ar sunaudojimo įrašų.`);
+    if(outRows.length === 0) globalWarnings.push(`Už ${y} m. nerasta antimikrobinių vaistų (rūšis „antibiotikas“) užpajamavimo ar sunaudojimo įrašų.`);
 
     return { year: y, vetName, rows: outRows, warnings: globalWarnings };
   }
@@ -209,6 +318,7 @@
       <th>Įsigyta (${rep.year})</th>
       <th>Sunaudota (${rep.year})</th>
       <th>Gyvūnų rūšys</th>
+      <th>ATCvet</th>
       <th>Trūkstami laukai (nuorodos)</th>
     </tr></thead><tbody>`;
 
@@ -220,19 +330,12 @@
         <td>${esc(fmtNum(r.purchased))}</td>
         <td>${esc(fmtNum(r.used))}</td>
         <td>${esc(r.speciesText)}</td>
+        <td>${esc(r.atcvet || "–")}</td>
         <td class="mut">${esc(r.missingText)}</td>
       </tr>`;
     }
     html += `</tbody></table></div>`;
     outEl.innerHTML = html;
-  }
-
-  function esc(s){
-    return String(s ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
   }
 
   function downloadAnnualReportCsv(){
@@ -249,6 +352,7 @@
       "Gyvūnų rūšys",
       "ATCvet kodas",
       "Registracijos Nr.",
+      "Farmacinė forma",
       "Veiklioji medžiaga",
       "Pakuotė",
       "Trūkstami laukai"
@@ -266,6 +370,7 @@
         r.speciesText,
         r.atcvet,
         r.regNo,
+        r.form,
         r.activeSubstance,
         r.packInfo,
         r.missingText
@@ -290,13 +395,13 @@
     let html = `<h1>Metinė antimikrobinių vaistų ataskaita (juodraštis, VMVT B1-457, 6 priedas)</h1>
       <p>Ataskaitiniai metai: <b>${rep.year}</b> | Gydytojas: <b>${esc(rep.vetName || "nenurodytas")}</b> | Teikti iki vasario 1 d. el. paštu <b>vaistuataskaitos@vmvt.lt</b></p>
       <table><thead><tr>
-        <th>Preparatas</th><th>Sandėlis</th><th>Vnt.</th><th>Įsigyta</th><th>Sunaudota</th><th>Gyvūnų rūšys</th><th>Trūkstami laukai</th>
+        <th>Preparatas</th><th>Sandėlis</th><th>Vnt.</th><th>Įsigyta</th><th>Sunaudota</th><th>Gyvūnų rūšys</th><th>ATCvet</th><th>Trūkstami laukai</th>
       </tr></thead><tbody>`;
     for(const r of rep.rows){
       html += `<tr>
         <td>${esc(r.name)}</td><td>${esc(r.ownerScope)}</td><td>${esc(r.unit)}</td>
         <td>${esc(fmtNum(r.purchased))}</td><td>${esc(fmtNum(r.used))}</td>
-        <td>${esc(r.speciesText)}</td><td>${esc(r.missingText)}</td>
+        <td>${esc(r.speciesText)}</td><td>${esc(r.atcvet || "–")}</td><td>${esc(r.missingText)}</td>
       </tr>`;
     }
     html += `</tbody></table>
