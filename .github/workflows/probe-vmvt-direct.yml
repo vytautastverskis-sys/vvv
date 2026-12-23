@@ -1,0 +1,42 @@
+name: Probe official veterinary downloads
+on:
+  push:
+    branches: [work/vmvt-direct-probe-20261224]
+    paths: ['.github/workflows/probe-vmvt-direct.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-download-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validate read-only public endpoints
+        shell: bash
+        run: |
+          set -u
+          temp=$(mktemp -d)
+          trap 'rm -rf "$temp"' EXIT
+          failed=0
+          probe() {
+            local label="$1" url="$2" file="$3" accept="$4" status
+            if ! status=$(curl --silent --show-error --max-time 25 --max-filesize 12582912 --header "Accept: $accept" --output "$file" --write-out '%{http_code}' "$url"); then
+              echo "$label: transport failed"
+              return 1
+            fi
+            echo "$label: HTTP $status"
+            [[ "$status" == 200 ]]
+          }
+          if probe catalogue 'https://get.data.gov.lt/datasets/gov/vmvt/medikamentai/Medikamentas/:format/json' "$temp/catalogue.json" application/json; then
+            jq -e '._data | length > 1000 and any(.[]; .med_id == "600000096472")' "$temp/catalogue.json" >/dev/null && jq -r '"catalogue rows: " + (._data | length | tostring)' "$temp/catalogue.json" || failed=1
+          else failed=1; fi
+          if probe card 'https://vetvaistai.vmvt.lt/api/med/600000096472?lang=lt' "$temp/card.json" application/json; then
+            jq -e '(.id|tostring) == "600000096472" and (.packs|length)>0 and (.routes|length)>0 and (.documents|length)>0' "$temp/card.json" >/dev/null || failed=1
+            doc=$(jq -r '.documents[] | select(.lang == "LT") | .id' "$temp/card.json" | head -n 1)
+            if [[ "$doc" =~ ^[0-9a-fA-F-]{36}$ ]] && probe PDF "https://vetvaistai.vmvt.lt/doc/600000096472/$doc?preview" "$temp/description.pdf" application/pdf; then
+              if [[ $(head -c 5 "$temp/description.pdf") == '%PDF-' ]]; then
+                echo "PDF header verified; bytes: $(wc -c < "$temp/description.pdf")"
+              else failed=1; fi
+            else failed=1; fi
+          else failed=1; fi
+          exit "$failed"
