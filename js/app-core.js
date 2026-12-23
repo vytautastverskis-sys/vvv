@@ -207,7 +207,7 @@ function persist(k,db){ localStorage.setItem(k, JSON.stringify(db)); if(typeof w
 function persistMany(entries){
   const previous = entries.map(([store]) => [store, localStorage.getItem(store)]);
   try{
-    for(const [store, db] of entries) persist(store, db);
+    for(const [store, db] of entries) localStorage.setItem(store, JSON.stringify(db));
   }catch(e){
     const restoreErrors = [];
     for(let i=previous.length-1;i>=0;i--){
@@ -222,6 +222,7 @@ function persistMany(entries){
     if(restoreErrors.length) throw new Error(`Nepavyko išsaugoti (${e.message}), o ankstesnių duomenų atkūrimas nepavyko: ${restoreErrors.join("; ")}`);
     throw e;
   }
+  if(typeof window.vetQueueSync==="function") for(const [store, db] of entries) window.vetQueueSync(store, db);
 }
 function pendingNarcQty(batchId, pending = loadN().pending){
   return pending.filter(p => p.batchId === batchId).reduce((sum, p) => sum + num(p.qty), 0);
