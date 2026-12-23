@@ -838,20 +838,45 @@
       const metaRes = await fetchLatestRemoteMeta(user.id, storeKey);
       if (metaRes.unsupported) return { supported: false, uiNeedsRefresh: false };
       const remoteMeta = metaRes.data;
-      if (!remoteMeta) continue;
-
       const storeMeta = userMeta[storeKey] || null;
-      if (storeMeta && storeMeta.syncedId === remoteMeta.id) continue;
+      const currentQueue = getQueue();
+      const hasQueued = currentQueue.some(x => x.table === storeKey && x.user_id === user.id);
+      const localVal = readLocalStore(storeKey);
+      const localHash = localVal !== null ? quickHash(localVal) : "";
+
+      if (!remoteMeta) {
+        if (!hasQueued && localVal !== null && !isEmptyStore(storeKey, localVal)) {
+          currentQueue.push({
+            id: crypto.randomUUID(),
+            table: storeKey,
+            record: localVal,
+            user_id: user.id,
+            queued_at: new Date().toISOString()
+          });
+          saveQueue(currentQueue);
+        }
+        continue;
+      }
+
+      if (storeMeta && storeMeta.syncedId === remoteMeta.id) {
+        if (!hasQueued && localVal !== null && storeMeta.syncedHash && localHash !== storeMeta.syncedHash) {
+          currentQueue.push({
+            id: crypto.randomUUID(),
+            table: storeKey,
+            record: localVal,
+            user_id: user.id,
+            queued_at: new Date().toISOString()
+          });
+          saveQueue(currentQueue);
+        }
+        continue;
+      }
 
       const remoteRow = await fetchSnapshotById(user.id, remoteMeta.id);
       if (!remoteRow || remoteRow.user_id !== user.id || remoteRow.store_key !== storeKey) continue;
       const remotePayload = migrateLegacyValue(storeKey, remoteRow.payload);
       if (remotePayload === null || typeof remotePayload !== "object") continue;
 
-      const currentQueue = getQueue();
-      const hasQueued = currentQueue.some(x => x.table === storeKey && x.user_id === user.id);
-      const localVal = readLocalStore(storeKey);
-      const localHash = localVal !== null ? quickHash(localVal) : "";
       const localChanged = hasQueued || (storeMeta ? localHash !== storeMeta.syncedHash : !isEmptyStore(storeKey, localVal));
 
       if (!localChanged) {
@@ -1036,7 +1061,11 @@
       status("Debesis: liko " + remaining.length + " (nepatvirtinti arba kitos paskyros įrašai)");
     } else {
       localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
-      status("Debesis: " + user.email + " – Sinchronizuota");
+      const mVal = readLocalStore("vet_vaistai_v1");
+      const tVal = readLocalStore("vet_gydymai_v1");
+      const batchCnt = mVal && mVal.batches ? Object.keys(mVal.batches).length : 0;
+      const treatCnt = tVal && Array.isArray(tVal.treatments) ? tVal.treatments.length : 0;
+      status(`Debesis: ${user.email} – Sinchronizuota (vaistų partijų: ${batchCnt}, gydymų: ${treatCnt})`);
     }
   }
 

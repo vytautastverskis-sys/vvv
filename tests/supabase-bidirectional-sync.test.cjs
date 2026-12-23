@@ -370,7 +370,24 @@ function createDevice(cloud, user, { storage = new Map(), online = true } = {}) 
     assert.equal(devB.getStore(STORE_A), null, "User B must not pull User A's data");
   }
 
-  console.log("PASS: offline save/reopen, retry idempotency, auto-pull to second device, 3-way disjoint merge, conflict preservation & resolution, narcotics/stock conflict protection, fresh-device guard, account isolation.");
+  // 7. Pre-existing local medicines (not in queue) -> clicking Sync seeds cloud and second device downloads them
+  {
+    const cloud = createCloud();
+    const pcStorage = new Map([
+      [STORE_M, JSON.stringify({ catalog: { amox: { name: "Amoksicilinas" } }, batches: { b1: { id: "b1", qty_left: 50 } }, movements: [] })]
+    ]);
+    const pc = createDevice(cloud, userA, { storage: pcStorage, online: true });
+    await pc.ready();
+    await pc.window.vetSyncNow();
+    assert.equal(cloud.rows.length, 1, "Pre-existing unqueued medicines must upload on Sync");
+
+    const phone = createDevice(cloud, userA, { online: true });
+    await phone.ready();
+    await phone.window.vetSyncNow();
+    assert.equal(phone.getStore(STORE_M).batches.b1.qty_left, 50);
+  }
+
+  console.log("PASS: offline save/reopen, retry idempotency, auto-pull to second device, 3-way disjoint merge, conflict preservation & resolution, narcotics/stock conflict protection, fresh-device guard, account isolation, unqueued local seed.");
 })().catch(err => {
   console.error(err);
   process.exit(1);
