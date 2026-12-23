@@ -2,6 +2,27 @@
 
 2026-12-22 · Savarankiška konteksto kopija
 
+## Privalomos bendro DI darbo taisyklės (2026-12-23)
+
+Prie projekto `vytautastverskis-sys/vvv` gali dirbti keli DI. Visiems galioja šios taisyklės, nepaisant to, kokį modulį jie tvarko:
+
+1. **Prieš darbą** pasiimti naujausią GitHub `main` versiją ir perskaityti šį kontekstą. Nedirbti su pasenusia vietine kopija. Užfiksuoti pradinio commit SHA ir keičiamus failus.
+2. **Vienas darbas vienu metu.** Skirtingi DI gali dirbti su atskirais moduliais, bet ne vienu metu redaguoti to paties failo be susitarimo. Nauji darbai pirmiausia atskiroje šakoje; integracija į `main` po patikrų. Nepakeisti kitų DI funkcijų ar duomenų struktūros be suderinimo su Vytu.
+3. **Prieš įkeliant** dar kartą patikrinti aktualią `main` versiją. Jei ji pasikeitė, palyginti skirtumus ir sujungti tik savo pakeitimus, išsaugant kitų DI darbą. Nepakeisti viso HTML ar konteksto pasenusia kopija. Nenaudoti force push. Jei konfliktas neaiškus, sustoti ir paklausti Vytą.
+4. **Atsarginės kopijos.** Prieš didesnį pakeitimą išsaugoti patikrintą kodo kopiją (atskirą GitHub šaką ir, pagal susitarimą, ZIP debesyje). Kodo kopija nėra apskaitos duomenų kopija. Duomenų struktūros pakeitimams reikia atskiros duomenų kopijos bei atkūrimo patikros.
+5. **Suderinamumas su Supabase.** Tikrinti aktualią `js/app-core.js`, `js/supabase.js`, SQL schemų ir naudojamų duomenų struktūrų versiją. Nekeisti sinchronizavimo, RLS, autentifikacijos, SQL lentelių ar apskaitos duomenų, jei tai nėra konkreti suderinta užduotis. Nauji ataskaitų moduliai turi skaityti esamą struktūrą, ne kurti alternatyvias lenteles ar saugyklas. Nepublikuoti privačių duomenų ir slaptų raktų.
+6. **Regresiniai testai.** Patikrinti įkėlimo tvarką, HTML elementų ID, JavaScript sintaksę, naujas ir susijusias senas funkcijas, ypač vaistų likučius, gydymus, narkotinių vaistų patvirtinimą ir sinchronizavimą. Iš pradžių naudoti tik sintetinius duomenis. Nepatikrintų funkcijų nežymėti kaip išbandytų.
+7. **Darbo perdavimas.** Atnaujinti `kontekstas.md` papildant, o ne ištrinant ankstesnius susitarimus ir kitų DI darbo istoriją. Nurodyti konkrečius pakeistus failus, GitHub commit, testų rezultatą, kliūtis, kitą žingsnį. Faktiškai atliktus darbus atskirti nuo planuojamų. Prieš keičiant užduoties apimtį pasitarti su Vytu.
+
+### Aktualus darbų pasidalijimas ir pastebėti neatitikimai
+
+- Preparatų registro integracija (5.1) yra `main` šakoje. Supabase `vmvt-registry` Edge Function kodas paruoštas; Vytas pranešė jį įkėlęs. Realus prisijungusio naudotojo registro ir PDF bandymas dar neatliktas. Kol kas neperrašyti preparatų modulių vykdant kitus darbus.
+- Metinė antimikrobinių vaistų ataskaita (`js/annual-report.js`) yra kito DI užduotis. Ji turi būti laikoma juodraščiu, kol duomenų laukai, skaičiavimas ir oficiali forma patikrinti.
+- Metinės ataskaitos kode rasti neatitikimai: užpajamavimo data yra `received_at` (įrašymo laikas `at`), judėjimo partijos raktas `batch`, tipas `užpajamavimas`; gydymo gyvūno numeris `animal_num`, rūšis `withdrawalSpecies` arba susieto gyvūno rūšis. Preparatų registro duomenys yra `medsDb.catalog[med_key].preparationDescription.record`. Tiksliai susieti pagal partijos ir preparato raktus, nemaišyti skirtingų ūkių gyvūnų. Ataskaitos kodas dar nepataisytas šiame etape – paliktas jį kūrusiam DI.
+- 2026-12-23 metinės ataskaitos HTML pakeitimas netyčia pašalino registro HTML bloką ir dviejų modulių įkėlimo eilutes. Tai atkurta commit `84b4a82`, išsaugant metinę ataskaitą. Kito DI pakeitimai `js/supabase.js` ir SQL failams nenustatyti. Esamas sinchronizavimo kodas rašo į `app_state`, o repozitorijoje esantis ankstesnis `supabase/sync_snapshots.sql` aprašo kitą lentelę (`vet_sync_snapshots`); vien iš repozitorijos negalima patvirtinti gyvos Supabase schemos ar pilno abipusio sinchronizavimo. Nekeičiant šių modulių, tikrą schemą tikrinti atskirai su prieiga.
+
+---
+
 ## Šio etapo instrukcija
 
 Ši instrukcija turi pirmenybę prieš žemiau esančius ankstesnius nurodymus dėl dokumentų skaitymo ir atnaujinimo. Šiame etape užbaik šiame faile aprašytus ir sutartus darbus. Tik „readme.txt“ numatytus papildymus, ateities idėjas ir dokumentų pertvarkymą palik kitam etapui. Jei kiti du dokumentai nepateikti, jų turinio nespėliok. Atnaujink tik šią darbo kopiją. Jei trūksta būtinos detalės, pažymėk ją prie konkrečios užduoties ir tęsk nepriklausomus darbus.
