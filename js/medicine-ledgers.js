@@ -60,39 +60,196 @@ let medicineCardLeafletDraft = null;
 let medicineCardPdfMetaDraft = null;
 let medicineCardDirty = false;
 
+function isMeatProduction(p){
+  return /mės|skerdien|audin|subprodukt/i.test(String(p||""));
+}
+function isMilkProduction(p){
+  return /pien/i.test(String(p||""));
+}
+
 function renderMedicineCardRules(){
   const box=$("med-card-rules"); box.textContent="";
   if(!medicineCardRules.length){
     box.appendChild(el("p","Išlaukos dar neįvestos. Tuščias sąrašas nereiškia nulinės išlaukos.","mut"));
     return;
   }
-  medicineCardRules.forEach((rule,index)=>{
-    const row=el("div"); row.className="withdrawal-condition";
-    const field=(label,value,oninput,disabled=false,type="text")=>{
-      const wrapper=el("label"); wrapper.appendChild(el("span",label));
-      const input=el("input"); input.type=type; input.value=value??""; input.disabled=disabled;
-      input.oninput=()=>{oninput(input.value);medicineCardDirty=true;};
-      wrapper.appendChild(input); row.appendChild(wrapper);
-      return input;
-    };
-    field("Gyvūno rūšis",rule.species,value=>rule.species=value,rule.source==="registry");
-    field("Naudojimo būdas",rule.route,value=>rule.route=value,rule.source==="registry");
-    field("Produkcija",rule.production,value=>rule.production=value,rule.source==="registry");
-    field("Išlauka (tuščia = nežinoma; 0 = žinoma nulinė)",rule.duration,value=>rule.duration=value,rule.source==="registry","number");
-    const unitLabel=el("label"); unitLabel.appendChild(el("span","Vienetas"));
-    const unit=el("select"); unit.disabled=rule.source==="registry";
-    [["hours","valandos"],["days","paros"]].forEach(([value,label])=>{const option=el("option",label);option.value=value;unit.appendChild(option);});
-    unit.value=rule.unit==="hours"?"hours":"days";
-    unit.onchange=()=>{rule.unit=unit.value;medicineCardDirty=true;};
-    unitLabel.appendChild(unit); row.appendChild(unitLabel);
-    const source=rule.source==="registry"?"Registro reikšmė (tik skaityti)":"Rankinis įrašas";
-    row.appendChild(el("span",source+(rule.registryNote?" • "+rule.registryNote:""),"mut"));
-    if(rule.source!=="registry"){
-      const remove=el("button","Pašalinti","danger"); remove.type="button"; remove.style.padding="5px 9px";
-      remove.onclick=()=>{medicineCardRules.splice(index,1);medicineCardDirty=true;renderMedicineCardRules();};
-      row.appendChild(remove);
+  const spKey = v => typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies(v) : key(v);
+  const groups = [];
+  const groupMap = new Map();
+  medicineCardRules.forEach((rule, index) => {
+    const gk = [spKey(rule.species), key(rule.route)].join("|");
+    let g = groupMap.get(gk);
+    if(!g){
+      g = { species: rule.species || "", route: rule.route || "", rules: [] };
+      groupMap.set(gk, g);
+      groups.push(g);
     }
-    box.appendChild(row);
+    g.rules.push({ rule, index });
+  });
+
+  groups.forEach((g) => {
+    const allRegistry = g.rules.every(x => x.rule.source === "registry");
+    const cardWrap = el("div");
+    cardWrap.style.cssText = "border:1px solid var(--bd,#cbd5e1);border-radius:8px;padding:10px 12px;margin:8px 0;background:#fff;";
+
+    // Virsutine eilute: Gyvuno rusis + Naudojimo budas
+    const topRow = el("div");
+    topRow.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;align-items:end;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;";
+
+    const mkTopField = (label, val, onChange) => {
+      const lbl = el("label"); lbl.appendChild(el("span", label));
+      const inp = el("input"); inp.type = "text"; inp.value = val || ""; inp.disabled = allRegistry;
+      inp.oninput = () => { onChange(inp.value); medicineCardDirty = true; };
+      lbl.appendChild(inp);
+      return lbl;
+    };
+
+    topRow.appendChild(mkTopField("Gyvūno rūšis", g.species, v => {
+      g.species = v;
+      g.rules.forEach(x => { if(x.rule.source !== "registry") x.rule.species = v; });
+    }));
+    topRow.appendChild(mkTopField("Vaisto leidimo / naudojimo būdas", g.route, v => {
+      g.route = v;
+      g.rules.forEach(x => { if(x.rule.source !== "registry") x.rule.route = v; });
+    }));
+
+    if(!allRegistry){
+      const delWrap = el("div"); delWrap.style.textAlign = "right";
+      const remove = el("button", "Pašalinti grupę", "danger");
+      remove.type = "button"; remove.style.padding = "5px 9px";
+      remove.onclick = () => {
+        const toRemove = new Set(g.rules.filter(x => x.rule.source !== "registry").map(x => x.rule));
+        medicineCardRules = medicineCardRules.filter(r => !toRemove.has(r));
+        medicineCardDirty = true;
+        renderMedicineCardRules();
+      };
+      delWrap.appendChild(remove);
+      topRow.appendChild(delWrap);
+    }
+    cardWrap.appendChild(topRow);
+
+    // Po rusimi ir budu: atskiri stulpeliai Skerdienai/mesai ir Pienui
+    const meatEntry = g.rules.find(x => isMeatProduction(x.rule.production));
+    const milkEntry = g.rules.find(x => isMilkProduction(x.rule.production));
+    const otherEntries = g.rules.filter(x => x !== meatEntry && x !== milkEntry);
+
+    const prodGrid = el("div");
+    prodGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;";
+
+    const buildProdCol = (title, defaultProd, entry) => {
+      const col = el("div");
+      col.style.cssText = "background:var(--card-alt,#f8fafc);border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;";
+      const h = el("div");
+      const b = el("b", title);
+      b.style.fontSize = ".88rem";
+      h.appendChild(b);
+      col.appendChild(h);
+
+      const rule = entry ? entry.rule : null;
+      const isReg = rule?.source === "registry";
+      const row = el("div");
+      row.style.cssText = "display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:6px;align-items:end;";
+
+      let activeRule = rule;
+      const ensureRule = () => {
+        if(activeRule) return activeRule;
+        activeRule = {
+          id: uid(),
+          species: g.species || "Galvijas",
+          route: g.route || "",
+          production: defaultProd,
+          duration: "",
+          unit: "days",
+          source: "manual",
+          sourceReference: ""
+        };
+        medicineCardRules.push(activeRule);
+        g.rules.push({ rule: activeRule, index: medicineCardRules.length - 1 });
+        return activeRule;
+      };
+
+      const durLbl = el("label"); durLbl.style.margin = "0";
+      durLbl.appendChild(el("span", "Išlauka (tuščia = nežinoma; 0 = nulinė)"));
+      const durInp = el("input");
+      durInp.type = "number"; durInp.min = "0"; durInp.step = "0.01";
+      durInp.placeholder = "nežinoma";
+      durInp.value = activeRule && activeRule.duration !== null && activeRule.duration !== undefined ? activeRule.duration : "";
+      durInp.disabled = isReg;
+      durInp.oninput = () => {
+        const r = ensureRule();
+        r.duration = durInp.value;
+        medicineCardDirty = true;
+      };
+      durLbl.appendChild(durInp);
+      row.appendChild(durLbl);
+
+      const unitLbl = el("label"); unitLbl.style.margin = "0";
+      unitLbl.appendChild(el("span", "Vnt."));
+      const unitSel = el("select"); unitSel.disabled = isReg;
+      [["days","paros"],["hours","val."]].forEach(([v,lbl]) => {
+        const o = el("option", lbl); o.value = v; unitSel.appendChild(o);
+      });
+      unitSel.value = activeRule?.unit === "hours" ? "hours" : "days";
+      unitSel.onchange = () => {
+        const r = ensureRule();
+        r.unit = unitSel.value;
+        medicineCardDirty = true;
+      };
+      unitLbl.appendChild(unitSel);
+      row.appendChild(unitLbl);
+      col.appendChild(row);
+
+      if(activeRule?.registryNote || isReg){
+        const note = el("div", (isReg ? "Registro reikšmė" : "") + (activeRule?.registryNote ? (isReg ? " • " : "") + activeRule.registryNote : ""), "mut");
+        note.style.cssText = "font-size:.8rem;margin-top:4px;";
+        col.appendChild(note);
+      }
+      return col;
+    };
+
+    prodGrid.appendChild(buildProdCol("Skerdiena / mėsa ir subproduktai", "Mėsa", meatEntry));
+    prodGrid.appendChild(buildProdCol("Pienas", "Pienas", milkEntry));
+    cardWrap.appendChild(prodGrid);
+
+    // Kitos produkcijos (pvz. Kiausiniai), jei yra
+    if(otherEntries.length){
+      const extraWrap = el("div");
+      extraWrap.style.cssText = "margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;";
+      otherEntries.forEach(({ rule }) => {
+        const isReg = rule.source === "registry";
+        const rRow = el("div"); rRow.className = "withdrawal-condition";
+        const pLbl = el("label"); pLbl.appendChild(el("span", "Kita produkcija"));
+        const pInp = el("input"); pInp.value = rule.production || ""; pInp.disabled = isReg;
+        pInp.oninput = () => { rule.production = pInp.value; medicineCardDirty = true; };
+        pLbl.appendChild(pInp); rRow.appendChild(pLbl);
+
+        const dLbl = el("label"); dLbl.appendChild(el("span", "Išlauka"));
+        const dInp = el("input"); dInp.type = "number"; dInp.value = rule.duration ?? ""; dInp.disabled = isReg;
+        dInp.oninput = () => { rule.duration = dInp.value; medicineCardDirty = true; };
+        dLbl.appendChild(dInp); rRow.appendChild(dLbl);
+
+        const uLbl = el("label"); uLbl.appendChild(el("span", "Vienetas"));
+        const uSel = el("select"); uSel.disabled = isReg;
+        [["days","paros"],["hours","val."]].forEach(([v,lbl]) => { const o = el("option", lbl); o.value = v; uSel.appendChild(o); });
+        uSel.value = rule.unit === "hours" ? "hours" : "days";
+        uSel.onchange = () => { rule.unit = uSel.value; medicineCardDirty = true; };
+        uLbl.appendChild(uSel); rRow.appendChild(uLbl);
+
+        if(!isReg){
+          const rm = el("button", "Pašalinti", "danger"); rm.type = "button"; rm.style.padding = "5px 9px";
+          rm.onclick = () => {
+            medicineCardRules = medicineCardRules.filter(x => x !== rule);
+            medicineCardDirty = true;
+            renderMedicineCardRules();
+          };
+          rRow.appendChild(rm);
+        }
+        extraWrap.appendChild(rRow);
+      });
+      cardWrap.appendChild(extraWrap);
+    }
+
+    box.appendChild(cardWrap);
   });
 }
 
