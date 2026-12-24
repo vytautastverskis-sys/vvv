@@ -57,7 +57,9 @@ const card28d = {
   const ev = ov.evaluateBatchStock(batch, {}, T0 + HOUR);
   assert.equal(ev.totalPhysical, 17);
   assert.equal(ev.unopenedFullPacks, 1);
-  assert.equal(ev.openUsableVials[0].qty_left, 7);
+  assert.equal(ev.openBlockedVials[0].qty_left, 7);
+  assert.equal(ev.usableQty, 10);
+  assert.equal(ev.blockedQty, 7);
 }
 
 // 3. Two opened vials (F1: 60 ml, F2: 40 ml, total 100 ml) -> 0 unopened full packs
@@ -172,7 +174,7 @@ const card28d = {
       { id: "v9", code: "F1", capacity: 100, qty_left: 85, opened_at: ISO_T0, status: "open" }
     ]
   };
-  const mv = ov.disposeOpenedVial(batch, "v9", { reason: "Pasibaigė terminas po atidarymo", actor: "Vytas", uidFn });
+  const mv = ov.disposeOpenedVial(batch, "v9", { reason: "Pasibaigė terminas po atidarymo", actor: "Vytas", disposedAtIso:new Date(T0+40*DAY).toISOString(), uidFn });
   assert.equal(batch.qty_left, 400);
   assert.equal(mv.type, "nuostolis");
   assert.equal(mv.qty, -85);
@@ -197,7 +199,8 @@ const card28d = {
   assert.equal(ov.evaluateBatchStock(batch, cardNone, T0 + 100 * DAY).openExpiredQty, 0);
   const evUnknown = ov.evaluateBatchStock(batch, {}, T0 + 100 * DAY);
   assert.equal(evUnknown.shelfLife.status, "unknown");
-  assert.equal(evUnknown.openUsableVials[0].openTermUnknown, true);
+  assert.equal(evUnknown.openBlockedVials[0].openTermUnknown, true);
+  assert.equal(evUnknown.usableQty, 0);
   assert.equal(evUnknown.openExpiredQty, 0);
 }
 
@@ -207,7 +210,7 @@ const card28d = {
     id: "b11", name: "TestMed", serial: "S11", expiry: "2028-06-30",
     unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 300
   };
-  const v = ov.openNewVialManually(batch, card28d, { openedAtIso: ISO_T0, capacity: 100, uidFn });
+  const v = ov.openNewVialManually(batch, card28d, { openedAtIso: ISO_T0, capacity: 100, nowMs: T0 + HOUR, uidFn });
   assert.equal(batch.qty_left, 300);
   assert.equal(v.code, "F1");
   assert.equal(v.qty_left, 100);
@@ -228,16 +231,20 @@ const card28d = {
   assert.equal(ov.planVialConsumption(batch, card2h, 10, { evalTimeMs: T0 + 3 * HOUR }).ok, false);
 }
 
-// 13. Legacy partial batch (qty_left=90 ml, pack_size=100, openedVials=[]) deducts without fabricating a puncture date
+// 13. Legacy partial batch is blocked until an actual opening date is recorded
 {
   const batch = {
     id: "b13", name: "Legacy", serial: "L1", expiry: "2028-06-30",
     unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 90, openedVials: []
   };
-  const res = ov.applyVialConsumption(batch, card28d, 10, { openedAtIso: ISO_T0, evalTimeMs: T0, uidFn });
-  assert.equal(batch.qty_left, 80);
-  assert.equal(batch.openedVials.length, 0);
-  assert.equal(res.allocations[0].type, "untracked");
+  assert.equal(ov.planVialConsumption(batch,card28d,10,{evalTimeMs:T0}).ok,false);
+  assert.equal(ov.evaluateBatchStock(batch,card28d,T0).blockedQty,90);
+  assert.equal(batch.qty_left,90);
+  const v=ov.openNewVialManually(batch,card28d,{openedAtIso:ISO_T0,capacity:90,fromUntracked:true,nowMs:T0,uidFn});
+  assert.equal(v.capacity,100);
+  ov.applyVialConsumption(batch,card28d,10,{evalTimeMs:T0+HOUR,uidFn});
+  assert.equal(batch.qty_left,80);
+  assert.equal(v.qty_left,80);
 }
 
 // 14. Static wiring checks
@@ -255,3 +262,70 @@ const card28d = {
 }
 
 console.log("PASS: opened-vials tracks per-vial expiry, FEFO selection, clamping, splits, manual opening, loss disposal, retroactive checks, legacy remainders, and HTML/JS wiring.");
+
+// Regression tests: never use more than the physical balance.
+const fresh = () => ({id:"safety",med_key:"med",name:"Synthetic",expiry:"2028-06-30",unit:"ml",pack_size:100,pack_unit:"ml",qty_left:100});
+const use = (b,card,q,options={})=>ov.applyVialConsumption(b,card,q,{evalTimeMs:T0,openedAtIso:ISO_T0,uidFn,...options});
+const twoHours={openShelfLife:{unit:"hours",value:2}};
+{
+  const b=fresh(); use(b,twoHours,10);
+  assert.equal(ov.evaluateBatchStock(b,card28d,T0+3*HOUR).usableQty,0,"later card must not extend vial life");
+  assert.equal(ov.evaluateBatchStock(b,{},T0+HOUR).usableQty,90,"stored known rule works if card unavailable");
+  ov.preserveVialLimits({b},"med",twoHours,{openShelfLife:{unit:"hours",value:1}});
+  ov.preserveVialLimits({b},"med",{openShelfLife:{unit:"hours",value:1}},card28d);
+  assert.equal(ov.evaluateBatchStock(b,card28d,T0+2*HOUR).usableQty,0,"shortening persists after extension");
+}
+{
+  const b=fresh();use(b,{},10);
+  const e=ov.evaluateBatchStock(b,{},T0+HOUR);
+  assert.equal(e.totalPhysical,90);assert.equal(e.usableQty,0);assert.equal(e.blockedQty,90);
+  assert.equal(ov.planVialConsumption(b,{},1,{evalTimeMs:T0+HOUR}).ok,false);
+  ov.preserveVialLimits({b},"med",{},twoHours);
+  assert.equal(ov.evaluateBatchStock(b,twoHours,T0+HOUR).usableQty,90);
+}
+{
+  const b=fresh();use(b,twoHours,10);b.qty_left=20;
+  const snapshot=JSON.stringify(b);const e=ov.evaluateBatchStock(b,twoHours,T0+HOUR);
+  assert.ok(e.integrityError);assert.equal(e.usableQty,0);assert.equal(e.blockedQty,20);
+  assert.throws(()=>use(b,twoHours,1));assert.equal(JSON.stringify(b),snapshot);
+}
+{
+  const b=fresh();const snapshot=JSON.stringify(b);
+  for(const openedAtIso of ["","invalid",new Date(T0+HOUR).toISOString(),new Date(T0-3*HOUR).toISOString()]){
+    assert.equal(ov.planVialConsumption(b,twoHours,10,{evalTimeMs:T0,openedAtIso}).ok,false);
+  }
+  assert.equal(JSON.stringify(b),snapshot);
+  assert.throws(()=>ov.openNewVialManually(b,twoHours,{openedAtIso:new Date(T0+HOUR).toISOString(),nowMs:T0,capacity:100}));
+  assert.throws(()=>ov.openNewVialManually(b,twoHours,{openedAtIso:ISO_T0,nowMs:T0,capacity:10}));
+  assert.throws(()=>ov.openNewVialManually(b,twoHours,{openedAtIso:ISO_T0,nowMs:T0,capacity:100,reservedQty:5}));
+}
+{
+  const b=fresh();use(b,twoHours,10,{evalTimeMs:T0+HOUR,openedAtIso:new Date(T0+HOUR).toISOString()});
+  assert.equal(ov.evaluateBatchStock(b,twoHours,T0).usableQty,0);
+  assert.equal(ov.evaluateBatchStock(b,twoHours,T0).blockedQty,90);
+}
+{
+  const b=fresh(); const res=use(b,twoHours,10);const v=b.openedVials[0];
+  const snapshot=JSON.stringify(b);
+  assert.throws(()=>ov.disposeOpenedVial(b,v.id,{reason:"test",actor:"test",reservedQty:2}));
+  assert.throws(()=>ov.correctBatchStock(b,-10,{}));
+  assert.equal(JSON.stringify(b),snapshot);
+  ov.correctBatchStock(b,-10,{vialId:v.id});
+  assert.equal(b.qty_left,80);assert.equal(v.qty_left,80);
+  ov.returnVialConsumption(b,{qty:-10,vialAllocations:res.allocations},ISO_T0);
+  assert.equal(b.qty_left,90);assert.equal(v.qty_left,90);
+  ov.disposeOpenedVial(b,v.id,{reason:"test",actor:"test",disposedAtIso:new Date(T0+HOUR).toISOString()});
+  const after=JSON.stringify(b);
+  assert.throws(()=>ov.returnVialConsumption(b,{qty:-10,vialAllocations:res.allocations},ISO_T0));
+  assert.equal(JSON.stringify(b),after);
+}
+{
+  const b=fresh();b.expiry="2028-02-31";
+  assert.equal(ov.evaluateBatchStock(b,twoHours,T0).usableQty,0);
+  assert.equal(ov.planVialConsumption(b,twoHours,1,{evalTimeMs:T0}).ok,false);
+  assert.equal(ov.treatmentTimeMs({date:"2026-12-21"},{}),null);
+  assert.equal(ov.treatmentTimeMs({firstDoseAt:ISO_T0},{}),T0);
+  assert.ok(ov.laterStockMovement([{batch:"b",used_at:new Date(T0+HOUR).toISOString()}],"b",T0,"2026-12-21"));
+  assert.equal(ov.laterStockMovement([{batch:"b",used_at:ISO_T0}],"b",T0,"2026-12-21"),null);
+}
+console.log("PASS: safety regressions — physical balance, immutable expiry limits, unknown stock, timestamps, reservations, disposal and returns.");

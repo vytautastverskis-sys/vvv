@@ -96,3 +96,6 @@ Po kiekvienos patikros pridėti eilutę, net jei pakeitimų nerasta. Jei šaltin
 ## Kitų funkcijų aprašymo šablonas
 
 Kiekvienai funkcijai nurodyti tikslą, dabartinį veikimą, sutartus pakeitimus, išimtis ir patikros pavyzdį. Prie teisinių reikalavimų pridėti oficialią nuorodą, redakcijos datą ir konkretų punktą. Atskirai pažymėti darbo patogumui priimtus sprendimus ir neatsakytus klausimus.
+## 2026-12-25 — techninė flakonų ir narkotinių nurašymų patikra
+
+Programos sprendimų patikra, ne teisės aktų redakcijų patikra. 2 skyriaus dviejų patvirtinimų scenarijus (įprastas vaistas patvirtinamas vieną kartą, narkotinis atmetamas, taisomas ir nurašomas atskirai vieną kartą) praeina vietiniame tikrų JS mygtukų teste su imituotu DOM. Pridėta faktinio laiko, pakuočių likučio, galiojimo ir rezervacijų kontrolė; pasibaigęs bei nepatikslintas fizinis likutis nėra automatiškai sunaikinamas. Nurašymai ir grąžinimai turi išlikti atsekami. Oficialios teisės aktų redakcijos bei punktai šiame etape **nepatikrinti**; ankstesni teisinių patikrų terminai ir atviri klausimai palikti. Gyva sąsaja ir dokumentų atitiktis dar tikrintina.

@@ -338,6 +338,23 @@ function createDevice(cloud, user, { storage = new Map(), online = true } = {}) 
     assert.equal(proposal.affectedBatches[0].shortfall, false);
   }
 
+  // 4c. Diverging vial histories must not be merged as simple quantity deltas.
+  {
+    const cloud=createCloud(), phone=createDevice(cloud,userA,{online:true}), pc=createDevice(cloud,userA,{online:true});
+    await phone.ready(); await pc.ready();
+    const make = (left,vid) => ({catalog:{},batches:{b1:{id:"b1",qty_left:left,openedVials:vid?[{id:vid,code:"F1",capacity:100,qty_left:left,status:"open"}]:[]}},movements:vid?[{id:vid,batch:"b1",qty:left-100}]:[]});
+    phone.saveLocal(STORE_M,make(100));await phone.window.vetSyncNow();await pc.window.vetSyncNow();
+    pc.saveLocal(STORE_M,make(85,"pc"));await pc.window.vetSyncNow();
+    phone.setOnline(false);phone.saveLocal(STORE_M,make(80,"phone"));phone.setOnline(true);await phone.window.vetSyncNow();
+    const c=phone.window.vetSyncConflicts()[0];
+    assert.ok(phone.window.vetMedicineConflictProposal(c.id).blockedReason);
+    const snapshot=JSON.stringify(phone.getStore(STORE_M));
+    await assert.rejects(()=>phone.window.vetResolveSyncConflict(c.id,"merge_adjust",{batchAdjustments:{b1:65}}));
+    assert.equal(JSON.stringify(phone.getStore(STORE_M)),snapshot);
+    assert.equal(phone.window.vetSyncConflicts().length,1);
+    assert.equal(pc.getStore(STORE_M).batches.b1.openedVials[0].id,"pc");
+  }
+
   // 5. Fresh device with non-empty local data vs non-empty cloud data -> conflict, no silent wipe
   {
     const cloud = createCloud();

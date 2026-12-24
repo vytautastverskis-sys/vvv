@@ -447,3 +447,6 @@ Darbo perdavimas kitam DI
   gyvas JSON failo įkėlimo ir paieškos bandymas naršyklėje dar laukia.
   Katalogo paieška be ryšio veiks, kai programa atidaryta ir katalogas jau
   išsaugotas; visos programos pakartotinas atidarymas offline yra atskiras darbas.
+
+2026-12-25 — Flakonų logikos saugos patikra (įgyvendinta).
+Žr. kontekstas.md naujausią įrašą. Nežinomi / nesuderinti likučiai nebesiūlomi, išsaugotos galiojimo ribos nepratęsiamos; nurašymo ir narkotinio taisymo eiga patikrinta vietiniais sintetiniais bandymais. Dar reikia: realus bandymas telefone ir kompiuteryje, saugus faktinis nesuderintų partijų inventorizacijos dialogas, išsamus pakuotės dydžių ir vienetų iš sąskaitų suderinimas, dozavimo skaičiuoklės atrankos taisyklių patikra. Skirtingų flakonų istorijų konfliktą kol kas reikia spręsti peržiūrėjus abi JSON versijas; bendro kiekio sujungimas išjungtas. Neautomatiškai nustatyti galiojimo terminai ir teisinių aktų atitiktis tikrinami atskirai.
