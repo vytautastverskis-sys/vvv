@@ -396,6 +396,7 @@ function renderMedicineCards(db=loadM()){
   $("med-card-name").textContent=`${card.name}${card.kind?" — "+card.kind:""}`;
   $("med-card-msg").textContent="";
   renderMedicineCardRules();
+  syncMedCardOpenShelfInputs(card, null);
   $("med-card-add-rule").disabled=!!card.preparationDescription?.record&&!card.preparationDescription.record.openData;
   $("med-card-save").disabled=!!card.preparationDescription?.record&&!card.preparationDescription.record.openData;
   renderMedicineCardDescription(card);
@@ -408,10 +409,66 @@ function renderMedicineCards(db=loadM()){
   species.forEach(value=>{const option=el("option");option.value=value;speciesOptions.appendChild(option);});
 }
 
+let activeVialBatchId = "";
+let disposingVialId = "";
+
+function updateOpenShelfModeUi(){
+  const modeEl = $("med-card-open-mode");
+  const valEl = $("med-card-open-val");
+  const lblEl = $("med-card-open-unit-lbl");
+  if(!modeEl || !valEl || !lblEl) return;
+  const mode = modeEl.value;
+  const timed = mode === "days" || mode === "hours";
+  valEl.disabled = !timed;
+  if(!timed) valEl.value = "";
+  lblEl.textContent = mode === "hours" ? "val." : (mode === "days" ? "d. (par.)" : "");
+}
+
+function syncMedCardOpenShelfInputs(card, draftLeaflet){
+  const modeEl = $("med-card-open-mode");
+  const valEl = $("med-card-open-val");
+  const hintEl = $("med-card-open-hint");
+  if(!modeEl || !valEl) return;
+  const openRule = card?.openShelfLife;
+  const leaf = draftLeaflet || card?.leafletData;
+  let mode = "", val = "", hint = "";
+  if(openRule && openRule.unit){
+    mode = openRule.unit;
+    val = (openRule.unit === "days" || openRule.unit === "hours") && openRule.value ? String(openRule.value) : "";
+    hint = "Naudojamas gydytojo kortelėje išsaugotas terminas.";
+  } else if(leaf && leaf.shelf_life_after_opening_unit){
+    mode = leaf.shelf_life_after_opening_unit;
+    val = (mode === "days" || mode === "hours") && leaf.shelf_life_after_opening_value ? String(leaf.shelf_life_after_opening_value) : "";
+    hint = "Parinkta iš PDF lapelio — patikrink ir paspausk „Išsaugoti preparato kortelę“.";
+  } else if(leaf && leaf.shelf_life_after_opening_text){
+    hint = `Lapelio tekstas: „${leaf.shelf_life_after_opening_text}“ — pasirink režimą žemiau.`;
+  } else {
+    hint = "Jei nenustatyta, programa nespėlios ir taikys tik gamintojo galiojimo datą.";
+  }
+  modeEl.value = ["days","hours","immediate","none"].includes(mode) ? mode : "";
+  valEl.value = val;
+  if(hintEl) hintEl.textContent = hint;
+  updateOpenShelfModeUi();
+}
+
+if($("med-card-open-mode")){
+  $("med-card-open-mode").onchange = () => {
+    updateOpenShelfModeUi();
+    medicineCardDirty = true;
+  };
+}
+if($("med-card-open-val")){
+  $("med-card-open-val").oninput = () => { medicineCardDirty = true; };
+}
+
 window.stageCatalogLeafletData = function(leafletData){
   if(!leafletData || typeof leafletData !== "object") return;
   medicineCardLeafletDraft = JSON.parse(JSON.stringify(leafletData));
   medicineCardDirty = true;
+  const db = loadM();
+  if(medicineCardKey && db.catalog[medicineCardKey] && !db.catalog[medicineCardKey].openShelfLife){
+    syncMedCardOpenShelfInputs(db.catalog[medicineCardKey], medicineCardLeafletDraft);
+  }
 };
 
 window.stageCatalogPdfMeta = function(pdfMeta){
@@ -549,6 +606,22 @@ $("med-card-save").onclick=()=>{
     }
     prepared.push({...rule,species,route,production,duration:durationText===""?null:Number(durationText),unit,source:"manual"});
   }
+  const openModeEl = $("med-card-open-mode"), openValEl = $("med-card-open-val");
+  if(openModeEl){
+    const mode = openModeEl.value;
+    if(mode === "days" || mode === "hours"){
+      const v = Number(String(openValEl?.value || "").replace(",", "."));
+      if(!Number.isFinite(v) || v <= 0){
+        msg(box, "err", "Tinkamumui po atidarymo įvesk teigiamą skaičių (daugiau už 0).");
+        return;
+      }
+      card.openShelfLife = { unit: mode, value: v, updated_at: new Date().toISOString() };
+    } else if(mode === "immediate" || mode === "none"){
+      card.openShelfLife = { unit: mode, value: null, updated_at: new Date().toISOString() };
+    } else {
+      card.openShelfLife = null;
+    }
+  }
   card.withdrawalRules=prepared;
   if(medicineCardLeafletDraft){
     card.leafletData={...medicineCardLeafletDraft,savedAt:new Date().toISOString()};
@@ -563,6 +636,7 @@ $("med-card-save").onclick=()=>{
   medicineCardLeafletDraft=null;
   medicineCardPdfMetaDraft=null;
   medicineCardDirty=false;
+  syncMedCardOpenShelfInputs(card, null);
   msg(box,"ok","Preparato kortelė išsaugota. Ankstesni gydymo įrašai nepakeisti.");
   renderM();
 };
@@ -577,13 +651,73 @@ function renderM(){
   const allBatches = Object.values(db.batches).filter(b => !sOwn || (b.owner||VET_OWNER) === sOwn);
   renderPills("stabs", sTab, allBatches.filter(b=>zero||b.qty_left>0), id=>{ sTab=id; renderM(); });
 
+  const ov = window.vetOpenedVials;
+  const nPending = loadN().pending;
+  const nowMs = Date.now();
+  const expiredAlertBox = $("stock-expired-alert");
+  if(expiredAlertBox){
+    expiredAlertBox.textContent = "";
+    if(ov){
+      const flagged = allBatches
+        .filter(b => b.qty_left > 0)
+        .map(b => ({ b, ev: ov.evaluateBatchStock(b, db.catalog[b.med_key], nowMs) }))
+        .filter(x => x.ev.expiredQty > 0);
+      if(flagged.length){
+        const warnBox = el("div", null, "msg err");
+        warnBox.style.marginBottom = "8px";
+        const title = el("div");
+        const strong = el("b", `Tvarkytini (pasibaigę) likučiai: ${flagged.length} part. — gydymui nesiūlomi:`);
+        title.appendChild(strong);
+        warnBox.appendChild(title);
+        const listDiv = el("div");
+        listDiv.style.cssText = "display:flex;flex-direction:column;gap:4px;margin-top:6px;";
+        for(const { b, ev } of flagged){
+          const rowDiv = el("div");
+          rowDiv.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.86rem;";
+          const reason = ev.mfgExpired
+            ? `gamintojo galiojimas pasibaigęs (${b.expiry})`
+            : `pasibaigę flakonai: ${ev.openExpiredVials.map(v => v.code).join(", ")}`;
+          rowDiv.appendChild(el("span", `• ${b.name} [ser. ${b.serial || "–"}] — tvarkytina ${fmtQ(ev.expiredQty)} ${b.unit} (${reason})`));
+          const btn = el("button", "Tvarkyti flakonus", "sec");
+          btn.type = "button";
+          btn.style.cssText = "padding:2px 8px;font-size:.8rem;";
+          btn.onclick = () => {
+            activeVialBatchId = b.id;
+            disposingVialId = "";
+            renderStockVialsPanel();
+            $("stock-vials-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          };
+          rowDiv.appendChild(btn);
+          listDiv.appendChild(rowDiv);
+        }
+        warnBox.appendChild(listDiv);
+        expiredAlertBox.appendChild(warnBox);
+      }
+    }
+  }
+
   let bs=allBatches.filter(b=>(zero||b.qty_left>0)&&matchGroup(b.kind,sTab)&&(!kd||b.kind===kd)&&(!q||(b.name+" "+b.serial).toLowerCase().includes(q)));
   bs.sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999")||a.name.localeCompare(b.name));
+  const bsEvals = bs.map(b => ov ? ov.evaluateBatchStock(b, db.catalog[b.med_key], nowMs) : null);
   $("stockcount").textContent=allBatches.length?`(${bs.length} partijų)`:"";
   $("stockempty").classList.toggle("hidden",bs.length>0); $("stock").classList.toggle("hidden",!bs.length);
   tableOf($("stock"),["Sandėlis","Vaistas","Rūšis","Serija","Pagaminimo data","Galioja iki","Fizinis likutis","Rezervuota","Laisva naudoti","Vnt.","Pakuotė"],
-    bs.map(b=>({cells:[ownerLabel(b.owner,farms),b.name,b.kind,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",typeof fmtStockWithPacks==="function"?fmtStockWithPacks(b.qty_left,b.unit,b.pack_size,b.pack_unit):fmtQ(b.qty_left),fmtQ(pendingNarcQty(b.id)),fmtQ(availableQty(b)),b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:"")],exp:b.expiry})),
-    r=>({cls:r.exp&&r.exp<today?"bad":(r.exp&&r.exp<soon?"warn":"")}));
+    bs.map((b, i)=>{
+      const ev = bsEvals[i];
+      const physText = ov
+        ? ov.formatBatchStockCell(b, db.catalog[b.med_key], nowMs)
+        : (typeof fmtStockWithPacks==="function"?fmtStockWithPacks(b.qty_left,b.unit,b.pack_size,b.pack_unit):fmtQ(b.qty_left));
+      const freeUsable = ov ? ov.usableAvailableQty(b, db.catalog[b.med_key], nPending, nowMs) : availableQty(b);
+      const freeText = ev && ev.expiredQty > 0
+        ? `${fmtQ(freeUsable)} (tvarkyt.: ${fmtQ(ev.expiredQty)})`
+        : fmtQ(freeUsable);
+      return {
+        cells:[ownerLabel(b.owner,farms),b.name,b.kind,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",physText,fmtQ(pendingNarcQty(b.id, nPending)),freeText,b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:"")],
+        exp:b.expiry,
+        ev
+      };
+    }),
+    r=>({cls:(r.ev?.mfgExpired||r.ev?.openExpiredQty>0||(r.exp&&r.exp<today))?"bad":((r.ev?.openUsableVials?.some(v=>v.expiringSoon)||(r.exp&&r.exp<soon))?"warn":"")}));
 
   if($("m-convert-units-btn") && !$("m-convert-units-btn")._wired){
     $("m-convert-units-btn")._wired=true;
@@ -606,27 +740,46 @@ function renderM(){
         b.qty_left=Number((Number(b.qty_left||0)*ps).toFixed(3));
         b.unit=String(b.pack_unit).toLowerCase();
       }
-      saveM(mDb);
+      try{ persist(STORE_M, mDb); }catch(e){ alert("Nepavyko išsaugoti: "+e.message); return; }
       renderM();
       if(typeof renderTreatMedRows==="function") renderTreatMedRows();
       alert(`Konvertuota partijų: ${candidates.length}. Likučiai dabar rodomi ml / g su pilnų ir praimtų buteliukų išskaidymu.`);
     };
   }
 
-  // Atverti tą patį bendrą preparato aprašą iš konkrečios partijos.
+  // Atverti tą patį bendrą preparato aprašą bei praimtų flakonų skydelį iš konkrečios partijos.
   Array.from($("stock").querySelectorAll("tbody tr")).forEach((row,index)=>{
-    const batch=bs[index], medKey=batch?.med_key||key(batch?.name||"");
-    if(!prepEligible(db,medKey))return;
-    const button=el("button","Aprašas","sec"); button.type="button";
-    button.style.marginLeft="6px"; button.style.padding="3px 8px";
-    button.onclick=()=>{
-      if(medicineCardDirty&&medKey!==medicineCardKey&&!confirm("Atmesti neišsaugotus išlaukų pakeitimus?"))return;
-      if(medKey!==medicineCardKey){medicineCardKey=medKey;medicineCardDirty=false;renderMedicineCards();}
-      $("prep-details").open=true;
-      $("medicine-card-section").scrollIntoView({block:"start"});
-    };
-    row.cells[1].appendChild(button);
+    const batch=bs[index], ev=bsEvals[index], medKey=batch?.med_key||key(batch?.name||"");
+    if(prepEligible(db,medKey)){
+      const button=el("button","Aprašas","sec"); button.type="button";
+      button.style.marginLeft="6px"; button.style.padding="3px 8px";
+      button.onclick=()=>{
+        if(medicineCardDirty&&medKey!==medicineCardKey&&!confirm("Atmesti neišsaugotus išlaukų pakeitimus?"))return;
+        if(medKey!==medicineCardKey){medicineCardKey=medKey;medicineCardDirty=false;renderMedicineCards();}
+        $("prep-details").open=true;
+        $("medicine-card-section").scrollIntoView({block:"start"});
+      };
+      row.cells[1].appendChild(button);
+    }
+    if(ov && batch && (batch.qty_left > 0 || (Array.isArray(batch.openedVials) && batch.openedVials.length > 0))){
+      const expCount = ev ? ev.openExpiredVials.length : 0;
+      const openCount = ev ? (ev.openUsableVials.length + expCount) : 0;
+      const label = expCount > 0 ? `Flakonai (${expCount} pasib.!)` : (openCount > 0 ? `Flakonai (${openCount})` : "Flakonai");
+      const vBtn = el("button", label, expCount > 0 ? "danger" : "sec");
+      vBtn.type = "button";
+      vBtn.style.marginLeft = "5px";
+      vBtn.style.padding = "3px 8px";
+      vBtn.style.fontSize = ".8rem";
+      vBtn.onclick = () => {
+        activeVialBatchId = activeVialBatchId === batch.id ? "" : batch.id;
+        disposingVialId = "";
+        renderStockVialsPanel();
+        if(activeVialBatchId) $("stock-vials-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      };
+      row.cells[1].appendChild(vBtn);
+    }
   });
+  renderStockVialsPanel();
 
   const jMovs = db.movements.filter(m => m.type==="užpajamavimas" && (!jOwn || (m.owner||VET_OWNER) === jOwn));
   renderPills("jtabs", jTab, jMovs, id=>{ jTab=id; renderM(); });
@@ -678,6 +831,291 @@ function renderM(){
     }));
 }
 ["sq","skind","szero","jdrug","sowner","jowner","jdowner"].forEach(i=>{ $(i).oninput = renderM; $(i).onchange = renderM; });
+
+function vialNowLocalInput(){
+  const d = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function vialInputToIso(val){
+  if(!val) return new Date().toISOString();
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
+}
+
+function renderStockVialsPanel(){
+  const panel = $("stock-vials-panel");
+  const ov = window.vetOpenedVials;
+  if(!panel) return;
+  if(!activeVialBatchId || !ov){
+    panel.classList.add("hidden");
+    panel.textContent = "";
+    return;
+  }
+  const db = loadM(), farms = loadA().farms;
+  const b = db.batches[activeVialBatchId];
+  if(!b){
+    activeVialBatchId = "";
+    panel.classList.add("hidden");
+    panel.textContent = "";
+    return;
+  }
+  const card = db.catalog[b.med_key] || null;
+  const ev = ov.evaluateBatchStock(b, card, Date.now());
+  panel.classList.remove("hidden");
+  panel.textContent = "";
+
+  const box = el("div");
+  box.style.cssText = "border:2px solid #334155;border-radius:8px;padding:12px;background:#f8fafc;";
+
+  const hdr = el("div");
+  hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;";
+  const title = el("b", `Flakonai: ${b.name} [ser. ${b.serial || "–"}, gal. ${b.expiry || "nenurodyta"}] — ${ownerLabel(b.owner, farms)}`);
+  const closeBtn = el("button", "Uždaryti", "sec");
+  closeBtn.type = "button";
+  closeBtn.style.cssText = "padding:3px 10px;font-size:.82rem;";
+  closeBtn.onclick = () => { activeVialBatchId = ""; disposingVialId = ""; renderStockVialsPanel(); };
+  hdr.appendChild(title); hdr.appendChild(closeBtn);
+  box.appendChild(hdr);
+
+  const unopenedTxt = ev.trackable
+    ? `${ev.unopenedFullPacks} × ${fmtQ(ev.packSize)} ${b.unit}`
+    : `${fmtQ(ev.unopenedQty)} ${b.unit}`;
+  const sumBar = el("div");
+  sumBar.style.cssText = "font-size:.9rem;margin-bottom:8px;padding:6px 8px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;";
+  sumBar.textContent = `Iš viso: ${fmtQ(ev.totalPhysical)} ${b.unit} | Tinkama: ${fmtQ(ev.usableQty)} ${b.unit} | Tvarkytina: ${fmtQ(ev.expiredQty)} ${b.unit} | Neatidaryta: ${unopenedTxt}`;
+  box.appendChild(sumBar);
+
+  if(ev.mfgExpired){
+    msg(box, "err", `Gamintojo galiojimo data (${b.expiry}) pasibaigusi — visa partija nesiūloma gydymui. Galiojimo data niekada nepratęsiama.`);
+  }
+
+  const slRow = el("div");
+  slRow.style.cssText = "font-size:.86rem;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
+  const slSrc = ev.shelfLife.source ? ` (${ev.shelfLife.source})` : "";
+  slRow.appendChild(el("span", `Terminas po atidarymo: ${ev.shelfLife.label}${slSrc}`));
+  if(ev.shelfLife.status === "unknown" && b.med_key){
+    const modeSel = el("select");
+    [["days","Paros (d.)"],["hours","Valandos (val.)"],["immediate","Sunaudoti nedelsiant"],["none","Netaikomas"]].forEach(([v,t])=>{
+      const o = el("option", t); o.value = v; modeSel.appendChild(o);
+    });
+    const valInp = el("input");
+    valInp.type = "number"; valInp.min = "0.1"; valInp.step = "0.1"; valInp.placeholder = "pvz. 28"; valInp.style.width = "85px";
+    modeSel.onchange = () => {
+      const timed = modeSel.value === "days" || modeSel.value === "hours";
+      valInp.disabled = !timed;
+      if(!timed) valInp.value = "";
+    };
+    const saveSlBtn = el("button", "Išsaugoti kortelėje");
+    saveSlBtn.type = "button";
+    saveSlBtn.style.cssText = "padding:3px 10px;font-size:.8rem;";
+    saveSlBtn.onclick = () => {
+      const mDb = loadM();
+      const targetCard = mDb.catalog[b.med_key] || (mDb.catalog[b.med_key] = { name: b.name, kind: b.kind, withdrawalRules: [] });
+      const mode = modeSel.value;
+      if(mode === "days" || mode === "hours"){
+        const nVal = Number(String(valInp.value || "").replace(",", "."));
+        if(!Number.isFinite(nVal) || nVal <= 0){ alert("Įvesk teigiamą skaičių (pvz. 28)."); return; }
+        targetCard.openShelfLife = { unit: mode, value: nVal, updated_at: new Date().toISOString() };
+      } else {
+        targetCard.openShelfLife = { unit: mode, value: null, updated_at: new Date().toISOString() };
+      }
+      targetCard.updated_at = new Date().toISOString();
+      try{ persist(STORE_M, mDb); }catch(e){ alert("Nepavyko išsaugoti: " + e.message); return; }
+      renderM();
+      if(typeof renderTreatMedRows === "function") renderTreatMedRows();
+    };
+    slRow.appendChild(modeSel);
+    slRow.appendChild(valInp);
+    slRow.appendChild(saveSlBtn);
+  }
+  box.appendChild(slRow);
+
+  const activeVials = [...ev.openExpiredVials, ...ev.openUsableVials];
+  if(activeVials.length){
+    const listTitle = el("div"); listTitle.style.cssText = "font-weight:600;margin:6px 0 4px;font-size:.9rem;";
+    listTitle.textContent = "Pradaryti flakonai:";
+    box.appendChild(listTitle);
+    for(const v of activeVials){
+      const vCard = el("div");
+      vCard.style.cssText = `padding:8px 10px;border-radius:6px;margin-bottom:6px;background:${v.isExpired?"#fef2f2":(v.expiringSoon?"#fffbeb":"#fff")};border:1px solid ${v.isExpired?"#ef4444":(v.expiringSoon?"#f59e0b":"#cbd5e1")};`;
+      const top = el("div");
+      top.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:.88rem;";
+      let statusTxt = "";
+      if(v.isExpired){
+        statusTxt = "PASIBAIGĘS — nenaudoti gydymui";
+      } else if(v.immediate){
+        statusTxt = "Sunaudoti nedelsiant";
+      } else if(v.effectiveExpiresAt){
+        const lim = v.limitedBy === "manufacturer" ? " (gamintojo data)" : "";
+        statusTxt = `tinka iki ${ov.formatVialDateTime(v.effectiveExpiresAt)}${lim}`;
+      } else {
+        statusTxt = "terminas nenustatytas — iki gamintojo datos";
+      }
+      const info = el("span");
+      const codeB = el("b", v.code);
+      info.appendChild(codeB);
+      info.appendChild(document.createTextNode(` • liko ${fmtQ(v.qty_left)} / ${fmtQ(v.capacity || v.qty_left)} ${b.unit} • atidaryta ${ov.formatVialDateTime(v.opened_at)} • `));
+      const stSpan = el("span", statusTxt);
+      if(v.isExpired) stSpan.style.cssText = "color:#b91c1c;font-weight:700;";
+      else if(v.expiringSoon) stSpan.style.cssText = "color:#b45309;font-weight:600;";
+      info.appendChild(stSpan);
+      top.appendChild(info);
+
+      const dispBtn = el("button", disposingVialId === v.id ? "Atšaukti" : "Nurašyti likutį (nuostolis)", v.isExpired ? "danger" : "sec");
+      dispBtn.type = "button";
+      dispBtn.style.cssText = "padding:3px 8px;font-size:.8rem;";
+      dispBtn.onclick = () => {
+        disposingVialId = disposingVialId === v.id ? "" : v.id;
+        renderStockVialsPanel();
+      };
+      top.appendChild(dispBtn);
+      vCard.appendChild(top);
+
+      if(disposingVialId === v.id){
+        const dForm = el("div");
+        dForm.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;";
+        const rInp = el("input");
+        rInp.type = "text";
+        rInp.placeholder = "Nurašymo priežastis *";
+        rInp.value = v.isExpired ? "Pasibaigė terminas po atidarymo" : "Sudužo / išsiliejo";
+        rInp.style.cssText = "flex:2;min-width:190px;";
+        const aInp = el("input");
+        aInp.type = "text";
+        aInp.placeholder = "Gydytojo vardas *";
+        aInp.value = localStorage.getItem(VETSTORE) || "";
+        aInp.style.cssText = "flex:1;min-width:140px;";
+        const confBtn = el("button", `Patvirtinti nurašymą (-${fmtQ(v.qty_left)} ${b.unit})`, "danger");
+        confBtn.type = "button";
+        confBtn.style.cssText = "padding:4px 10px;font-size:.82rem;";
+        confBtn.onclick = () => {
+          const mDb = loadM();
+          const curBatch = mDb.batches[b.id];
+          if(!curBatch){ alert("Partija nerasta."); return; }
+          try{
+            const mv = ov.disposeOpenedVial(curBatch, v.id, {
+              reason: norm(rInp.value),
+              actor: norm(aInp.value),
+              uidFn: uid
+            });
+            mDb.movements.push(mv);
+            persist(STORE_M, mDb);
+          }catch(e){
+            alert(e.message || "Nepavyko nurašyti flakono.");
+            return;
+          }
+          disposingVialId = "";
+          renderM();
+          if(typeof renderTreatMedRows === "function") renderTreatMedRows();
+        };
+        dForm.appendChild(rInp); dForm.appendChild(aInp); dForm.appendChild(confBtn);
+        vCard.appendChild(dForm);
+      }
+      box.appendChild(vCard);
+    }
+  } else {
+    box.appendChild(el("div", "Šioje partijoje aktyvių pradarytų flakonų šiuo metu nėra.", "mut"));
+  }
+
+  if(ev.untrackedRemainder > 0){
+    const uRow = el("div");
+    uRow.style.cssText = "margin-top:8px;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.86rem;";
+    uRow.appendChild(el("span", `Nepriskirtas praimtas likutis: ${fmtQ(ev.untrackedRemainder)} ${b.unit} (be atidarymo datos).`));
+    const uTime = el("input");
+    uTime.type = "datetime-local";
+    uTime.value = vialNowLocalInput();
+    const uBtn = el("button", "Užregistruoti kaip flakoną su data", "sec");
+    uBtn.type = "button";
+    uBtn.style.cssText = "padding:3px 8px;font-size:.8rem;";
+    uBtn.onclick = () => {
+      const mDb = loadM();
+      const curBatch = mDb.batches[b.id];
+      const openedAtIso = vialInputToIso(uTime.value);
+      if(!openedAtIso){ alert("Nurodyk galiojančią datą ir laiką."); return; }
+      try{
+        ov.openNewVialManually(curBatch, mDb.catalog[curBatch.med_key], {
+          openedAtIso,
+          capacity: ev.untrackedRemainder,
+          fromUntracked: true,
+          uidFn: uid
+        });
+        persist(STORE_M, mDb);
+      }catch(e){ alert(e.message || "Nepavyko užregistruoti flakono."); return; }
+      renderM();
+      if(typeof renderTreatMedRows === "function") renderTreatMedRows();
+    };
+    uRow.appendChild(uTime); uRow.appendChild(uBtn);
+    box.appendChild(uRow);
+  }
+
+  if(!ev.mfgExpired && ev.trackable && ev.unopenedFullPacks >= 1){
+    const oRow = el("div");
+    oRow.style.cssText = "margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.86rem;";
+    oRow.appendChild(el("b", "Pradaryti naują flakoną (prieš gydymą):"));
+    const oTime = el("input");
+    oTime.type = "datetime-local";
+    oTime.value = vialNowLocalInput();
+    const oBtn = el("button", `Atidaryti (${fmtQ(ev.packSize)} ${b.unit})`, "sec");
+    oBtn.type = "button";
+    oBtn.style.cssText = "padding:3px 10px;font-size:.82rem;";
+    oBtn.onclick = () => {
+      const mDb = loadM();
+      const curBatch = mDb.batches[b.id];
+      const openedAtIso = vialInputToIso(oTime.value);
+      if(!openedAtIso){ alert("Nurodyk galiojančią datą ir laiką."); return; }
+      try{
+        ov.openNewVialManually(curBatch, mDb.catalog[curBatch.med_key], {
+          openedAtIso,
+          capacity: ev.packSize,
+          uidFn: uid
+        });
+        persist(STORE_M, mDb);
+      }catch(e){ alert(e.message || "Nepavyko atidaryti flakono."); return; }
+      renderM();
+      if(typeof renderTreatMedRows === "function") renderTreatMedRows();
+    };
+    oRow.appendChild(oTime); oRow.appendChild(oBtn);
+    box.appendChild(oRow);
+  }
+
+  const historyVials = (Array.isArray(b.openedVials) ? b.openedVials : []).filter(v => v && (v.status === "empty" || v.status === "disposed"));
+  if(historyVials.length){
+    const det = el("details");
+    det.style.cssText = "margin-top:8px;font-size:.84rem;";
+    const sum = el("summary", `Pabaigtų / nurašytų flakonų istorija (${historyVials.length})`);
+    sum.style.cursor = "pointer";
+    det.appendChild(sum);
+    const ul = el("ul"); ul.style.margin = "6px 0 0 18px";
+    for(const hv of historyVials){
+      const txt = hv.status === "disposed"
+        ? `${hv.code} — nurašyta ${fmtQ(hv.disposed_qty || 0)} ${b.unit} (${ov.formatVialDateTime(hv.disposed_at)}, ${hv.disposed_reason || "–"}, ${hv.disposed_by || "–"})`
+        : `${hv.code} — išnaudotas (atidaryta ${ov.formatVialDateTime(hv.opened_at)}, baigėsi ${ov.formatVialDateTime(hv.emptied_at)})`;
+      ul.appendChild(el("li", txt));
+    }
+    det.appendChild(ul);
+    box.appendChild(det);
+  }
+
+  panel.appendChild(box);
+}
+
+let lastVialRecalcAt = 0;
+function refreshVialExpiryViews(){
+  const now = Date.now();
+  if(now - lastVialRecalcAt < 30000) return;
+  lastVialRecalcAt = now;
+  renderM();
+  if($("tab-treat") && !$("tab-treat").classList.contains("hidden") && typeof renderTreatMedRows === "function"){
+    renderTreatMedRows();
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if(!document.hidden){
+    lastVialRecalcAt = 0;
+    refreshVialExpiryViews();
+  }
+});
+window.addEventListener("focus", refreshVialExpiryViews);
 
 /* --- Biocidų panaudojimo žurnalas --- */
 const BIO_KINDS = GROUPS.find(g=>g.id==="biocides").kinds;

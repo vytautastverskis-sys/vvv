@@ -240,16 +240,39 @@ function renderN(){
             const free=Math.max(0,batch.qty_left-otherReserved);
             if(!Number.isFinite(qty)||qty<=0||free+0.0000001<qty){ alert(`Nurašymo kiekis netinkamas arba laisvo likučio nepakanka (laisva: ${fmtQ(free)} ${batch.unit}).`); return; }
             const now=new Date().toISOString(), movementId=uid();
-            batch.qty_left=Math.round((batch.qty_left-qty)*1000)/1000;
+            const ov=window.vetOpenedVials;
+            let vialAllocations=null;
+            if(ov){
+              const evalMs=Date.parse(pending.date?localDateTimeToIso(pending.date,"12:00"):"")||Date.now();
+              try{
+                const res=ov.applyVialConsumption(batch,md.catalog[batch.med_key],qty,{
+                  choice:pending.vialChoice||"auto",
+                  openedAtIso:pending.vialOpenedAt||now,
+                  evalTimeMs:evalMs,
+                  reservedQty:otherReserved,
+                  uidFn:uid
+                });
+                vialAllocations=res.allocations;
+                if(res.summaryText) linked.med.vialPlanSummary=res.summaryText;
+              }catch(e){
+                alert(e.message||"Nepavyko nurašyti narkotinio vaisto flakono.");
+                return;
+              }
+            }else{
+              batch.qty_left=Math.round((batch.qty_left-qty)*1000)/1000;
+            }
             linked.med.qty=qty; linked.med.narcoticStatus="approved"; linked.med.narcoticApprovedAt=now; linked.med.narcoticApprovedBy=actor;
+            if(vialAllocations) linked.med.vialAllocations=vialAllocations;
             delete linked.med.narcoticStatusReason;
-            md.movements.push({
+            const mv={
               id:movementId,withdrawal_id:pending.id,at:now,type:"nurašymas",owner:pending.owner,
               received_at:pending.date,batch:batch.id,name:batch.name,kind:"narkotinis",
               serial:batch.serial,expiry:batch.expiry,qty:-qty,unit:batch.unit,
               treatment_id:pending.treatment_id,medIndex:pending.medIndex,farm_id:pending.farm_id,animal_num:pending.animal_num,
               seq_no:pending.seq_no,vet:actor,approved_at:now,approved_by:actor
-            });
+            };
+            if(vialAllocations) mv.vialAllocations=vialAllocations;
+            md.movements.push(mv);
             nd.pending=nd.pending.filter(item=>item.id!==pending.id);
             let saved=nd.withdrawals.find(item=>item.id===pending.id);
             if(!saved){ saved={...pending}; nd.withdrawals.push(saved); }
@@ -308,6 +331,15 @@ function renderN(){
             if(returned){
               if(!batch){ alert("Vaisto partija nerasta; likutis negali būti grąžintas."); return; }
               batch.qty_left=Math.round((Number(batch.qty_left)+qty)*1000)/1000;
+              if(Array.isArray(movement.vialAllocations) && Array.isArray(batch.openedVials)){
+                for(const a of movement.vialAllocations){
+                  if(!a || (a.type!=="open" && a.type!=="new") || !a.vialId) continue;
+                  const vial=batch.openedVials.find(v=>v&&v.id===a.vialId);
+                  if(!vial) continue;
+                  vial.qty_left=Math.round(((Number(vial.qty_left)||0)+(Number(a.take)||0))*1000)/1000;
+                  if(vial.qty_left>0) vial.status="open";
+                }
+              }
               nd.corrections.push({
                 id:uid(),date:now.slice(0,10),at:now,med_key:batch.med_key||current.med_key||key(batch.name),
                 name:batch.name||current.name,unit:batch.unit||current.unit,qty,expiry:batch.expiry||current.expiry||"",
