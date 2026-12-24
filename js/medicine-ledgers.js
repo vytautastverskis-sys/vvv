@@ -69,18 +69,18 @@ function isMilkProduction(p){
 
 const COMMON_SPECIES = ["Galvijas","Kiaulė","Avis","Ožka","Arklys","Višta","Kalakutas","Triušis","Šuo","Katė"];
 const COMMON_ROUTES = [
-  "Leisti į raumenis",
-  "Leisti po oda",
-  "Leisti į veną",
-  "Į tešmenį",
-  "Į gimdą",
-  "Sušerti",
-  "Užpilti ant nugaros (pour-on)",
-  "Išoriškai (ant odos)",
-  "Į akis",
-  "Į ausis",
-  "Į pilvo ertmę",
-  "Į sąnarį"
+  "i/m (į raumenis)",
+  "s/c (po oda)",
+  "i/v (į veną)",
+  "i/mamm (į tešmenį)",
+  "i/u (į gimdą)",
+  "p/o (sušerti)",
+  "pour-on (užpilti ant nugaros)",
+  "išoriškai (ant odos)",
+  "į akis",
+  "į ausis",
+  "i/p (į pilvo ertmę)",
+  "i/a (į sąnarį)"
 ];
 
 function mkSearchableField(label, val, optionsList, disabled, onChange){

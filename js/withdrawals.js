@@ -51,13 +51,27 @@ function normalizeWithdrawalSpecies(value){
   return s;
 }
 
+function normalizeWithdrawalRoute(value){
+  const s = normalizeWithdrawalMatch(value);
+  if(/^(?:i\/?m\b|leisti į raumenis|į raumenis)/.test(s) || /\(į raumenis\)/.test(s)) return "im";
+  if(/^(?:s\/?c\b|leisti po oda|po oda)/.test(s) || /\(po oda\)/.test(s)) return "sc";
+  if(/^(?:i\/?v\b|leisti į veną|į veną)/.test(s) || /\(į veną\)/.test(s)) return "iv";
+  if(/^(?:i\/?mamm\b|į tešmenį)/.test(s) || /\(į tešmenį\)/.test(s)) return "imamm";
+  if(/^(?:i\/?u\b|į gimdą)/.test(s) || /\(į gimdą\)/.test(s)) return "iu";
+  if(/^(?:p\/?o\b|sušerti)/.test(s) || /\(sušerti\)/.test(s)) return "po";
+  if(/^(?:pour-?on\b|užpilti ant nugaros)/.test(s) || /\(užpilti ant nugaros\)/.test(s)) return "pouron";
+  if(/^(?:i\/?p\b|į pilvo ertmę)/.test(s) || /\(į pilvo ertmę\)/.test(s)) return "ip";
+  if(/^(?:i\/?a\b|į sąnarį)/.test(s) || /\(į sąnarį\)/.test(s)) return "ia";
+  return s;
+}
+
 function matchingWithdrawalRules(card, species, route){
   if(!card || !Array.isArray(card.withdrawalRules)) return [];
-  const speciesKey = normalizeWithdrawalSpecies(species), routeKey = normalizeWithdrawalMatch(route);
+  const speciesKey = normalizeWithdrawalSpecies(species), routeKey = normalizeWithdrawalRoute(route);
   if(!speciesKey || !routeKey) return [];
   return card.withdrawalRules
     .filter(rule => normalizeWithdrawalSpecies(rule.species) === speciesKey
-      && normalizeWithdrawalMatch(rule.route) === routeKey)
+      && normalizeWithdrawalRoute(rule.route) === routeKey)
     .map(rule => ({
       id: rule.id || "",
       species: String(rule.species || ""),
