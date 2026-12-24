@@ -435,7 +435,6 @@ Darbo perdavimas kitam DI
      (f) integruoti su apskaita bei dvipuse sinchronizacija tik po testų.
      Tikri PDF, asmens duomenys ir raktai niekada į viešą GitHub.
      Vytas turi pateikti kelių tiekėjų anonimizuotų sąskaitų pavyzdžius.
-
   2026-12-24 etapo būsena: vietinio katalogo kodas paruoštas atskiroje šakoje
   work-offline-catalog-20261224 (commit 6c5c6c0edb467d285a48c50ea1b082ccb2c7d353).
   Penki sintetiniai testų rinkiniai praėjo, įskaitant imituotą IndexedDB
@@ -443,8 +442,8 @@ Darbo perdavimas kitam DI
   Tiek ankstesnė paieškos užklausa, tiek naujas puslapių atsisiuntimas iš
   oficialaus serverio realaus GitHub Actions bandymo metu davė HTTP 500
   (runs 51451533315 ir 51451779525). Naršyklės bei tikro įrenginio bandymas
-  dar neatliktas. Katalogo kodas NEĮDIEGTAS į main/Supabase iki sėkmingos
-  gyvos patikros. Šiame etape main papildytas tik planu, kontekstas nekeistas.
-  Atsarginė šaka backup-before-offline-catalog-20261224.
+  dar neatliktas. Katalogo kodas prijungtas prie main 2026-12-24 naudotojo
+  prašymu (atsarginė šaka backup-main-2026-12-24-pries-vietini-kataloga);
+  gyvas JSON failo įkėlimo ir paieškos bandymas naršyklėje dar laukia.
   Katalogo paieška be ryšio veiks, kai programa atidaryta ir katalogas jau
   išsaugotas; visos programos pakartotinas atidarymas offline yra atskiras darbas.

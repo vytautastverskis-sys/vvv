@@ -9,7 +9,7 @@ const ctx=vm.createContext({
   AwsClient:class{constructor(){throw Error("Live test must never write to R2");}},
   fetch:async(url)=>{
     assert.equal(typeof url,"string");assert.ok(url.startsWith("https://get.data.gov.lt/datasets/gov/vmvt/medikamentai/Medikamentas"));
-    if(url.includes("select("))indexReads++;
+    if(url.includes("select(")&&!url.includes("sort(_id)"))indexReads++;
     const {stdout}=await curl("curl",["-sS","--max-time","20","-H","Accept: application/json","--write-out","\n%{http_code}",url],{maxBuffer:3*1024*1024});
     const i=stdout.lastIndexOf("\n");return new Response(stdout.slice(0,i),{status:Number(stdout.slice(i+1)),headers:{"Content-Type":"application/json"}});
   },Request,Response,Blob,File,FormData,AbortSignal,TextDecoder,Uint8Array,console
@@ -20,6 +20,19 @@ async function request(body){
   const result=await res.json();assert.equal(res.status,200,JSON.stringify(result));return result;
 }
 (async()=>{
+  const seen=new Set(), catalogue=[];
+  for(let page=1;page<=20;page++){
+    const result=await request({type:"catalog-page",page});
+    assert.equal(result.page,page);assert.equal(result.source,"https://data.gov.lt/datasets/5343/");
+    assert.ok(result.data.length<=500);
+    for(const row of result.data){assert.ok(!seen.has(row.rowId));seen.add(row.rowId);catalogue.push(row);}
+    if(!result.next)break;
+    assert.ok(page<20,"Catalogue exceeded bound");
+  }
+  assert.ok(catalogue.length>1000);
+  assert.ok(catalogue.some(r=>r.id==="600000096472"&&r.legal&&r.form&&r.packs));
+  console.log("Public catalogue: "+catalogue.length+" rows, "+Buffer.byteLength(JSON.stringify(catalogue))+" bytes");
+
   const results=[];
   for(const name of ["SHOTAPEN","shotapen","sHoTaPeN","ENROTRON 100 mg/ml","PENSTREP 400","LT/2/02/1393/001","SHOTAPNE"]){
     const data=await request({type:"search",q:name,page:"1"});
