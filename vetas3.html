@@ -110,6 +110,18 @@
           <button type="submit" class="sec">Ieškoti kataloge</button>
         </form>
         <div id="registry-catalog-results" aria-live="polite"></div>
+        <hr style="margin:12px 0;border:none;border-top:1px solid var(--bd)">
+        <div>
+          <b>VMVT kortelių ir PDF paketas (.zip)</b>
+          <p class="mut" style="margin:4px 0">Kompiuteryje įkelk <code>vmvt_paketas_...zip</code> — programa pati išsaugos korteles bei PDF ir sukels į tavo R2 debesį. Telefone paspausk „Atsisiųsti iš debesies“.</p>
+          <div class="row">
+            <button type="button" class="sec" id="vmvt-bundle-upload-btn">Įkelti VMVT paketą (.zip)</button>
+            <input type="file" id="vmvt-bundle-file" accept=".zip,application/zip" hidden aria-label="Pasirinkti VMVT ZIP paketą">
+            <button type="button" class="sec" id="vmvt-bundle-download-btn">Atsisiųsti VMVT paketą iš debesies</button>
+          </div>
+          <div id="vmvt-bundle-status" class="mut" style="margin-top:6px" aria-live="polite"></div>
+          <div id="vmvt-bundle-list" style="margin-top:6px"></div>
+        </div>
         <p class="mut"><a href="https://data.gov.lt/datasets/5343/" target="_blank" rel="noopener noreferrer">VMVT atviri duomenys</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Programoje duomenų laukai pervardyti paieškai; klinikinės reikšmės nekeičiamos. Išlaukas tikrink oficialioje kortelėje.</p>
       </details>
     </section>
@@ -528,6 +540,7 @@
 <script src="js/preparation-descriptions.js"></script>
 <script src="js/preparation-open-registry.js"></script>
 <script src="js/registry-catalog.js"></script>
+<script src="js/vmvt-bundle.js"></script>
 <script src="js/medicine-ledgers.js"></script>
 <script src="js/withdrawals.js"></script>
 <script src="js/treatments.js"></script>

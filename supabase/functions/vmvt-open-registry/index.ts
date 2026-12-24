@@ -159,6 +159,67 @@ Deno.serve(async req=>{
       if(!Number.isInteger(page)||page<1||page>20)return reply(400,{error:"Invalid registry request"});
       return reply(200,await catalogPage(page));
     }
+    if(type.startsWith("bundle-")){
+      const endpoint=(Deno.env.get("R2_ENDPOINT")||"").trim();
+      const accessKeyId=(Deno.env.get("R2_REGISTRY_ACCESS_KEY_ID")||"").trim();
+      const secretAccessKey=(Deno.env.get("R2_REGISTRY_SECRET_ACCESS_KEY")||"").trim();
+      if(!/^https:\/\/[a-f0-9]{32}\.eu\.r2\.cloudflarestorage\.com\/?$/i.test(endpoint)||!accessKeyId||!secretAccessKey)throw Error("R2 configuration unavailable");
+      const r2=new AwsClient({accessKeyId,secretAccessKey,service:"s3",region:"auto",retries:0});
+      const bBase=endpoint.replace(/\/$/,"")+"/vet-registry/accounts/"+data.user.id+"/vmvt-bundle/";
+      const bSend=async(method:string,key:string,payload?:Uint8Array|string,ct="application/json")=>{
+        const signed=await r2.sign(bBase+key,{method,redirect:"error",...(payload===undefined?{}:{body:payload,headers:{"Content-Type":ct}})});
+        return fetch(signed,{redirect:"error",signal:AbortSignal.timeout(20000)});
+      };
+      if(type==="bundle-index-get"){
+        const get=await bSend("GET","index.json");
+        if(get.status===404)return reply(404,{error:"Bundle not yet uploaded"});
+        if(!get.ok)throw Error("R2 metadata read failed");
+        return reply(200,await get.json());
+      }
+      if(type==="bundle-index-put"){
+        const raw=file?await file.text():txt(body.payload);
+        if(!raw||raw.length>2*1024*1024)return reply(400,{error:"Invalid bundle index"});
+        const parsed=JSON.parse(raw);
+        if(!parsed||typeof parsed!=="object"||!Array.isArray(parsed.items))return reply(400,{error:"Invalid bundle index"});
+        const put=await bSend("PUT","index.json",raw);
+        if(!put.ok)throw Error("R2 write failed");
+        return reply(200,{ok:true,items:parsed.items.length});
+      }
+      if(!ID.test(id))return reply(400,{error:"Invalid registry request"});
+      if(type==="bundle-card-put"){
+        const raw=file?await file.text():txt(body.payload);
+        if(!raw||raw.length>2*1024*1024)return reply(400,{error:"Invalid card payload"});
+        JSON.parse(raw);
+        const put=await bSend("PUT","cards/"+id+".json",raw);
+        if(!put.ok)throw Error("R2 write failed");
+        return reply(200,{ok:true,id});
+      }
+      if(type==="bundle-card-get"){
+        const get=await bSend("GET","cards/"+id+".json");
+        if(get.status===404)return reply(404,{error:"Card not found"});
+        if(!get.ok)throw Error("R2 metadata read failed");
+        return reply(200,await get.json());
+      }
+      const docId=txt(body.docId);
+      if(!REV.test(docId))return reply(400,{error:"Invalid document ID"});
+      if(type==="bundle-pdf-put"){
+        if(!file||file.size<5||file.size>MAX_PDF||await file.slice(0,5).text()!=="%PDF-")return reply(400,{error:"Invalid PDF"});
+        const bytes=new Uint8Array(await file.arrayBuffer()),hash=await digest(bytes);
+        const put=await bSend("PUT","pdf/"+id+"_"+docId+".pdf",bytes,"application/pdf");
+        if(!put.ok)throw Error("R2 write failed");
+        const get=await bSend("GET","pdf/"+id+"_"+docId+".pdf");
+        if(!get.ok||await digest(new Uint8Array(await get.arrayBuffer()))!==hash)throw Error("R2 verification failed");
+        return reply(200,{ok:true,id,docId,hash,size:file.size});
+      }
+      if(type==="bundle-pdf-get"){
+        const get=await bSend("GET","pdf/"+id+"_"+docId+".pdf");
+        if(get.status===404)return reply(404,{error:"PDF not yet saved"});
+        if(!get.ok)throw Error("R2 PDF read failed");
+        const bytes=new Uint8Array(await get.arrayBuffer());
+        return new Response(bytes,{headers:{...headers,"Content-Type":"application/octet-stream","X-Content-Type-Options":"nosniff"}});
+      }
+      return reply(400,{error:"Invalid registry request"});
+    }
     if(!ID.test(id))return reply(400,{error:"Invalid registry request"});
     if(type==="card")return reply(200,await exact(id));
     if(!REV.test(revision))return reply(400,{error:"Invalid registry revision"});
