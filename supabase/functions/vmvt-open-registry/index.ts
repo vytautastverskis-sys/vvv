@@ -226,6 +226,35 @@ Deno.serve(async req=>{
       const result=await getUpdCard(data.user.id,id,force);
       return reply(200,result);
     }
+    if(type==="leaflet-put"||type==="leaflet-get"){
+      const endpoint=(Deno.env.get("R2_ENDPOINT")||"").trim();
+      const accessKeyId=(Deno.env.get("R2_REGISTRY_ACCESS_KEY_ID")||"").trim();
+      const secretAccessKey=(Deno.env.get("R2_REGISTRY_SECRET_ACCESS_KEY")||"").trim();
+      if(!/^https:\/\/[a-f0-9]{32}\.eu\.r2\.cloudflarestorage\.com\/?$/i.test(endpoint)||!accessKeyId||!secretAccessKey)throw Error("R2 configuration unavailable");
+      const r2=new AwsClient({accessKeyId,secretAccessKey,service:"s3",region:"auto",retries:0});
+      const lBase=endpoint.replace(/\/$/,"")+"/vet-registry/accounts/"+data.user.id+"/leaflets/";
+      const lSend=async(method:string,key:string,payload?:Uint8Array,ct="application/pdf")=>{
+        const signed=await r2.sign(lBase+key,{method,redirect:"error",...(payload===undefined?{}:{body:payload,headers:{"Content-Type":ct}})});
+        return fetch(signed,{redirect:"error",signal:AbortSignal.timeout(20000)});
+      };
+      if(type==="leaflet-put"){
+        if(!file||file.size<5||file.size>MAX_PDF||await file.slice(0,5).text()!=="%PDF-")return reply(400,{error:"Invalid PDF"});
+        const bytes=new Uint8Array(await file.arrayBuffer()),hash=await digest(bytes);
+        const put=await lSend("PUT",hash+".pdf",bytes,"application/pdf");
+        if(!put.ok)throw Error("R2 write failed");
+        const get=await lSend("GET",hash+".pdf");
+        if(!get.ok||await digest(new Uint8Array(await get.arrayBuffer()))!==hash)throw Error("R2 verification failed");
+        return reply(200,{ok:true,hash,name:file.name.slice(0,180),size:file.size,storedAt:new Date().toISOString()});
+      }
+      const reqHash=txt(body.hash).toLowerCase();
+      if(!HASH.test(reqHash))return reply(400,{error:"Invalid registry request"});
+      const get=await lSend("GET",reqHash+".pdf");
+      if(get.status===404)return reply(404,{error:"PDF not yet saved"});
+      if(!get.ok)throw Error("R2 PDF read failed");
+      const bytes=new Uint8Array(await get.arrayBuffer());
+      if(await digest(bytes)!==reqHash)throw Error("R2 verification failed");
+      return new Response(bytes,{headers:{...headers,"Content-Type":"application/octet-stream","X-Content-Type-Options":"nosniff"}});
+    }
     if(!ID.test(id))return reply(400,{error:"Invalid registry request"});
     if(type==="card")return reply(200,await exact(id));
     if(!REV.test(revision))return reply(400,{error:"Invalid registry revision"});

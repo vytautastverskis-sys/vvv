@@ -693,6 +693,94 @@ Griežtos saugumo taisyklės:
     return entry;
   }
 
+  async function isSupabaseSignedIn() {
+    if (!root.vetSupabase?.auth?.getSession) return false;
+    try {
+      const { data } = await root.vetSupabase.auth.getSession();
+      return Boolean(data?.session?.user);
+    } catch {
+      return false;
+    }
+  }
+
+  async function uploadLeafletToR2(file) {
+    if (!(await isSupabaseSignedIn())) return null;
+    if (typeof root.prepOpenInvoke !== "function") return null;
+    const fd = new root.FormData();
+    fd.append("type", "leaflet-put");
+    fd.append("file", file, file.name || "lapelis.pdf");
+    const res = await root.prepOpenInvoke(fd);
+    if (!res || !res.hash) return null;
+    return {
+      hash: String(res.hash),
+      name: String(res.name || file.name || "lapelis.pdf"),
+      size: Number(res.size || file.size || 0),
+      storedAt: String(res.storedAt || new Date().toISOString())
+    };
+  }
+
+  async function downloadLeafletFromR2(hash) {
+    if (typeof root.prepOpenInvoke !== "function") throw new Error("Debesies ryšys nepasiekiamas");
+    const blob = await root.prepOpenInvoke({ type: "leaflet-get", hash: String(hash || "") });
+    if (!(blob instanceof root.Blob) || blob.size < 5) throw new Error("Nepavyko gauti PDF failo iš R2");
+    return new root.Blob([blob], { type: "application/pdf" });
+  }
+
+  async function downloadAllLeafletsZip(onProgress = () => {}) {
+    if (typeof root.loadM !== "function") throw new Error("Nepavyko nuskaityti vaistų sąrašo");
+    if (typeof root.loadJSZip !== "function") throw new Error("ZIP kūrimo modulis nepasiekiamas");
+    const mDb = root.loadM();
+    const cards = Object.entries(mDb?.catalog || {});
+    const items = [];
+    const seenHash = new Set();
+
+    for (const [k, card] of cards) {
+      if (!card || !card.name) continue;
+      if (card.leafletPdf && card.leafletPdf.hash && !seenHash.has(card.leafletPdf.hash)) {
+        seenHash.add(card.leafletPdf.hash);
+        items.push({ cardKey: k, cardName: card.name, hash: card.leafletPdf.hash, fileName: card.leafletPdf.name || `${card.name}.pdf`, recId: leafletRecordId(card, null) });
+      }
+    }
+    if (!items.length) throw new Error("Nėra nė vieno vaisto su R2 debesyje išsaugotu PDF lapeliu.");
+
+    const JSZip = await root.loadJSZip();
+    const zip = new JSZip();
+    let added = 0;
+    let failed = 0;
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      onProgress(`Ruošiama ${i + 1} / ${items.length}: ${it.cardName}`);
+      try {
+        let blob = null;
+        const local = await getSavedLeaflet(it.recId);
+        if (local && local.blob && (!local.hash || local.hash === it.hash)) {
+          blob = local.blob;
+        } else {
+          blob = await downloadLeafletFromR2(it.hash);
+        }
+        const safeBase = it.fileName.replace(/[\\/:*?"<>|]+/g, "_").replace(/\.pdf$/i, "");
+        const safeCard = it.cardName.replace(/[\\/:*?"<>|]+/g, "_").slice(0, 50);
+        const zipName = `${safeCard}__${safeBase || it.hash.slice(0, 8)}.pdf`;
+        zip.file(zipName, await blob.arrayBuffer());
+        added++;
+      } catch {
+        failed++;
+      }
+    }
+
+    if (!added) throw new Error("Nepavyko atsisiųsti nė vieno PDF failo (patikrink prisijungimą ir internetą).");
+    onProgress("Pakuojamas ZIP archyvas…");
+    const zipBlob = await zip.generateAsync({ type: "blob" });
+    const a = root.document.createElement("a");
+    a.href = root.URL.createObjectURL(zipBlob);
+    const today = typeof root.todayStr === "function" ? root.todayStr() : new Date().toISOString().slice(0, 10);
+    a.download = `vaistu_pdf_lapeliai_${today}.zip`;
+    a.click();
+    setTimeout(() => root.URL.revokeObjectURL(a.href), 60000);
+    return { added, failed, total: items.length };
+  }
+
   function bufferToBase64(buf) {
     if (typeof root.b64 === "function") return root.b64(buf);
     let s = "";
@@ -925,6 +1013,10 @@ Griežtos saugumo taisyklės:
             renderLeafletDataSummary(doc, summaryBox, copied, true);
             if (typeof root.stageCatalogLeafletData === "function") root.stageCatalogLeafletData(copied);
           }
+          if (first.card.leafletPdf && typeof root.stageCatalogPdfMeta === "function") {
+            root.stageCatalogPdfMeta(first.card.leafletPdf);
+            drawSavedLeaflet(currentSavedEntry, first.card.leafletPdf);
+          }
           if (Array.isArray(first.card.withdrawalRules) && first.card.withdrawalRules.length && typeof root.applyCatalogWithdrawalDraft === "function") {
             root.applyCatalogWithdrawalDraft(first.card.withdrawalRules, `kortelės „${first.card.name}“`);
           }
@@ -938,7 +1030,7 @@ Griežtos saugumo taisyklės:
     const hint = doc.createElement("p");
     hint.className = "mut";
     hint.style.margin = "4px 0 10px";
-    hint.textContent = "1. Atidaryk VMVT registrą ir parsisiųsk PDF. 2. Įkelk PDF čia — programa jį išsaugos (veiks be interneto) ir pirmiausia nemokamai nuskaitys vietoje. Jei norėsi pilno detalaus užpildymo, paspausk „Užpildyti viską su DI“ (naudoja nemokamą Gemini, jei įvestas).";
+    hint.textContent = "1. Atidaryk VMVT registrą ir parsisiųsk PDF. 2. Įkelk PDF čia — programa jį išsaugos įrenginyje ir R2 debesyje (kitame įrenginyje atsisiųs tik paspaudus peržiūrėti) bei pirmiausia nemokamai nuskaitys vietoje.";
     panel.appendChild(hint);
 
     const btnRow = doc.createElement("div");
@@ -956,7 +1048,7 @@ Griežtos saugumo taisyklės:
       if (typeof root.open === "function") {
         root.open(vmvt.url, "_blank", "noopener,noreferrer");
       }
-      setStatus("Atidarytas VMVT registras. Parsisiųsk PDF lapelį ir spausk „2. Įkelti parsisiųstą PDF“.", "#1e40af");
+      setStatus("Atidarytas VMVT registras. Parsisiųsk PDF lapelį ir spausk „2. Įkelti PDF“.", "#1e40af");
     };
     btnRow.appendChild(openVmvtBtn);
 
@@ -1004,6 +1096,7 @@ Griežtos saugumo taisyklės:
     panel.appendChild(summaryBox);
 
     let currentSavedEntry = savedLeaflet || null;
+    let currentCloudMeta = card.leafletPdf || null;
 
     const setStatus = (text, color = "") => {
       statusLine.textContent = text;
@@ -1011,37 +1104,70 @@ Griežtos saugumo taisyklės:
       statusLine.style.fontWeight = color ? "600" : "normal";
     };
 
-    const drawSavedLeaflet = (entry) => {
+    const openBlobInTab = (blob) => {
+      const url = root.URL.createObjectURL(blob);
+      const a = doc.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.click();
+      setTimeout(() => root.URL.revokeObjectURL(url), 120000);
+    };
+
+    const drawSavedLeaflet = (entry, cloudMeta = currentCloudMeta) => {
       savedPdfBox.textContent = "";
       currentSavedEntry = entry || null;
+      currentCloudMeta = cloudMeta || null;
       aiFillBtn.style.display = entry ? "" : "none";
-      if (!entry || !entry.blob) return;
+      if (!entry?.blob && !cloudMeta?.hash) return;
+
       const bar = doc.createElement("div");
       bar.className = "row";
       bar.style.cssText = "gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;";
-      const info = doc.createElement("span");
-      info.textContent = `Išsaugotas PDF lapelis: ${entry.originalName || entry.name || "lapelis.pdf"} (${(entry.storedAt || "").slice(0, 10)}, veikia be interneto)`;
-      bar.appendChild(info);
 
-      const openSaved = doc.createElement("button");
-      openSaved.type = "button";
-      openSaved.className = "sec";
-      openSaved.style.cssText = "padding:4px 10px;font-size:.84rem;";
-      openSaved.textContent = "Atidaryti išsaugotą PDF";
-      openSaved.onclick = () => {
-        const url = root.URL.createObjectURL(entry.blob);
-        const a = doc.createElement("a");
-        a.href = url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.click();
-        setTimeout(() => root.URL.revokeObjectURL(url), 120000);
-      };
-      bar.appendChild(openSaved);
+      if (entry && entry.blob) {
+        const info = doc.createElement("span");
+        info.textContent = `Išsaugotas PDF lapelis: ${entry.originalName || entry.name || "lapelis.pdf"} (${(entry.storedAt || "").slice(0, 10)}${cloudMeta?.hash ? ", yra R2 debesyje ir šiame įrenginyje" : ", šiame įrenginyje"})`;
+        bar.appendChild(info);
+
+        const openSaved = doc.createElement("button");
+        openSaved.type = "button";
+        openSaved.className = "sec";
+        openSaved.style.cssText = "padding:4px 10px;font-size:.84rem;";
+        openSaved.textContent = "Atidaryti išsaugotą PDF";
+        openSaved.onclick = () => openBlobInTab(entry.blob);
+        bar.appendChild(openSaved);
+      } else if (cloudMeta && cloudMeta.hash) {
+        const info = doc.createElement("span");
+        info.textContent = `PDF lapelis R2 debesyje: ${cloudMeta.name || "lapelis.pdf"} (${(cloudMeta.storedAt || "").slice(0, 10)}, šiame įrenginyje dar neatsisiųstas)`;
+        bar.appendChild(info);
+
+        const dlBtn = doc.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "sec";
+        dlBtn.style.cssText = "padding:4px 10px;font-size:.84rem;";
+        dlBtn.textContent = "Atsisiųsti ir atidaryti PDF";
+        dlBtn.onclick = async () => {
+          dlBtn.disabled = true;
+          setStatus("Atsiunčiamas PDF lapelis iš R2 debesies…");
+          try {
+            const blob = await downloadLeafletFromR2(cloudMeta.hash);
+            const fileLike = new root.File([blob], cloudMeta.name || "lapelis.pdf", { type: "application/pdf" });
+            const cached = await saveLeafletPdf(recId, fileLike);
+            drawSavedLeaflet(cached || { blob, originalName: cloudMeta.name, storedAt: cloudMeta.storedAt }, cloudMeta);
+            setStatus("PDF atsisiųstas ir išsaugotas šiame įrenginyje.", "#1b6e32");
+            openBlobInTab(blob);
+          } catch (err) {
+            setStatus("Nepavyko atsisiųsti PDF iš R2: " + (err?.message || "klaida"), "#b91c1c");
+            dlBtn.disabled = false;
+          }
+        };
+        bar.appendChild(dlBtn);
+      }
       savedPdfBox.appendChild(bar);
     };
 
-    drawSavedLeaflet(savedLeaflet);
+    drawSavedLeaflet(savedLeaflet, card.leafletPdf || null);
     if (card.leafletData) {
       renderLeafletDataSummary(doc, summaryBox, card.leafletData, false);
     }
@@ -1106,23 +1232,36 @@ Griežtos saugumo taisyklės:
       if (!file) return;
       uploadBtn.disabled = true;
       try {
-        if (file.size > 20 * 1024 * 1024) throw new Error("Failas per didelis (maks. 20 MB).");
+        if (file.size > 10 * 1024 * 1024) throw new Error("Failas per didelis (maks. 10 MB).");
         const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
         if (!isPdf) {
-          // Nuotrauka – tiesiogiai per DI
           const mediaType = file.type && file.type.startsWith("image/") ? file.type : "image/jpeg";
           await runAiExtraction(file, file.name, mediaType);
           return;
         }
 
-        setStatus("Išsaugomas PDF lapelis kortelėje…");
+        setStatus("Išsaugomas PDF lapelis įrenginyje…");
         const savedEntry = await saveLeafletPdf(recId, file);
-        if (savedEntry) drawSavedLeaflet(savedEntry);
+        let cloudMeta = currentCloudMeta;
+        let r2Note = "";
 
-        // Pirmiausia nemokamas vietinis PDF teksto nuskaitymas (0 EUR)
+        try {
+          setStatus("Įkeliama PDF kopija į tavo privačią R2 saugyklą (kitiems įrenginiams)…");
+          const uploaded = await uploadLeafletToR2(file);
+          if (uploaded) {
+            cloudMeta = uploaded;
+            if (typeof root.stageCatalogPdfMeta === "function") root.stageCatalogPdfMeta(uploaded);
+            r2Note = " ir R2 debesyje";
+          }
+        } catch {
+          r2Note = " (į R2 debesį dabar nepavyko įkelti – liko šiame įrenginyje)";
+        }
+
+        if (savedEntry) drawSavedLeaflet(savedEntry, cloudMeta);
+
         if (typeof root.prepExtractPdf === "function") {
-          setStatus("PDF išsaugotas. Nemokamai nuskaitomas tekstas vietoje…");
+          setStatus(`PDF išsaugotas${r2Note}. Nemokamai nuskaitomas tekstas vietoje…`);
           try {
             const pdfText = await root.prepExtractPdf(file);
             const { leafletData, withdrawalDraft } = parseLocalLeafletText(pdfText, { fileName: file.name });
@@ -1134,15 +1273,15 @@ Griežtos saugumo taisyklės:
               root.applyCatalogWithdrawalDraft(withdrawalDraft, "nemokamo PDF skaitytuvo");
             }
             if (leafletData || withdrawalDraft.length) {
-              setStatus("PDF išsaugotas ir nemokamai nuskaitytas vietoje! Jei nori dar išsamesnio užpildymo, paspausk „Užpildyti viską su DI“, arba iškart spausk „Išsaugoti preparato kortelę“.", "#1b6e32");
+              setStatus(`PDF išsaugotas${r2Note} ir nemokamai nuskaitytas! Jei nori dar išsamesnio užpildymo, paspausk „Užpildyti viską su DI“, o pabaigęs spausk „Išsaugoti preparato kortelę“.`, "#1b6e32");
               return;
             }
           } catch {
-            // Skenuotas PDF arba nepavyko istraukti teksto vietoje
+            // Skenuotas PDF
           }
         }
 
-        setStatus("PDF lapelis išsaugotas kortelėje (veiks be interneto). Norėdamas užpildyti kortelės laukus ir išlaukas, paspausk „Užpildyti viską su DI“.", "#1e40af");
+        setStatus(`PDF lapelis išsaugotas${r2Note}. Norėdamas užpildyti kortelę ir išlaukas, paspausk „Užpildyti viską su DI“ ir tada „Išsaugoti preparato kortelę“.`, "#1e40af");
       } catch (err) {
         setStatus("Nepavyko: " + (err?.message || "klaida"), "#b91c1c");
       } finally {
@@ -1179,6 +1318,7 @@ Griežtos saugumo taisyklės:
     buildVmvtUrl,
     extractDirectUpdId,
     rowFromPreparationDescription,
+    downloadAllLeafletsZip,
     renderCatalogWithdrawalAssist
   });
 })(globalThis);

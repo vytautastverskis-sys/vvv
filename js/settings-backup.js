@@ -76,6 +76,18 @@ function downloadBackup(){
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 $("dl").onclick = ()=>downloadBackup();
+if($("dl-all-pdfs")){
+  $("dl-all-pdfs").onclick = async()=>{
+    const btn=$("dl-all-pdfs"), st=$("dl-all-pdfs-msg");
+    if(!window.vetCatalogWithdrawalAssist?.downloadAllLeafletsZip){ st.textContent="PDF eksporto modulis nepasiekiamas."; return; }
+    btn.disabled=true; st.textContent="Ruošiamas visų vaistų PDF archyvas…";
+    try{
+      const res=await window.vetCatalogWithdrawalAssist.downloadAllLeafletsZip(t=>{ st.textContent=t; });
+      st.textContent=`Atsisiųstas ZIP archyvas: ${res.added} PDF failų${res.failed?` (nepavyko: ${res.failed})`:""}.`;
+    }catch(e){ st.textContent="Nepavyko: "+(e.message||"klaida"); }
+    finally{ btn.disabled=false; }
+  };
+}
 
 function backupObject(value){ return value !== null && typeof value === "object" && !Array.isArray(value); }
 function validateBackupData(data){

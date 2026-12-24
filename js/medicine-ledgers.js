@@ -57,6 +57,7 @@ function prevMonthYm(ym){
 let medicineCardKey = "";
 let medicineCardRules = [];
 let medicineCardLeafletDraft = null;
+let medicineCardPdfMetaDraft = null;
 let medicineCardDirty = false;
 
 function renderMedicineCardRules(){
@@ -118,6 +119,7 @@ function renderMedicineCards(db=loadM()){
   const card=db.catalog[medicineCardKey];
   medicineCardRules=JSON.parse(JSON.stringify(card.withdrawalRules||[]));
   medicineCardLeafletDraft=null;
+  medicineCardPdfMetaDraft=null;
   medicineCardDirty=false;
   $("med-card-name").textContent=`${card.name}${card.kind?" — "+card.kind:""}`;
   $("med-card-msg").textContent="";
@@ -137,6 +139,17 @@ function renderMedicineCards(db=loadM()){
 window.stageCatalogLeafletData = function(leafletData){
   if(!leafletData || typeof leafletData !== "object") return;
   medicineCardLeafletDraft = JSON.parse(JSON.stringify(leafletData));
+  medicineCardDirty = true;
+};
+
+window.stageCatalogPdfMeta = function(pdfMeta){
+  if(!pdfMeta || typeof pdfMeta !== "object" || !pdfMeta.hash) return;
+  medicineCardPdfMetaDraft = {
+    hash: String(pdfMeta.hash),
+    name: String(pdfMeta.name || "lapelis.pdf"),
+    size: Number(pdfMeta.size || 0),
+    storedAt: String(pdfMeta.storedAt || new Date().toISOString())
+  };
   medicineCardDirty = true;
 };
 
@@ -240,11 +253,15 @@ $("med-card-save").onclick=()=>{
   if(medicineCardLeafletDraft){
     card.leafletData={...medicineCardLeafletDraft,savedAt:new Date().toISOString()};
   }
+  if(medicineCardPdfMetaDraft){
+    card.leafletPdf={...medicineCardPdfMetaDraft};
+  }
   card.updated_at=new Date().toISOString();
   try{persist(STORE_M,db);}
   catch(e){msg(box,"err","Nepavyko išsaugoti preparato kortelės: "+e.message);return;}
   medicineCardRules=JSON.parse(JSON.stringify(prepared));
   medicineCardLeafletDraft=null;
+  medicineCardPdfMetaDraft=null;
   medicineCardDirty=false;
   msg(box,"ok","Preparato kortelė išsaugota. Ankstesni gydymo įrašai nepakeisti.");
   renderM();
