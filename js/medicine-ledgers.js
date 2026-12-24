@@ -143,19 +143,29 @@ window.stageCatalogLeafletData = function(leafletData){
 window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficialios ES bazės"){
   if(!Array.isArray(draftRules) || !draftRules.length) return;
   const spKey = v => typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies(v) : key(v);
+  const fmtVal = (dur, unit) => {
+    const s = dur === null || dur === undefined ? "" : String(dur).trim();
+    if(s === "") return "nežinoma";
+    return s + (unit === "hours" ? " val." : " par.");
+  };
   let added = 0, updated = 0;
+  const diffs = [];
   for(const d of draftRules){
     const sig = [spKey(d.species), key(d.route), key(d.production)].join("|");
     const existing = medicineCardRules.find(r => [spKey(r.species), key(r.route), key(r.production)].join("|") === sig);
-    const nextDur = d.duration === null || d.duration === undefined ? "" : String(d.duration);
+    const nextDur = d.duration === null || d.duration === undefined ? "" : String(d.duration).trim();
+    const nextUnit = d.unit === "hours" ? "hours" : "days";
     if(existing){
       const curDur = existing.duration === null || existing.duration === undefined ? "" : String(existing.duration).trim();
+      const curUnit = existing.unit === "hours" ? "hours" : "days";
       if(existing.source !== "registry" && curDur === "" && nextDur !== ""){
         existing.duration = nextDur;
-        existing.unit = d.unit === "hours" ? "hours" : "days";
+        existing.unit = nextUnit;
         existing.sourceReference = d.sourceReference || existing.sourceReference || "";
         existing.registryNote = d.registryNote || existing.registryNote || "";
         updated++;
+      } else if(curDur !== "" && (curDur !== nextDur || (nextDur !== "" && curUnit !== nextUnit))){
+        diffs.push(`${existing.species || d.species} (${existing.route || d.route}, ${existing.production || d.production}): sena ${fmtVal(curDur, curUnit)} → nauja ${fmtVal(nextDur, nextUnit)}`);
       }
       continue;
     }
@@ -165,7 +175,7 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
       route: d.route || "",
       production: d.production || "",
       duration: nextDur,
-      unit: d.unit === "hours" ? "hours" : "days",
+      unit: nextUnit,
       source: "manual",
       sourceReference: d.sourceReference || "",
       registryNote: d.registryNote || ""
@@ -181,8 +191,11 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
     if(added > 0) parts.push(`pridėta eilučių: ${added}`);
     if(updated > 0) parts.push(`užpildyta tuščių trukmių: ${updated}`);
     msg(box, "ok", `Iš ${sourceTitle} į lentelę ${parts.join(", ")}. Peržiūrėk skaičius ir paspausk „Išsaugoti preparato kortelę“.`);
-  } else {
-    msg(box, "warn", "Šios išlaukų eilutės lentelėje jau įvestos.");
+  }
+  if(diffs.length){
+    msg(box, "warn", `Dėmesio – naujame apraše rasti kitokie išlaukų skaičiai (seni neperrašyti, patikrink ir jei reikia pakeisk ranka): ${diffs.join("; ")}.`);
+  } else if(added === 0 && updated === 0){
+    msg(box, "warn", "Šios išlaukų eilutės lentelėje jau įvestos (skaičiai sutampa).");
   }
 };
 
