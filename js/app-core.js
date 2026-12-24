@@ -72,6 +72,23 @@ function tableOf(tbl,heads,rows,rowCls){
 }
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const fmtQ=q=>String(Number((+q).toFixed(3)));
+const isPieceUnit=u=>/^(vnt\.?|flak\.?|but\.?|butel\.?|pak\.?|dėž\.?|dez\.?|tub\.?|švirkšt\.?|svirkst\.?|pcs\.?|unit)$/i.test(String(u||"").trim());
+const isMeasureUnit=u=>/^(ml|g|l|kg)$/i.test(String(u||"").trim());
+function fmtStockWithPacks(qty, unit, packSize, packUnit){
+  const q=Number(qty);
+  const u=String(unit||"").trim();
+  if(!Number.isFinite(q)) return `${qty??""} ${u}`.trim();
+  const base=`${fmtQ(q)} ${u}`.trim();
+  const ps=Number(packSize);
+  const pu=String(packUnit||"").trim().toLowerCase();
+  if(!Number.isFinite(ps) || ps<=0 || !pu || u.toLowerCase()!==pu || q<=0) return base;
+  const full=Math.floor((q+1e-9)/ps);
+  const rem=Number((q-full*ps).toFixed(3));
+  const hasRem=rem>0.001;
+  if(full>0 && hasRem) return `${base} (${full} piln. + ${fmtQ(rem)} ${u} praimt.)`;
+  if(full>0) return `${base} (${full} piln.)`;
+  return `${base} (praimt.)`;
+}
 const num=v=>{ if(v===null||v===undefined||v==="") return NaN; return +String(v).replace(",","."); };
 const todayStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());};
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}

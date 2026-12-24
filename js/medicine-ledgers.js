@@ -582,8 +582,36 @@ function renderM(){
   $("stockcount").textContent=allBatches.length?`(${bs.length} partijų)`:"";
   $("stockempty").classList.toggle("hidden",bs.length>0); $("stock").classList.toggle("hidden",!bs.length);
   tableOf($("stock"),["Sandėlis","Vaistas","Rūšis","Serija","Pagaminimo data","Galioja iki","Fizinis likutis","Rezervuota","Laisva naudoti","Vnt.","Pakuotė"],
-    bs.map(b=>({cells:[ownerLabel(b.owner,farms),b.name,b.kind,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",fmtQ(b.qty_left),fmtQ(pendingNarcQty(b.id)),fmtQ(availableQty(b)),b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:"")],exp:b.expiry})),
+    bs.map(b=>({cells:[ownerLabel(b.owner,farms),b.name,b.kind,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",typeof fmtStockWithPacks==="function"?fmtStockWithPacks(b.qty_left,b.unit,b.pack_size,b.pack_unit):fmtQ(b.qty_left),fmtQ(pendingNarcQty(b.id)),fmtQ(availableQty(b)),b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:"")],exp:b.expiry})),
     r=>({cls:r.exp&&r.exp<today?"bad":(r.exp&&r.exp<soon?"warn":"")}));
+
+  if($("m-convert-units-btn") && !$("m-convert-units-btn")._wired){
+    $("m-convert-units-btn")._wired=true;
+    $("m-convert-units-btn").onclick=()=>{
+      const mDb=loadM();
+      const candidates=Object.values(mDb.batches).filter(b=>{
+        const ps=Number(b.pack_size);
+        return typeof isPieceUnit==="function" && isPieceUnit(b.unit) && Number.isFinite(ps) && ps>0 && isMeasureUnit(b.pack_unit) && pendingNarcQty(b.id)===0;
+      });
+      if(!candidates.length){
+        alert("Nerasta nė vienos partijos su „vnt“ (be nepatvirtintų narkotinių nurašimų), kuriai būtų žinomas pakuotės dydis ml arba g.");
+        return;
+      }
+      const lines=candidates.slice(0,20).map(b=>`• ${b.name} [ser. ${b.serial||"–"}]: ${fmtQ(b.qty_left)} ${b.unit} → ${fmtQ(Number((b.qty_left*Number(b.pack_size)).toFixed(3)))} ${String(b.pack_unit).toLowerCase()}`);
+      if(candidates.length>20) lines.push(`... ir dar ${candidates.length-20} partijų.`);
+      if(!confirm(`Paversti ${candidates.length} partijų likučius iš vienetų į ml / g?\n\n${lines.join("\n")}`)) return;
+      for(const b of candidates){
+        const ps=Number(b.pack_size);
+        b.qty_received=Number((Number(b.qty_received||0)*ps).toFixed(3));
+        b.qty_left=Number((Number(b.qty_left||0)*ps).toFixed(3));
+        b.unit=String(b.pack_unit).toLowerCase();
+      }
+      saveM(mDb);
+      renderM();
+      if(typeof renderTreatMedRows==="function") renderTreatMedRows();
+      alert(`Konvertuota partijų: ${candidates.length}. Likučiai dabar rodomi ml / g su pilnų ir praimtų buteliukų išskaidymu.`);
+    };
+  }
 
   // Atverti tą patį bendrą preparato aprašą iš konkrečios partijos.
   Array.from($("stock").querySelectorAll("tbody tr")).forEach((row,index)=>{
