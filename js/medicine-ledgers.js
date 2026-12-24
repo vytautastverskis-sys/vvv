@@ -100,34 +100,75 @@ function foldCardSearch(s){
   return String(s||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
 }
 
-function renderMedicineCards(db=loadM()){
-  const select=$("med-card-select");
-  const allEntries=Object.entries(db.catalog).filter(([,card])=>card&&card.name).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+let medCardDropdownOpen = false;
+let medCardSearchActive = false;
+
+function renderMedCardDropdown(allEntries){
+  const dd=$("med-card-dropdown");
   const filterInput=$("med-card-filter");
   const filterCount=$("med-card-filter-count");
-  const q=foldCardSearch(filterInput?filterInput.value:"").trim();
-  const entries=q
+  if(!dd || !filterInput) return;
+  const q=medCardSearchActive ? foldCardSearch(filterInput.value).trim() : "";
+  const matched=q
     ? allEntries.filter(([,card])=>foldCardSearch(card.name+" "+(card.kind||"")+" "+(card.leafletData?.official_name||"")).includes(q))
     : allEntries;
   if(filterCount){
-    filterCount.textContent=q?`Rasta: ${entries.length} iš ${allEntries.length}`:(allEntries.length?`Iš viso: ${allEntries.length}`:"");
+    filterCount.textContent=q?`(rasta: ${matched.length} iš ${allEntries.length})`:(allEntries.length?`(${allEntries.length})`:"");
   }
+  dd.textContent="";
+  if(!matched.length){
+    const empty=el("div","Pagal šią paiešką preparatų nerasta.","mut");
+    empty.style.cssText="padding:10px 12px;";
+    dd.appendChild(empty);
+    return;
+  }
+  for(const [id,card] of matched){
+    const item=el("button",`${card.name}${card.kind?" ("+card.kind+")":""}`);
+    item.type="button";
+    const isSelected=id===medicineCardKey;
+    item.style.cssText=`display:block;width:100%;text-align:left;padding:9px 12px;border:none;border-bottom:1px solid #f1f5f9;background:${isSelected?"#eff6ff":"#fff"};color:#0f172a;font-weight:${isSelected?"600":"normal"};cursor:pointer;font-size:.92rem;`;
+    item.onmousedown=(ev)=>{ ev.preventDefault(); };
+    item.onclick=()=>{
+      if(id!==medicineCardKey && medicineCardDirty && !confirm("Neišsaugoti preparato kortelės pakeitimai bus atmesti. Tęsti?")){
+        medCardDropdownOpen=false; dd.classList.add("hidden"); return;
+      }
+      medicineCardKey=id;
+      medicineCardDirty=false;
+      medCardDropdownOpen=false;
+      medCardSearchActive=false;
+      dd.classList.add("hidden");
+      renderMedicineCards();
+    };
+    dd.appendChild(item);
+  }
+}
+
+function renderMedicineCards(db=loadM()){
+  const select=$("med-card-select");
+  const allEntries=Object.entries(db.catalog).filter(([,card])=>card&&card.name).sort((a,b)=>a[1].name.localeCompare(b[1].name));
   const previous=medicineCardKey;
   select.textContent="";
-  select.appendChild(el("option",entries.length?"— pasirink preparatą —":"— pagal šią paiešką nerasta —")).value="";
-  for(const [id,card] of entries){
+  select.appendChild(el("option","— pasirink preparatą —")).value="";
+  for(const [id,card] of allEntries){
     const option=el("option",`${card.name}${card.kind?" ("+card.kind+")":""}`);
     option.value=id; select.appendChild(option);
   }
   $("med-card-empty").classList.toggle("hidden",allEntries.length>0);
-  $("med-card-editor").classList.toggle("hidden",entries.length===0);
-  if(!entries.length){
-    if(!allEntries.length){medicineCardKey=""; medicineCardRules=[]; medicineCardDirty=false; prepViewKey=""; prepClearSearch();}
+  $("med-card-editor").classList.toggle("hidden",allEntries.length===0);
+  if(!allEntries.length){
+    medicineCardKey=""; medicineCardRules=[]; medicineCardDirty=false; prepViewKey=""; prepClearSearch();
+    if($("med-card-filter")) $("med-card-filter").value="";
+    if($("med-card-dropdown")) $("med-card-dropdown").classList.add("hidden");
     return;
   }
-  const available=entries.some(([id])=>id===previous);
-  medicineCardKey=available?previous:entries[0][0];
+  const available=allEntries.some(([id])=>id===previous);
+  medicineCardKey=available?previous:allEntries[0][0];
   select.value=medicineCardKey;
+  const curCard=db.catalog[medicineCardKey];
+  if($("med-card-filter") && !medCardSearchActive && curCard){
+    $("med-card-filter").value=`${curCard.name}${curCard.kind?" ("+curCard.kind+")":""}`;
+  }
+  renderMedCardDropdown(allEntries);
   if(medicineCardDirty&&available) return;
   const card=db.catalog[medicineCardKey];
   medicineCardRules=JSON.parse(JSON.stringify(card.withdrawalRules||[]));
@@ -225,8 +266,33 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
   }
 };
 
-if($("med-card-filter")){
-  $("med-card-filter").oninput=()=>{ renderMedicineCards(); };
+if($("med-card-filter") && $("med-card-dropdown")){
+  const fi=$("med-card-filter"), dd=$("med-card-dropdown");
+  const openList=(clearToSearch)=>{
+    medCardDropdownOpen=true;
+    if(clearToSearch){ medCardSearchActive=true; fi.select(); }
+    const entries=Object.entries(loadM().catalog).filter(([,c])=>c&&c.name).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+    renderMedCardDropdown(entries);
+    dd.classList.remove("hidden");
+  };
+  fi.onfocus=()=>{ openList(true); };
+  fi.onclick=()=>{ if(!medCardDropdownOpen) openList(true); };
+  fi.oninput=()=>{
+    medCardSearchActive=true;
+    medCardDropdownOpen=true;
+    const entries=Object.entries(loadM().catalog).filter(([,c])=>c&&c.name).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+    renderMedCardDropdown(entries);
+    dd.classList.remove("hidden");
+  };
+  fi.onblur=()=>{
+    setTimeout(()=>{
+      medCardDropdownOpen=false;
+      medCardSearchActive=false;
+      dd.classList.add("hidden");
+      const cur=loadM().catalog[medicineCardKey];
+      if(cur) fi.value=`${cur.name}${cur.kind?" ("+cur.kind+")":""}`;
+    }, 150);
+  };
 }
 $("med-card-select").onchange=()=>{
   if(medicineCardDirty&&!confirm("Neišsaugoti preparato kortelės pakeitimai bus atmesti. Tęsti?")){
