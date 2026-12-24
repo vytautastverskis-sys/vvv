@@ -88,7 +88,8 @@ const api = ctx.vetDosageCalculator;
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.match(html, /src="js\/dosage-calculator\.js\?v=[^"]+"/);
 assert.ok(html.indexOf("js/dosage-calculator.js") < html.indexOf("js/treatments.js"));
-assert.ok(html.includes('id="t-multi-animal-btn"'));
 assert.ok(html.includes('id="t-multi-animal-box"'));
+assert.ok(html.includes('id="t-multi-age-min"'));
+assert.ok(html.includes('id="t-multi-age-max"'));
 
 console.log("PASS: dosage calculator computes ml/kg, mg/kg with strength, courses, group totals, weight estimation, injection sites, refuses incomplete inputs, and wires cleanly with multi-animal picker.");

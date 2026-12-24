@@ -163,25 +163,47 @@ function applySelectedAnimalsToForm(){
   renderTreatMedRows();
 }
 
+function getFilteredFarmAnimals(farmId){
+  const all = getFarmAnimals(farmId);
+  const q = norm($("t-multi-animal-filter")?.value).toLowerCase();
+  const minRaw = $("t-multi-age-min")?.value ?? "";
+  const maxRaw = $("t-multi-age-max")?.value ?? "";
+  const minAge = minRaw === "" ? null : Number(minRaw);
+  const maxAge = maxRaw === "" ? null : Number(maxRaw);
+  const filtered = all.filter(a => {
+    const mStr = ageMonths(a.birth_date);
+    const mNum = mStr === "" || mStr === null || mStr === undefined ? null : Number(mStr);
+    if(minAge !== null && Number.isFinite(minAge)){
+      if(mNum === null || !Number.isFinite(mNum) || mNum < minAge) return false;
+    }
+    if(maxAge !== null && Number.isFinite(maxAge)){
+      if(mNum === null || !Number.isFinite(mNum) || mNum > maxAge) return false;
+    }
+    if(q){
+      const hay = `${a.number||""} ${a.name||""} ${a.breed||""} ${a.species||""} ${a.sex||""} ${mStr ? mStr + " mėn." : ""}`.toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  return { all, filtered };
+}
+
 function renderMultiAnimalPicker(){
   const list = $("t-multi-animal-list");
   if(!list) return;
   const farmId = $("t-farm").value;
-  const q = norm($("t-multi-animal-filter")?.value).toLowerCase();
-  const animals = getFarmAnimals(farmId);
+  const { all, filtered } = getFilteredFarmAnimals(farmId);
   const selectedSet = new Set(tSelectedAnimals);
   list.textContent = "";
-  const filtered = animals.filter(a => {
-    if(!q) return true;
-    const m = ageMonths(a.birth_date);
-    const hay = `${a.number||""} ${a.name||""} ${a.breed||""} ${a.species||""} ${a.sex||""} ${m ? m + " mėn." : ""}`.toLowerCase();
-    return hay.includes(q);
-  });
+  const st = $("t-multi-animal-status");
+  if(st) st.textContent = `Pasirinkta: ${tSelectedAnimals.length} gyv. (rodoma: ${filtered.length} iš ${all.length})`;
   if(!filtered.length){
-    list.appendChild(el("div", "Gyvulių nerasta.", "mut"));
+    list.appendChild(el("div", all.length ? "Pagal šį filtrą gyvulių nerasta." : "Šiame ūkyje gyvulių sąrašas tuščias.", "mut"));
     return;
   }
-  for(const a of filtered){
+  const MAX_RENDER = 200;
+  const slice = filtered.slice(0, MAX_RENDER);
+  for(const a of slice){
     const key = a.farm_id + "::" + a.number;
     const lbl = docEl("label");
     lbl.style.cssText = "display:flex;align-items:center;gap:8px;margin:0;padding:4px 6px;border-radius:4px;cursor:pointer;background:#fff;border:1px solid #e2e8f0;";
@@ -192,7 +214,16 @@ function renderMultiAnimalPicker(){
     cb.onchange = () => {
       if(cb.checked){ if(!tSelectedAnimals.includes(key)) tSelectedAnimals.push(key); }
       else { tSelectedAnimals = tSelectedAnimals.filter(k => k !== key); }
-      applySelectedAnimalsToForm();
+      if(tSelectedAnimals.length){
+        applySelectedAnimalsToForm();
+      } else {
+        $("t-animal-num").value = "";
+        $("t-species-sex").value = "";
+        $("t-withhold-species").value = "";
+        $("t-age").value = "";
+        renderTreatMedRows();
+      }
+      if(st) st.textContent = `Pasirinkta: ${tSelectedAnimals.length} gyv. (rodoma: ${filtered.length} iš ${all.length})`;
     };
     const m = ageMonths(a.birth_date);
     const meta = [a.name, a.breed, a.sex, m ? `${m} mėn.` : ""].filter(Boolean).join(" • ");
@@ -201,8 +232,9 @@ function renderMultiAnimalPicker(){
     lbl.appendChild(cb); lbl.appendChild(txt);
     list.appendChild(lbl);
   }
-  const st = $("t-multi-animal-status");
-  if(st) st.textContent = `Pasirinkta: ${tSelectedAnimals.length} gyv.`;
+  if(filtered.length > MAX_RENDER){
+    list.appendChild(el("div", `Rodoma pirmi ${MAX_RENDER} iš ${filtered.length} — patikslink paiešką arba amžiaus intervalą.`, "mut"));
+  }
 }
 function docEl(tag){ return document.createElement(tag); }
 
@@ -223,15 +255,6 @@ function getTreatmentAnimalContext(){
       };
     }
   }
-  const selVal = $("t-animal-sel").value;
-  const single = selVal ? aDb.animals[selVal] : null;
-  if(single){
-    const m = Number(ageMonths(single.birth_date));
-    return {
-      count: 1,
-      suggestedWeight: estFn && Number.isFinite(m) ? estFn({ species: single.species, breed: single.breed, sex: single.sex, ageMonths: m }) : null
-    };
-  }
   const ageMatch = norm($("t-age").value).match(/(\d+(?:[.,]\d+)?)/);
   const manualAge = ageMatch ? Number(ageMatch[1].replace(",", ".")) : null;
   return {
@@ -241,47 +264,28 @@ function getTreatmentAnimalContext(){
 }
 
 function syncTreatForm(){
-  const farmId = $("t-farm").value;
-  const aSel = $("t-animal-sel");
-  const prevA = aSel.value;
-  aSel.textContent = "";
-  aSel.appendChild(el("option", "— pasirink gyvulį iš sąrašo —")).value = "";
-  const farmAnimals = getFarmAnimals(farmId);
-  for(const a of farmAnimals){
-    const o = el("option", `${a.number}${a.name ? " – " + a.name : ""} (${a.species || "gyvulys"}, ${ageMonths(a.birth_date) || "?"} mėn.)`);
-    o.value = a.farm_id + "::" + a.number;
-    aSel.appendChild(o);
-  }
-  if([...aSel.options].some(o=>o.value===prevA)) aSel.value = prevA;
-  if($("t-multi-animal-box") && !$("t-multi-animal-box").classList.contains("hidden")){
-    renderMultiAnimalPicker();
-  }
+  renderMultiAnimalPicker();
   renderTreatMedRows();
 }
 
-if($("t-multi-animal-btn")){
-  $("t-multi-animal-btn").onclick = () => {
-    const box = $("t-multi-animal-box");
-    box.classList.toggle("hidden");
-    if(!box.classList.contains("hidden")) renderMultiAnimalPicker();
-  };
+if($("t-multi-animal-filter")){
   $("t-multi-animal-filter").oninput = renderMultiAnimalPicker;
+  if($("t-multi-age-min")) $("t-multi-age-min").oninput = renderMultiAnimalPicker;
+  if($("t-multi-age-max")) $("t-multi-age-max").oninput = renderMultiAnimalPicker;
   $("t-multi-select-vis").onclick = () => {
-    const farmId = $("t-farm").value;
-    const q = norm($("t-multi-animal-filter").value).toLowerCase();
-    for(const a of getFarmAnimals(farmId)){
-      const m = ageMonths(a.birth_date);
-      const hay = `${a.number||""} ${a.name||""} ${a.breed||""} ${a.species||""} ${a.sex||""} ${m ? m + " mėn." : ""}`.toLowerCase();
-      if(!q || hay.includes(q)){
-        const key = a.farm_id + "::" + a.number;
-        if(!tSelectedAnimals.includes(key)) tSelectedAnimals.push(key);
-      }
+    const { filtered } = getFilteredFarmAnimals($("t-farm").value);
+    for(const a of filtered){
+      const key = a.farm_id + "::" + a.number;
+      if(!tSelectedAnimals.includes(key)) tSelectedAnimals.push(key);
     }
     renderMultiAnimalPicker();
     applySelectedAnimalsToForm();
   };
   $("t-multi-clear").onclick = () => {
     tSelectedAnimals = [];
+    $("t-multi-animal-filter").value = "";
+    if($("t-multi-age-min")) $("t-multi-age-min").value = "";
+    if($("t-multi-age-max")) $("t-multi-age-max").value = "";
     $("t-animal-num").value = "";
     $("t-species-sex").value = "";
     $("t-withhold-species").value = "";
@@ -289,32 +293,18 @@ if($("t-multi-animal-btn")){
     renderMultiAnimalPicker();
     renderTreatMedRows();
   };
-  $("t-multi-close").onclick = () => { $("t-multi-animal-box").classList.add("hidden"); };
 }
 
 $("t-farm").onchange = () => {
   tSelectedAnimals = [];
-  if($("t-multi-animal-box")) $("t-multi-animal-box").classList.add("hidden");
+  if($("t-multi-animal-filter")) $("t-multi-animal-filter").value = "";
+  if($("t-multi-age-min")) $("t-multi-age-min").value = "";
+  if($("t-multi-age-max")) $("t-multi-age-max").value = "";
   $("t-animal-num").value = "";
   $("t-species-sex").value = "";
   $("t-withhold-species").value = "";
   $("t-age").value = "";
   syncTreatForm();
-};
-
-$("t-animal-sel").onchange = () => {
-  tSelectedAnimals = [];
-  if($("t-multi-animal-box")) $("t-multi-animal-box").classList.add("hidden");
-  const val = $("t-animal-sel").value;
-  if(!val) return;
-  const a = loadA().animals[val];
-  if(!a) return;
-  $("t-animal-num").value = a.number || "";
-  $("t-species-sex").value = [a.species, a.sex].filter(Boolean).join(", ");
-  $("t-withhold-species").value = a.species || "";
-  const m = ageMonths(a.birth_date);
-  $("t-age").value = m ? (m + " mėn.") : "";
-  renderTreatMedRows();
 };
 
 function resetTreatmentRuleDraft(row,batch,species){

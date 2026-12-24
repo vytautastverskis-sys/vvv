@@ -310,17 +310,15 @@
         <label><span>1. Ūkis / Laikytojas *</span><select id="t-farm"></select></label>
         <label><span>2. Gydymo data *</span><input type="date" id="t-date"></label>
         <label><span>Pirmos dozės laikas (jei nurodomi vaistai)</span><input type="time" id="t-dose-time"></label>
-        <label><span>3. Gyvulys iš sąrašo (arba įvesk Nr. žemiau)</span>
-          <div class="row" style="gap:6px;align-items:center;">
-            <select id="t-animal-sel" style="flex:1;"><option value="">— pasirink iš sąrašo —</option></select>
-            <button type="button" id="t-multi-animal-btn" class="sec" style="padding:6px 10px;white-space:nowrap;font-size:.84rem;">+ Keli gyvuliai</button>
-          </div>
-          <div id="t-multi-animal-box" class="hidden" style="margin-top:8px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#f8fafc;">
+        <label style="grid-column:1 / -1;"><span>3. Gyvulys (-iai) iš sąrašo (paieška vienam arba grupei)</span>
+          <select id="t-animal-sel" class="hidden"><option value=""></option></select>
+          <div id="t-multi-animal-box" style="margin-top:4px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#f8fafc;">
             <div class="row" style="gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
-              <input type="text" id="t-multi-animal-filter" placeholder="Filtruoti pagal Nr., vardą, veislę, amžių..." style="flex:1;min-width:160px;">
-              <button type="button" id="t-multi-select-vis" class="sec" style="padding:4px 8px;font-size:.8rem;">Pažymėti matomus</button>
-              <button type="button" id="t-multi-clear" class="sec" style="padding:4px 8px;font-size:.8rem;">Išvalyti</button>
-              <button type="button" id="t-multi-close" class="sec" style="padding:4px 8px;font-size:.8rem;">Uždaryti</button>
+              <input type="text" id="t-multi-animal-filter" placeholder="Ieškoti pagal Nr., vardą, veislę..." style="flex:2;min-width:160px;">
+              <input type="number" id="t-multi-age-min" min="0" step="1" placeholder="Amžius nuo (mėn.)" style="width:125px;">
+              <input type="number" id="t-multi-age-max" min="0" step="1" placeholder="iki (mėn.)" style="width:95px;">
+              <button type="button" id="t-multi-select-vis" class="sec" style="padding:5px 8px;font-size:.8rem;">Pažymėti matomus</button>
+              <button type="button" id="t-multi-clear" class="sec" style="padding:5px 8px;font-size:.8rem;">Išvalyti</button>
             </div>
             <div id="t-multi-animal-status" class="mut" style="font-size:.82rem;margin-bottom:6px;">Pasirinkta: 0 gyv.</div>
             <div id="t-multi-animal-list" style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
@@ -586,7 +584,7 @@
 <script src="js/medicine-ledgers.js?v=20261224m"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
-<script src="js/treatments.js?v=20261224o"></script>
+<script src="js/treatments.js?v=20261224p"></script>
 <script src="js/settings-backup.js?v=20261224h"></script>
 <script src="js/narcotics.js"></script>
 <script src="js/annual-report.js"></script>
