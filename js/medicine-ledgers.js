@@ -67,6 +67,73 @@ function isMilkProduction(p){
   return /pien/i.test(String(p||""));
 }
 
+const COMMON_SPECIES = ["Galvijas","Kiaulė","Avis","Ožka","Arklys","Višta","Kalakutas","Triušis","Šuo","Katė"];
+const COMMON_ROUTES = [
+  "Leisti į raumenis",
+  "Leisti po oda",
+  "Leisti į veną",
+  "Į tešmenį",
+  "Į gimdą",
+  "Sušerti",
+  "Užpilti ant nugaros (pour-on)",
+  "Išoriškai (ant odos)",
+  "Į akis",
+  "Į ausis",
+  "Į pilvo ertmę",
+  "Į sąnarį"
+];
+
+function mkSearchableField(label, val, optionsList, disabled, onChange){
+  const wrap = el("div");
+  wrap.style.cssText = "position:relative;";
+  const lbl = el("label"); lbl.style.margin = "0";
+  lbl.appendChild(el("span", label));
+  const inp = el("input");
+  inp.type = "text"; inp.autocomplete = "off"; inp.value = val || ""; inp.disabled = disabled;
+  inp.style.cssText = "width:100%;box-sizing:border-box;";
+  lbl.appendChild(inp);
+  wrap.appendChild(lbl);
+
+  if(disabled) return wrap;
+
+  const dd = el("div");
+  dd.className = "hidden";
+  dd.style.cssText = "position:absolute;left:0;right:0;top:100%;z-index:35;max-height:200px;overflow-y:auto;background:#fff;border:1px solid #94a3b8;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);margin-top:2px;";
+
+  const drawOpts = (filterText) => {
+    const q = foldCardSearch(filterText).trim();
+    const list = q ? optionsList.filter(o => foldCardSearch(o).includes(q)) : optionsList;
+    dd.textContent = "";
+    if(!list.length){ dd.classList.add("hidden"); return; }
+    for(const opt of list){
+      const b = el("button", opt);
+      b.type = "button";
+      b.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;border:none;border-bottom:1px solid #f1f5f9;background:#fff;color:#0f172a;cursor:pointer;font-size:.86rem;";
+      b.onmousedown = (ev) => { ev.preventDefault(); };
+      b.onclick = () => {
+        inp.value = opt;
+        onChange(opt);
+        medicineCardDirty = true;
+        dd.classList.add("hidden");
+      };
+      dd.appendChild(b);
+    }
+    dd.classList.remove("hidden");
+  };
+
+  inp.onfocus = () => drawOpts("");
+  inp.onclick = () => { if(dd.classList.contains("hidden")) drawOpts(""); };
+  inp.oninput = () => {
+    onChange(inp.value);
+    medicineCardDirty = true;
+    drawOpts(inp.value);
+  };
+  inp.onblur = () => { setTimeout(() => dd.classList.add("hidden"), 150); };
+
+  wrap.appendChild(dd);
+  return wrap;
+}
+
 function renderMedicineCardRules(){
   const box=$("med-card-rules"); box.textContent="";
   if(!medicineCardRules.length){
@@ -74,6 +141,8 @@ function renderMedicineCardRules(){
     return;
   }
   const spKey = v => typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies(v) : key(v);
+  const existingRoutes = [...new Set([...COMMON_ROUTES, ...medicineCardRules.map(r => norm(r.route)).filter(Boolean)])];
+  const existingSpecies = [...new Set([...COMMON_SPECIES, ...medicineCardRules.map(r => norm(r.species)).filter(Boolean)])];
   const groups = [];
   const groupMap = new Map();
   medicineCardRules.forEach((rule, index) => {
@@ -90,33 +159,25 @@ function renderMedicineCardRules(){
   groups.forEach((g) => {
     const allRegistry = g.rules.every(x => x.rule.source === "registry");
     const cardWrap = el("div");
-    cardWrap.style.cssText = "border:1px solid var(--bd,#cbd5e1);border-radius:8px;padding:10px 12px;margin:8px 0;background:#fff;";
+    cardWrap.style.cssText = "border:1px solid var(--bd,#cbd5e1);border-radius:7px;padding:7px 9px;margin:6px 0;background:#fff;";
 
-    // Virsutine eilute: Gyvuno rusis + Naudojimo budas
+    // Virsutine eilute: Gyvuno rusis + Naudojimo budas (kompaktiska su paieskos sarasu)
     const topRow = el("div");
-    topRow.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;align-items:end;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;";
+    topRow.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;align-items:end;margin-bottom:7px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;";
 
-    const mkTopField = (label, val, onChange) => {
-      const lbl = el("label"); lbl.appendChild(el("span", label));
-      const inp = el("input"); inp.type = "text"; inp.value = val || ""; inp.disabled = allRegistry;
-      inp.oninput = () => { onChange(inp.value); medicineCardDirty = true; };
-      lbl.appendChild(inp);
-      return lbl;
-    };
-
-    topRow.appendChild(mkTopField("Gyvūno rūšis", g.species, v => {
+    topRow.appendChild(mkSearchableField("Gyvūno rūšis", g.species, existingSpecies, allRegistry, v => {
       g.species = v;
       g.rules.forEach(x => { if(x.rule.source !== "registry") x.rule.species = v; });
     }));
-    topRow.appendChild(mkTopField("Vaisto leidimo / naudojimo būdas", g.route, v => {
+    topRow.appendChild(mkSearchableField("Leidimo / naudojimo būdas", g.route, existingRoutes, allRegistry, v => {
       g.route = v;
       g.rules.forEach(x => { if(x.rule.source !== "registry") x.rule.route = v; });
     }));
 
     if(!allRegistry){
       const delWrap = el("div"); delWrap.style.textAlign = "right";
-      const remove = el("button", "Pašalinti grupę", "danger");
-      remove.type = "button"; remove.style.padding = "5px 9px";
+      const remove = el("button", "Pašalinti", "danger");
+      remove.type = "button"; remove.style.cssText = "padding:4px 8px;font-size:.82rem;";
       remove.onclick = () => {
         const toRemove = new Set(g.rules.filter(x => x.rule.source !== "registry").map(x => x.rule));
         medicineCardRules = medicineCardRules.filter(r => !toRemove.has(r));
@@ -128,27 +189,27 @@ function renderMedicineCardRules(){
     }
     cardWrap.appendChild(topRow);
 
-    // Po rusimi ir budu: atskiri stulpeliai Skerdienai/mesai ir Pienui
+    // Po rusimi ir budu: atskiri kompaktiski stulpeliai Skerdienai/mesai ir Pienui
     const meatEntry = g.rules.find(x => isMeatProduction(x.rule.production));
     const milkEntry = g.rules.find(x => isMilkProduction(x.rule.production));
     const otherEntries = g.rules.filter(x => x !== meatEntry && x !== milkEntry);
 
     const prodGrid = el("div");
-    prodGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;";
+    prodGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:7px;";
 
     const buildProdCol = (title, defaultProd, entry) => {
       const col = el("div");
-      col.style.cssText = "background:var(--card-alt,#f8fafc);border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;";
+      col.style.cssText = "background:var(--card-alt,#f8fafc);border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;";
       const h = el("div");
       const b = el("b", title);
-      b.style.fontSize = ".88rem";
+      b.style.fontSize = ".84rem";
       h.appendChild(b);
       col.appendChild(h);
 
       const rule = entry ? entry.rule : null;
       const isReg = rule?.source === "registry";
       const row = el("div");
-      row.style.cssText = "display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:6px;align-items:end;";
+      row.style.cssText = "display:grid;grid-template-columns:1fr auto;gap:5px;margin-top:4px;align-items:end;";
 
       let activeRule = rule;
       const ensureRule = () => {
