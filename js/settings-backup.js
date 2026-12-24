@@ -57,6 +57,16 @@ $("keytest").onclick = async()=>{
   try{ await callClaude([{type:"text",text:"Atsakyk vienu žodžiu: veikia"}],10); msg($("keymsg"),"ok","Raktas veikia."); }
   catch(e){ msg($("keymsg"),"err","Nepavyko: "+e.message); }
 };
+if($("geminikey")){
+  $("geminikey").value=localStorage.getItem(GEMINI_KEYSTORE)||"";
+  $("geminikeysave").onclick=()=>{ const v=norm($("geminikey").value); if(!v) return; localStorage.setItem(GEMINI_KEYSTORE,v); $("geminikeymsg").textContent=""; msg($("geminikeymsg"),"ok","Gemini raktas išsaugotas šioje naršyklėje."); };
+  $("geminikeyclear").onclick=()=>{ localStorage.removeItem(GEMINI_KEYSTORE); $("geminikey").value=""; $("geminikeymsg").textContent=""; msg($("geminikeymsg"),"ok","Gemini raktas pašalintas."); };
+  $("geminikeytest").onclick=async()=>{
+    $("geminikeymsg").textContent=""; const v=norm($("geminikey").value); if(v) localStorage.setItem(GEMINI_KEYSTORE,v);
+    try{ await callGemini([{text:"Atsakyk vienu žodžiu: veikia"}],20); msg($("geminikeymsg"),"ok","Gemini raktas veikia."); }
+    catch(e){ msg($("geminikeymsg"),"err","Nepavyko: "+e.message); }
+  };
+}
 function createBackupData(){
   return {gyvuliai:loadA(),vaistai:loadM(),gydymai:loadT(),narkotiniai:loadN(),tiekejai:loadSuppliers()};
 }

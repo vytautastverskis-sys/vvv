@@ -180,10 +180,73 @@ const api = ctx.vetCatalogWithdrawalAssist;
   assert.equal(all.length, 4);
 }
 
-// 12. HTML & cache-busting wiring check
+// 12. Free local PDF leaflet parser extracts ATCvet, reg number, vet_only, shelf life after opening, and withdrawals
+{
+  const samplePdfText = `
+1. PAVADINIMAS
+TESTVET 100 mg/ml injekcinis tirpalas
+4.1. ATCvet kodas
+QJ01MA90
+Registracijos numeris: LT/2/02/1393/001-003. Naudoti tik veterinarijos gydytojui.
+3.12. Išlauka
+Galvijams: mėsa ir subproduktai – 12 parų. Pienas – 96 val.
+5.2. Tinkamumo laikas
+Tinkamumo laikas po pirmo pakuotės atidarymo: 28 dienos.
+5.3. Specialiosios laikymo sąlygos
+Laikyti žemesnėje nei 25 °C temperatūroje.
+`;
+  const { leafletData, withdrawalDraft } = api.parseLocalLeafletText(samplePdfText, { fileName: "testvet.pdf" });
+  assert.ok(leafletData);
+  assert.equal(leafletData.atcvet, "QJ01MA90");
+  assert.equal(leafletData.registration_number, "LT/2/02/1393/001-003");
+  assert.equal(leafletData.vet_only, true);
+  assert.equal(leafletData.shelf_life_after_opening_value, 28);
+  assert.equal(leafletData.shelf_life_after_opening_unit, "days");
+  assert.equal(withdrawalDraft.find(r => r.production === "Mėsa").duration, 12);
+  assert.equal(withdrawalDraft.find(r => r.production === "Pienas").duration, 96);
+  assert.equal(withdrawalDraft.find(r => r.production === "Pienas").unit, "hours");
+}
+
+// 13. Full AI leaflet JSON extracts structured dosing rules, shelf life, vet_only, and safe withdrawals
+{
+  const fullJson = JSON.stringify({
+    official_name: "TestVet 100 mg/ml",
+    registration_number: "LT/2/10/2001/001",
+    atcvet: "QJ01RA01",
+    vet_only: true,
+    active_substances: [{ name: "Enrofloksacinas", strength: "100 mg/ml" }],
+    shelf_life_after_opening_text: "28 dienos",
+    shelf_life_after_opening_value: 28,
+    shelf_life_after_opening_unit: "days",
+    dosing_rules: [{ species: "Galvijai", route: "Leisti po oda", dose_per_kg: 0.05, dose_unit: "ml/kg", frequency: "kas 24 val.", duration_days: "3 d." }],
+    rules: [{ species: "Galvijai", route: "Leisti po oda", production: "Mėsa", duration: 12, unit: "days", prohibited: false }]
+  });
+  const { leafletData, withdrawalDraft } = api.parseAiFullLeafletJson(fullJson, { cattleOnly: true });
+  assert.equal(leafletData.atcvet, "QJ01RA01");
+  assert.equal(leafletData.vet_only, true);
+  assert.equal(leafletData.active_substances[0].strength, "100 mg/ml");
+  assert.equal(leafletData.dosing_rules[0].dose_per_kg, 0.05);
+  assert.equal(withdrawalDraft[0].duration, 12);
+}
+
+// 14. Reusable card matcher finds filled 100 ml card when viewing empty 250 ml card
+{
+  const catalog = {
+    k1: { name: "Shotapen 100 ml", leafletData: { atcvet: "QJ01RA01" }, withdrawalRules: [{ species: "Galvijas", route: "Į raumenis", production: "Mėsa", duration: 49, unit: "days" }] },
+    k2: { name: "Shotapen 250 ml", withdrawalRules: [] },
+    k3: { name: "Enrotron 100 ml", leafletData: { atcvet: "QJ01MA90" } }
+  };
+  const matches = Array.from(api.findReusableCardMatches(catalog, "k2", catalog.k2));
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].key, "k1");
+}
+
+// 15. HTML & cache-busting wiring check
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('id="med-card-catalog-assist"'));
+assert.ok(html.includes('id="inv-ai-provider"'));
+assert.ok(html.includes('id="geminikey"'));
 assert.match(html, /src="js\/catalog-withdrawal-assist\.js\?v=[^"]+"/);
 assert.match(html, /src="js\/medicine-ledgers\.js\?v=[^"]+"/);
 
-console.log("PASS: catalog withdrawal pre-fill parses days/hours/0, handles multi-species and empty text safely, reads attached descriptions, builds VMVT links, parses AI PDF JSON safely, and wires cache-busted scripts into vetas3.html.");
+console.log("PASS: local PDF parser, full AI leaflet parser, pack-size reuse matcher, VMVT links, Gemini/invoice UI wiring, and withdrawal safety invariants all passed.");

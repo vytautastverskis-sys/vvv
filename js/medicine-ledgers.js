@@ -56,6 +56,7 @@ function prevMonthYm(ym){
 
 let medicineCardKey = "";
 let medicineCardRules = [];
+let medicineCardLeafletDraft = null;
 let medicineCardDirty = false;
 
 function renderMedicineCardRules(){
@@ -116,6 +117,7 @@ function renderMedicineCards(db=loadM()){
   if(medicineCardDirty&&available) return;
   const card=db.catalog[medicineCardKey];
   medicineCardRules=JSON.parse(JSON.stringify(card.withdrawalRules||[]));
+  medicineCardLeafletDraft=null;
   medicineCardDirty=false;
   $("med-card-name").textContent=`${card.name}${card.kind?" — "+card.kind:""}`;
   $("med-card-msg").textContent="";
@@ -131,6 +133,12 @@ function renderMedicineCards(db=loadM()){
     (item.withdrawalRules||[]).map(rule=>norm(rule.species)).filter(Boolean)))].sort((a,b)=>a.localeCompare(b));
   species.forEach(value=>{const option=el("option");option.value=value;speciesOptions.appendChild(option);});
 }
+
+window.stageCatalogLeafletData = function(leafletData){
+  if(!leafletData || typeof leafletData !== "object") return;
+  medicineCardLeafletDraft = JSON.parse(JSON.stringify(leafletData));
+  medicineCardDirty = true;
+};
 
 window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficialios ES bazės"){
   if(!Array.isArray(draftRules) || !draftRules.length) return;
@@ -216,10 +224,14 @@ $("med-card-save").onclick=()=>{
     prepared.push({...rule,species,route,production,duration:durationText===""?null:Number(durationText),unit,source:"manual"});
   }
   card.withdrawalRules=prepared;
+  if(medicineCardLeafletDraft){
+    card.leafletData={...medicineCardLeafletDraft,savedAt:new Date().toISOString()};
+  }
   card.updated_at=new Date().toISOString();
   try{persist(STORE_M,db);}
   catch(e){msg(box,"err","Nepavyko išsaugoti preparato kortelės: "+e.message);return;}
   medicineCardRules=JSON.parse(JSON.stringify(prepared));
+  medicineCardLeafletDraft=null;
   medicineCardDirty=false;
   msg(box,"ok","Preparato kortelė išsaugota. Ankstesni gydymo įrašai nepakeisti.");
   renderM();

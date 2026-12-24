@@ -64,6 +64,12 @@
         <label class="btn" for="inv">Pasirinkti nuotrauką arba PDF</label>
         <input id="inv" type="file" accept="image/*,.pdf,application/pdf">
         <span class="mut" id="invname">Failas nepasirinktas</span>
+        <label style="margin-left:auto;display:inline-flex;align-items:center;gap:6px"><span class="mut">DI skaitytuvas:</span>
+          <select id="inv-ai-provider" style="width:auto">
+            <option value="claude">Claude (privatus)</option>
+            <option value="gemini">Gemini (nemokamas)</option>
+          </select>
+        </label>
       </div>
       <div id="redwrap" class="hidden" style="margin-top:12px">
         <p class="mut" style="margin:0 0 6px">Nubrėžk pele (ar pirštu) stačiakampį ant to, ką reikia paslėpti.</p>
@@ -463,6 +469,16 @@
         <button type="button" class="sec" id="keyclear">Pašalinti raktą</button>
       </div>
       <div id="keymsg"></div>
+      <hr style="margin:14px 0;border:none;border-top:1px solid var(--bd)">
+      <h3 style="margin:0 0 6px">Nemokamas Gemini raktas (Google AI Studio)</h3>
+      <p class="mut" style="margin-top:0">Skirtas viešiems VMVT vaistų PDF lapeliams skaityti nemokamai (taip pat galima pasirinkti ir sąskaitoms kaip opciją; atmink, kad nemokamas Google planas gali naudoti duomenis mokymui). Saugomas tik šioje naršyklėje ir neįtraukiamas į kopijas.</p>
+      <div class="row">
+        <input id="geminikey" type="password" placeholder="AIza…" style="min-width:320px" autocomplete="off">
+        <button type="button" id="geminikeysave">Išsaugoti Gemini raktą</button>
+        <button type="button" class="sec" id="geminikeytest">Patikrinti Gemini</button>
+        <button type="button" class="sec" id="geminikeyclear">Pašalinti</button>
+      </div>
+      <div id="geminikeymsg"></div>
     </section>
 
     <section class="card">
@@ -542,8 +558,8 @@
 <script src="js/preparation-open-registry.js"></script>
 <script src="js/registry-catalog.js"></script>
 <script src="js/vmvt-bundle.js"></script>
-<script src="js/catalog-withdrawal-assist.js?v=20261224d"></script>
-<script src="js/medicine-ledgers.js?v=20261224c"></script>
+<script src="js/catalog-withdrawal-assist.js?v=20261224e"></script>
+<script src="js/medicine-ledgers.js?v=20261224e"></script>
 <script src="js/withdrawals.js?v=20261224c"></script>
 <script src="js/treatments.js?v=20261224c"></script>
 <script src="js/settings-backup.js"></script>

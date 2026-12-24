@@ -71,9 +71,11 @@ Leidžiamos reikšmės laukui kind_guess (rašyk tiksliai taip, kaip nurodyta, a
 
 Taisyklės: kai pavadinimas ir serija parašyti vienoje eilutėje (pvz. "NEATOX inj.tirp. 500ml || 012043"), atskirk juos. Pagaminimo datą nurodyk tik jei ji aiškiai parašyta dokumente; nesupainiok jos su galiojimo data. Skaičius rašyk su tašku. Kiekvieną sąskaitos eilutę išvardink atskirai, jokių eilučių nesujunk. Datas pakeisk į YYYY-MM-DD.`;
 
+const GEMINI_KEYSTORE = "vet_gemini_key_v1";
+const GEMINI_MODEL = "gemini-2.5-flash";
 const b64=buf=>{ let s="",u=new Uint8Array(buf); for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); };
 async function callClaude(content,max){
-  const k=localStorage.getItem(KEYSTORE); if(!k) throw new Error("Nėra rakto. Įvesk jį skiltyje „Ūkiai ir nustatymai“.");
+  const k=localStorage.getItem(KEYSTORE); if(!k) throw new Error("Nėra Claude rakto. Įvesk jį skiltyje „Ūkiai ir nustatymai“.");
   let r;
   try{
     r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":k,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:MODEL,max_tokens:max,messages:[{role:"user",content}]})});
@@ -82,14 +84,36 @@ async function callClaude(content,max){
   if(!r.ok) throw new Error((j&&j.error&&j.error.message)?j.error.message:("Paslaugos klaida "+r.status));
   return (j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");
 }
+async function callGemini(parts,max){
+  const k=localStorage.getItem(GEMINI_KEYSTORE); if(!k) throw new Error("Nėra Gemini rakto. Įvesk jį skiltyje „Ūkiai ir nustatymai“.");
+  let r;
+  try{
+    r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,{
+      method:"POST",
+      headers:{"content-type":"application/json","x-goog-api-key":k},
+      body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{maxOutputTokens:max||4096}})
+    });
+  }catch(e){ throw new Error("Nepavyko pasiekti Google Gemini paslaugos. Patikrink interneto ryšį."); }
+  let j; try{ j=await r.json(); }catch(e){ j=null; }
+  if(!r.ok) throw new Error((j&&j.error&&j.error.message)?j.error.message:("Gemini klaida "+r.status));
+  return (j?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+}
 async function readInvoice(){
   $("invmsgs").textContent=""; const info=inv.isPdf?$("readinfo2"):$("readinfo"); info.textContent="Skaitoma… tai gali užtrukti iki minutės.";
   $("read").disabled=$("readpdf").disabled=true;
+  const provider=($("inv-ai-provider")&&$("inv-ai-provider").value)==="gemini"?"gemini":"claude";
   try{
-    let block;
-    if(inv.isPdf) block={type:"document",source:{type:"base64",media_type:"application/pdf",data:b64(await inv.file.arrayBuffer())}};
-    else block={type:"image",source:{type:"base64",media_type:"image/jpeg",data:cv.toDataURL("image/jpeg",0.92).split(",")[1]}};
-    let text=await callClaude([block,{type:"text",text:PROMPT}],8000);
+    let text;
+    if(provider==="gemini"){
+      const mime=inv.isPdf?"application/pdf":"image/jpeg";
+      const data64=inv.isPdf?b64(await inv.file.arrayBuffer()):cv.toDataURL("image/jpeg",0.92).split(",")[1];
+      text=await callGemini([{inline_data:{mime_type:mime,data:data64}},{text:PROMPT}],8000);
+    }else{
+      let block;
+      if(inv.isPdf) block={type:"document",source:{type:"base64",media_type:"application/pdf",data:b64(await inv.file.arrayBuffer())}};
+      else block={type:"image",source:{type:"base64",media_type:"image/jpeg",data:cv.toDataURL("image/jpeg",0.92).split(",")[1]}};
+      text=await callClaude([block,{type:"text",text:PROMPT}],8000);
+    }
     function parseInvoiceJson(raw){
       let cleaned=raw.replace(/```(?:json)?/gi,"").replace(/```/g,"").trim();
       const candidates=[];
@@ -121,9 +145,10 @@ async function readInvoice(){
     }
     let data=parseInvoiceJson(text);
     if(!data){
-      const repair=await callClaude([
-        {type:"text",text:`Ankstesnis modelio atsakymas nebuvo teisingas JSON. Grąžink TIK vieną galiojantį JSON objektą pagal šią schemą, be paaiškinimų ir be Markdown: ${PROMPT}\n\nSugadintas atsakymas:\n${text.slice(0,12000)}`}
-      ],8000);
+      const repairPrompt=`Ankstesnis modelio atsakymas nebuvo teisingas JSON. Grąžink TIK vieną galiojantį JSON objektą pagal šią schemą, be paaiškinimų ir be Markdown: ${PROMPT}\n\nSugadintas atsakymas:\n${text.slice(0,12000)}`;
+      const repair=provider==="gemini"
+        ? await callGemini([{text:repairPrompt}],8000)
+        : await callClaude([{type:"text",text:repairPrompt}],8000);
       data=parseInvoiceJson(repair);
     }
     if(!data) throw new Error("DI atsakymas nebuvo suprantamo JSON formato. Pabandyk dar kartą arba naudok aiškesnę PDF kopiją.");
