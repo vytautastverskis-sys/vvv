@@ -72,7 +72,7 @@ Leidžiamos reikšmės laukui kind_guess (rašyk tiksliai taip, kaip nurodyta, a
 Taisyklės: kai pavadinimas ir serija parašyti vienoje eilutėje (pvz. "NEATOX inj.tirp. 500ml || 012043"), atskirk juos. Pagaminimo datą nurodyk tik jei ji aiškiai parašyta dokumente; nesupainiok jos su galiojimo data. Skaičius rašyk su tašku. Kiekvieną sąskaitos eilutę išvardink atskirai, jokių eilučių nesujunk. Datas pakeisk į YYYY-MM-DD.`;
 
 const GEMINI_KEYSTORE = "vet_gemini_key_v1";
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const b64=buf=>{ let s="",u=new Uint8Array(buf); for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); };
 async function callClaude(content,max){
   const k=localStorage.getItem(KEYSTORE); if(!k) throw new Error("Nėra Claude rakto. Įvesk jį skiltyje „Ūkiai ir nustatymai“.");
