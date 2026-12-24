@@ -162,6 +162,21 @@
           <div id="prep-preview"></div><button type="button" id="prep-accept" class="hidden">Patvirtinti pasirinktą aprašą</button>
           <div id="prep-stored"></div>
         </details>
+        <div id="med-card-open-shelf-box" style="margin:10px 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
+          <div style="font-weight:600;margin-bottom:4px;">Tinkamumas po pirmo atidarymo / paruošimo</div>
+          <div id="med-card-open-hint" class="mut" style="font-size:.82rem;margin-bottom:6px;"></div>
+          <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;">
+            <select id="med-card-open-mode" style="min-width:220px;">
+              <option value="">Nenustatytas (tik gamintojo galiojimas)</option>
+              <option value="days">Paros (dienos) po atidarymo</option>
+              <option value="hours">Valandos po atidarymo</option>
+              <option value="immediate">Sunaudoti nedelsiant (likutis nelaikomas)</option>
+              <option value="none">Papildomas terminas netaikomas</option>
+            </select>
+            <input type="number" id="med-card-open-val" min="0.1" step="0.1" placeholder="pvz. 28" style="width:110px;">
+            <span id="med-card-open-unit-lbl" class="mut" style="font-size:.85rem;"></span>
+          </div>
+        </div>
         <h3>Išlaukos</h3>
         <div id="med-card-catalog-assist"></div>
         <div id="med-card-rules"></div>
@@ -185,8 +200,10 @@
         <select id="skind"><option value="">Visos tikslios rūšys</option></select>
         <label class="mut"><input type="checkbox" id="szero"> rodyti ir tuščias partijas</label>
       </div>
+      <div id="stock-expired-alert"></div>
       <div class="tw" style="max-height:420px"><table id="stock"></table></div>
       <p class="mut" id="stockempty">Kol kas vaistų nėra.</p>
+      <div id="stock-vials-panel" class="hidden" style="margin-top:12px;"></div>
     </section>
 
     <section class="card">
@@ -584,12 +601,13 @@
 <script src="js/registry-catalog.js"></script>
 <script src="js/vmvt-bundle.js"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261224h"></script>
-<script src="js/medicine-ledgers.js?v=20261224r"></script>
+<script src="js/opened-vials.js?v=20261224s"></script>
+<script src="js/medicine-ledgers.js?v=20261224s"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
-<script src="js/treatments.js?v=20261224r"></script>
-<script src="js/settings-backup.js?v=20261224h"></script>
-<script src="js/narcotics.js"></script>
+<script src="js/treatments.js?v=20261224s"></script>
+<script src="js/settings-backup.js?v=20261224s"></script>
+<script src="js/narcotics.js?v=20261224s"></script>
 <script src="js/annual-report.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js?v=20261223b"></script>

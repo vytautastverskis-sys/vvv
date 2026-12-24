@@ -103,6 +103,11 @@ function validateBackupData(data){
   if(Object.values(a.animals).some(animal => !backupObject(animal) || typeof animal.number !== "string" || !animal.number)) throw new Error("Netinkami gyvūnų identifikavimo duomenys.");
   for(const [id,b] of Object.entries(m.batches)){
     if(!backupObject(b) || typeof b.name !== "string" || typeof b.unit !== "string" || !Number.isFinite(Number(b.qty_left)) || Number(b.qty_left)<0) throw new Error(`Netinkami vaisto likučio duomenys (${id}).`);
+    if(b.openedVials !== undefined){
+      if(!Array.isArray(b.openedVials) || b.openedVials.some(v => !backupObject(v) || !Number.isFinite(Number(v.qty_left)) || Number(v.qty_left) < 0)){
+        throw new Error(`Netinkami pradarytų flakonų duomenys (${id}).`);
+      }
+    }
   }
   for(const [label,rows] of [["gyvulių",Object.values(a.farms)],["gyvūnų",Object.values(a.animals)],["vaistų judėjimų",m.movements],["gydymų",t.treatments],["laukiančių narkotinių nurašymų",n.pending],["atmestų narkotinių nurašymų",n.rejected],["narkotinių korekcijų",n.corrections]]){
     if(rows.some(row => !backupObject(row))) throw new Error(`Netinkamas įrašas (${label} duomenyse).`);

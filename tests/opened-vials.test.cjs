@@ -1,0 +1,257 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT = path.join(__dirname, "..");
+const code = fs.readFileSync(path.join(ROOT, "js/opened-vials.js"), "utf8");
+const ctx = vm.createContext({ console });
+vm.runInContext(code, ctx);
+const ov = ctx.vetOpenedVials;
+
+const T0 = Date.parse("2026-12-21T09:00:00.000Z");
+const ISO_T0 = new Date(T0).toISOString();
+const DAY = 24 * 3600 * 1000;
+const HOUR = 3600 * 1000;
+
+let seq = 1;
+const uidFn = () => `id_${seq++}`;
+
+const card28d = {
+  name: "TestMed",
+  leafletData: {
+    shelf_life_after_opening_unit: "days",
+    shelf_life_after_opening_value: 28
+  }
+};
+
+// 1. 5 x 100 ml, take 15 ml -> 4 unopened, F1: 85 ml, total 485 ml, usable 485 ml, expired 0
+{
+  const batch = {
+    id: "b1", name: "TestMed", serial: "S1", expiry: "2028-06-30",
+    unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 500
+  };
+  const res = ov.applyVialConsumption(batch, card28d, 15, { openedAtIso: ISO_T0, evalTimeMs: T0, uidFn });
+  assert.equal(batch.qty_left, 485);
+  assert.equal(batch.openedVials.length, 1);
+  assert.equal(batch.openedVials[0].code, "F1");
+  assert.equal(batch.openedVials[0].qty_left, 85);
+  assert.equal(res.allocations.length, 1);
+  assert.equal(res.allocations[0].type, "new");
+  const ev = ov.evaluateBatchStock(batch, card28d, T0 + HOUR);
+  assert.equal(ev.totalPhysical, 485);
+  assert.equal(ev.usableQty, 485);
+  assert.equal(ev.expiredQty, 0);
+  assert.equal(ev.unopenedFullPacks, 4);
+  assert.equal(ev.openUsableVials.length, 1);
+  assert.equal(ev.openUsableVials[0].qty_left, 85);
+}
+
+// 2. 2 x 10 tablets, take 3 -> 1 unopened, F1: 7, total 17
+{
+  const batch = {
+    id: "b2", name: "TestTabs", serial: "T1", expiry: "2028-01-01",
+    unit: "tabl.", pack_size: 10, pack_unit: "tabl.", qty_left: 20
+  };
+  ov.applyVialConsumption(batch, {}, 3, { openedAtIso: ISO_T0, evalTimeMs: T0, uidFn });
+  const ev = ov.evaluateBatchStock(batch, {}, T0 + HOUR);
+  assert.equal(ev.totalPhysical, 17);
+  assert.equal(ev.unopenedFullPacks, 1);
+  assert.equal(ev.openUsableVials[0].qty_left, 7);
+}
+
+// 3. Two opened vials (F1: 60 ml, F2: 40 ml, total 100 ml) -> 0 unopened full packs
+{
+  const batch = {
+    id: "b3", name: "TestMed", serial: "S3", expiry: "2028-06-30",
+    unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 100,
+    openedVials: [
+      { id: "v1", code: "F1", capacity: 100, qty_left: 60, opened_at: ISO_T0, status: "open" },
+      { id: "v2", code: "F2", capacity: 100, qty_left: 40, opened_at: new Date(T0 + 2 * DAY).toISOString(), status: "open" }
+    ]
+  };
+  const ev = ov.evaluateBatchStock(batch, card28d, T0 + 3 * DAY);
+  assert.equal(ev.totalPhysical, 100);
+  assert.equal(ev.unopenedFullPacks, 0);
+  assert.equal(ev.openUsableVials.length, 2);
+  const txt = ov.formatBatchStockCell(batch, card28d, T0 + 3 * DAY);
+  assert.ok(txt.includes("0 piln."));
+  assert.ok(txt.includes("F1: 60 ml"));
+  assert.ok(txt.includes("F2: 40 ml"));
+}
+
+// 4. Same batch, two vials opened at different times (28 d): F1 expires while F2 & unopened stay usable
+{
+  const batch = {
+    id: "b4", name: "TestMed", serial: "S4", expiry: "2028-06-30",
+    unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 250,
+    openedVials: [
+      { id: "v1", code: "F1", capacity: 100, qty_left: 85, opened_at: ISO_T0, status: "open" },
+      { id: "v2", code: "F2", capacity: 100, qty_left: 65, opened_at: new Date(T0 + 10 * DAY).toISOString(), status: "open" }
+    ]
+  };
+  // At day 30: F1 (opened day 0) expired, F2 (opened day 10) still valid until day 38, plus 1 unopened pack (100 ml)
+  const checkMs = T0 + 30 * DAY;
+  const ev = ov.evaluateBatchStock(batch, card28d, checkMs);
+  assert.equal(ev.openExpiredVials.length, 1);
+  assert.equal(ev.openExpiredVials[0].code, "F1");
+  assert.equal(ev.openExpiredQty, 85);
+  assert.equal(ev.openUsableVials.length, 1);
+  assert.equal(ev.openUsableVials[0].code, "F2");
+  assert.equal(ev.unopenedFullPacks, 1);
+  assert.equal(ev.usableQty, 165);
+  assert.equal(ev.expiredQty, 85);
+  assert.equal(ov.planVialConsumption(batch, card28d, 10, { choice: "v1", evalTimeMs: checkMs }).ok, false);
+  assert.equal(ov.planVialConsumption(batch, card28d, 170, { evalTimeMs: checkMs }).ok, false);
+  assert.equal(ov.planVialConsumption(batch, card28d, 20, { choice: "v2", evalTimeMs: checkMs }).ok, true);
+}
+
+// 5. Manufacturer expiry earlier than opened_at + 28 d -> clamped to manufacturer expiry (never extended)
+{
+  const exp = ov.computeVialExpiry("2026-12-20T09:00:00.000Z", "2026-12-25", ov.getCardOpenShelfLife(card28d));
+  assert.equal(exp.limitedBy, "manufacturer");
+  assert.ok(new Date(exp.expiresAt).getFullYear() === 2026 && new Date(exp.expiresAt).getMonth() === 11 && new Date(exp.expiresAt).getDate() === 25);
+}
+
+// 6. Split across vials: F1: 15 ml + 1 x 100 ml unopened, take 20 ml -> F1 empty (15) + F2 new (5, 95 left)
+{
+  const batch = {
+    id: "b6", name: "TestMed", serial: "S6", expiry: "2028-06-30",
+    unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 115,
+    openedVials: [
+      { id: "v1", code: "F1", capacity: 100, qty_left: 15, opened_at: ISO_T0, status: "open" }
+    ],
+    nextVialSeq: 2
+  };
+  const res = ov.applyVialConsumption(batch, card28d, 20, { openedAtIso: new Date(T0 + DAY).toISOString(), evalTimeMs: T0 + DAY, uidFn });
+  assert.equal(batch.qty_left, 95);
+  assert.equal(res.allocations.length, 2);
+  assert.equal(res.allocations[0].code, "F1");
+  assert.equal(res.allocations[0].take, 15);
+  assert.equal(res.allocations[1].code, "F2");
+  assert.equal(res.allocations[1].take, 5);
+  assert.equal(batch.openedVials[0].status, "empty");
+  assert.equal(batch.openedVials[0].qty_left, 0);
+  assert.equal(batch.openedVials[1].status, "open");
+  assert.equal(batch.openedVials[1].qty_left, 95);
+}
+
+// 7. Explicit selection of F2 leaves F1 untouched
+{
+  const batch = {
+    id: "b7", name: "TestMed", serial: "S7", expiry: "2028-06-30",
+    unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 140,
+    openedVials: [
+      { id: "v1", code: "F1", capacity: 100, qty_left: 60, opened_at: ISO_T0, status: "open" },
+      { id: "v2", code: "F2", capacity: 100, qty_left: 80, opened_at: new Date(T0 + DAY).toISOString(), status: "open" }
+    ]
+  };
+  ov.applyVialConsumption(batch, card28d, 10, { choice: "v2", evalTimeMs: T0 + 2 * DAY, uidFn });
+  assert.equal(batch.openedVials[0].qty_left, 60);
+  assert.equal(batch.openedVials[1].qty_left, 70);
+  assert.equal(batch.qty_left, 130);
+}
+
+// 8. Separate serials stay separate batches
+{
+  const bA = { id: "sA", name: "TestMed", serial: "SER-A", expiry: "2028-06-30", unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 100 };
+  const bB = { id: "sB", name: "TestMed", serial: "SER-B", expiry: "2028-06-30", unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 100 };
+  ov.applyVialConsumption(bA, card28d, 25, { openedAtIso: ISO_T0, evalTimeMs: T0, uidFn });
+  assert.equal(bA.qty_left, 75);
+  assert.equal(bA.openedVials.length, 1);
+  assert.equal(bB.qty_left, 100);
+  assert.equal(bB.openedVials, undefined);
+}
+
+// 9. Explicit disposal of expired F1 (85 ml) from 485 ml -> qty_left = 400, expiredQty = 0, nuostolis -85; double disposal throws
+{
+  const batch = {
+    id: "b9", name: "TestMed", owner: "vet", kind: "receptinis", serial: "S9", expiry: "2028-06-30",
+    unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 485,
+    openedVials: [
+      { id: "v9", code: "F1", capacity: 100, qty_left: 85, opened_at: ISO_T0, status: "open" }
+    ]
+  };
+  const mv = ov.disposeOpenedVial(batch, "v9", { reason: "Pasibaigė terminas po atidarymo", actor: "Vytas", uidFn });
+  assert.equal(batch.qty_left, 400);
+  assert.equal(mv.type, "nuostolis");
+  assert.equal(mv.qty, -85);
+  assert.equal(mv.loss_reason, "Pasibaigė terminas po atidarymo");
+  assert.equal(mv.vet, "Vytas");
+  const ev = ov.evaluateBatchStock(batch, card28d, T0 + 40 * DAY);
+  assert.equal(ev.expiredQty, 0);
+  assert.equal(ev.usableQty, 400);
+  assert.throws(() => ov.disposeOpenedVial(batch, "v9", { reason: "Again", actor: "Vytas", uidFn }));
+}
+
+// 10. "immediate", "none", and null (unknown) shelf-life behaviors
+{
+  const batch = {
+    id: "b10", name: "Vax", serial: "V1", expiry: "2028-06-30",
+    unit: "ml", pack_size: 50, pack_unit: "ml", qty_left: 40,
+    openedVials: [{ id: "vi", code: "F1", capacity: 50, qty_left: 40, opened_at: ISO_T0, status: "open" }]
+  };
+  const cardImm = { openShelfLife: { unit: "immediate", value: null } };
+  assert.equal(ov.evaluateBatchStock(batch, cardImm, T0 + 60000).openExpiredQty, 40);
+  const cardNone = { openShelfLife: { unit: "none", value: null } };
+  assert.equal(ov.evaluateBatchStock(batch, cardNone, T0 + 100 * DAY).openExpiredQty, 0);
+  const evUnknown = ov.evaluateBatchStock(batch, {}, T0 + 100 * DAY);
+  assert.equal(evUnknown.shelfLife.status, "unknown");
+  assert.equal(evUnknown.openUsableVials[0].openTermUnknown, true);
+  assert.equal(evUnknown.openExpiredQty, 0);
+}
+
+// 11. Pre-opening a vial manually preserves batch.qty_left and decreases unopenedFullPacks by 1
+{
+  const batch = {
+    id: "b11", name: "TestMed", serial: "S11", expiry: "2028-06-30",
+    unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 300
+  };
+  const v = ov.openNewVialManually(batch, card28d, { openedAtIso: ISO_T0, capacity: 100, uidFn });
+  assert.equal(batch.qty_left, 300);
+  assert.equal(v.code, "F1");
+  assert.equal(v.qty_left, 100);
+  const ev = ov.evaluateBatchStock(batch, card28d, T0 + HOUR);
+  assert.equal(ev.unopenedFullPacks, 2);
+  assert.equal(ev.openUsableVials.length, 1);
+}
+
+// 12. Retroactive treatment time (09:00 opened, 2 h shelf-life -> 11:00): 10:00 allowed, 12:00 blocked
+{
+  const card2h = { openShelfLife: { unit: "hours", value: 2 } };
+  const batch = {
+    id: "b12", name: "Short", serial: "SH1", expiry: "2028-06-30",
+    unit: "ml", pack_size: 50, pack_unit: "ml", qty_left: 30,
+    openedVials: [{ id: "vs", code: "F1", capacity: 50, qty_left: 30, opened_at: ISO_T0, status: "open" }]
+  };
+  assert.equal(ov.planVialConsumption(batch, card2h, 10, { evalTimeMs: T0 + 1 * HOUR }).ok, true);
+  assert.equal(ov.planVialConsumption(batch, card2h, 10, { evalTimeMs: T0 + 3 * HOUR }).ok, false);
+}
+
+// 13. Legacy partial batch (qty_left=90 ml, pack_size=100, openedVials=[]) deducts without fabricating a puncture date
+{
+  const batch = {
+    id: "b13", name: "Legacy", serial: "L1", expiry: "2028-06-30",
+    unit: "ml", pack_size: 100, pack_unit: "ml", qty_left: 90, openedVials: []
+  };
+  const res = ov.applyVialConsumption(batch, card28d, 10, { openedAtIso: ISO_T0, evalTimeMs: T0, uidFn });
+  assert.equal(batch.qty_left, 80);
+  assert.equal(batch.openedVials.length, 0);
+  assert.equal(res.allocations[0].type, "untracked");
+}
+
+// 14. Static wiring checks
+{
+  const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
+  const idxOv = html.indexOf("js/opened-vials.js");
+  const idxMl = html.indexOf("js/medicine-ledgers.js");
+  const idxTr = html.indexOf("js/treatments.js");
+  assert.ok(idxOv > 0 && idxOv < idxMl && idxMl < idxTr, "opened-vials.js must load before medicine-ledgers.js and treatments.js");
+  assert.ok(html.includes('id="med-card-open-mode"'));
+  assert.ok(html.includes('id="stock-expired-alert"'));
+  assert.ok(html.includes('id="stock-vials-panel"'));
+  const ledgers = fs.readFileSync(path.join(ROOT, "js/medicine-ledgers.js"), "utf8");
+  assert.ok(!/\bsaveM\s*\(/.test(ledgers), "medicine-ledgers.js must not call undefined saveM()");
+}
+
+console.log("PASS: opened-vials tracks per-vial expiry, FEFO selection, clamping, splits, manual opening, loss disposal, retroactive checks, legacy remainders, and HTML/JS wiring.");
