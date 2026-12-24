@@ -42,9 +42,9 @@
     const reg=/^(lt|eu)\s*\//i.test(q);
     const found=[];
     for(const row of records){
-      const name=fold(row.name),code=compact(row.code),packs=compact(row.packIds);
-      const exact=compact(name)===key||code===key||row.id===key;
-      if(exact || (reg?code.includes(key)||packs.includes(key):words.every(w=>name.includes(w))||code.includes(key)||packs.includes(key)||row.id.includes(key)))
+      const name=fold(row.name),cname=compact(name),code=compact(row.code),packs=compact(row.packIds);
+      const exact=cname===key||code===key||row.id===key;
+      if(exact || (reg?code.includes(key)||packs.includes(key):words.every(w=>name.includes(w))||cname.includes(key)||code.includes(key)||packs.includes(key)||row.id.includes(key)))
         found.push({row,score:exact?0:name.startsWith(q)?1:2});
     }
     found.sort((a,b)=>a.score-b.score||a.row.name.localeCompare(b.row.name,"lt"));
