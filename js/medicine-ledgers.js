@@ -123,6 +123,7 @@ function renderMedicineCards(db=loadM()){
   $("med-card-add-rule").disabled=!!card.preparationDescription?.record&&!card.preparationDescription.record.openData;
   $("med-card-save").disabled=!!card.preparationDescription?.record&&!card.preparationDescription.record.openData;
   renderMedicineCardDescription(card);
+  if(window.vetCatalogWithdrawalAssist) window.vetCatalogWithdrawalAssist.renderCatalogWithdrawalAssist(card);
 
   const speciesOptions=$("t-withhold-species-options");
   speciesOptions.textContent="";
@@ -130,6 +131,37 @@ function renderMedicineCards(db=loadM()){
     (item.withdrawalRules||[]).map(rule=>norm(rule.species)).filter(Boolean)))].sort((a,b)=>a.localeCompare(b));
   species.forEach(value=>{const option=el("option");option.value=value;speciesOptions.appendChild(option);});
 }
+
+window.applyCatalogWithdrawalDraft = function(draftRules){
+  if(!Array.isArray(draftRules) || !draftRules.length) return;
+  let added = 0;
+  for(const d of draftRules){
+    const sig = [d.species, d.route, d.production].map(key).join("|");
+    const exists = medicineCardRules.some(r => [r.species, r.route, r.production].map(key).join("|") === sig);
+    if(exists) continue;
+    medicineCardRules.push({
+      id: uid(),
+      species: d.species || "",
+      route: d.route || "",
+      production: d.production || "",
+      duration: d.duration === null || d.duration === undefined ? "" : String(d.duration),
+      unit: d.unit === "hours" ? "hours" : "days",
+      source: "manual",
+      sourceReference: d.sourceReference || "",
+      registryNote: d.registryNote || ""
+    });
+    added++;
+  }
+  const box = $("med-card-msg");
+  box.textContent = "";
+  if(added > 0){
+    medicineCardDirty = true;
+    renderMedicineCardRules();
+    msg(box, "ok", `Į lentelę pridėta ${added} pasiūlymų iš katalogo. Patikrink skaičius pagal oficialų tekstą ir paspausk „Išsaugoti preparato kortelę“.`);
+  } else {
+    msg(box, "warn", "Tokios išlaukų eilutės lentelėje jau yra.");
+  }
+};
 
 $("med-card-select").onchange=()=>{
   if(medicineCardDirty&&!confirm("Neišsaugoti preparato kortelės pakeitimai bus atmesti. Tęsti?")){
