@@ -172,9 +172,19 @@ function startReview(d){
       else if(KINDS.includes(l.kind_guess)){kind=l.kind_guess;src="spėjimas";}
       else if(!norm(l.serial)){kind="priemonė";src="spėjimas";}
       const exp=/^3\d{3}-/.test(l.expiry||"")?"":(l.expiry||"");
-      return {code:norm(l.code),name,serial:norm(l.serial),manufacture_date:isoDate(l.manufacture_date),expiry:exp,qty:l.qty,unit:l.unit||"vnt",
-        pack_size:c&&c.pack_size!==undefined&&c.pack_size!==""?c.pack_size:pk.size,pack_unit:c&&c.pack_unit?c.pack_unit:pk.unit,
-        unit_price:l.unit_price??"",line_net:l.line_net??"",kind,kind_src:src};
+      const rawUnit=l.unit||"vnt";
+      const pack_size=c&&c.pack_size!==undefined&&c.pack_size!==""?c.pack_size:pk.size;
+      const pack_unit=c&&c.pack_unit?c.pack_unit:pk.unit;
+      let qty=l.qty, unit=rawUnit, unit_price=l.unit_price??"";
+      const psNum=Number(pack_size), qNum=Number(qty);
+      if(typeof isPieceUnit==="function" && isPieceUnit(rawUnit) && Number.isFinite(psNum) && psNum>0 && isMeasureUnit(pack_unit) && Number.isFinite(qNum) && qNum>0){
+        qty=Number((qNum*psNum).toFixed(3));
+        unit=String(pack_unit).toLowerCase();
+        const upNum=Number(unit_price);
+        if(Number.isFinite(upNum) && upNum>0) unit_price=Number((upNum/psNum).toFixed(4));
+      }
+      return {code:norm(l.code),name,serial:norm(l.serial),manufacture_date:isoDate(l.manufacture_date),expiry:exp,qty,unit,
+        pack_size,pack_unit,unit_price,line_net:l.line_net??"",kind,kind_src:src};
     })};
   renderReview(); $("review").classList.remove("hidden"); $("ok").checked=false; $("commit").disabled=true; $("commitinfo").textContent="";
   $("review").scrollIntoView({behavior:"smooth"});

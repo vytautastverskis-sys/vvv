@@ -381,10 +381,11 @@ function renderTreatMedRows(){
     s.appendChild(el("option", "— pasirink vaistą —")).value = "";
     for(const b of batches){
       const reserved = pendingNarcQty(b.id);
+      const physTxt = typeof fmtStockWithPacks === "function" ? fmtStockWithPacks(b.qty_left, b.unit, b.pack_size, b.pack_unit) : `${fmtQ(b.qty_left)} ${b.unit}`;
       const stockText = b.kind === "narkotinis"
-        ? `fizinis: ${fmtQ(b.qty_left)}, rezervuota: ${fmtQ(reserved)}, laisva: ${fmtQ(availableQty(b))}`
-        : `likutis: ${fmtQ(b.qty_left)}`;
-      const o = el("option", `${b.name} [ser. ${b.serial||"–"}, gal. ${b.expiry||"–"}] — ${stockText} ${b.unit} (${ownerLabel(b.owner,farms)})`);
+        ? `fizinis: ${physTxt}, rezervuota: ${fmtQ(reserved)}, laisva: ${fmtQ(availableQty(b))} ${b.unit}`
+        : `likutis: ${physTxt}`;
+      const o = el("option", `${b.name} [ser. ${b.serial||"–"}, gal. ${b.expiry||"–"}] — ${stockText} (${ownerLabel(b.owner,farms)})`);
       o.value = b.id;
       s.appendChild(o);
     }
