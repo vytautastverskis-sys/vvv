@@ -4,6 +4,7 @@
    ===================================================================== */
 let tMedRows = [];
 let tDraft = null;
+let tSelectedAnimals = [];
 
 $("t-date").value = todayStr();
 $("t-dose-time").value = currentLocalTimeValue();
@@ -133,27 +134,167 @@ $("t-narc-edit-later").onclick=()=>{
   switchTab("narc");
 };
 
-function syncTreatForm(){
+function getFarmAnimals(farmId){
+  return Object.values(loadA().animals)
+    .filter(a => a.farm_id === farmId)
+    .sort((a,b) => a.number.localeCompare(b.number));
+}
+
+function applySelectedAnimalsToForm(){
   const aDb = loadA();
-  const farms = aDb.farms;
+  const chosen = tSelectedAnimals.map(k => aDb.animals[k]).filter(Boolean);
+  const st = $("t-multi-animal-status");
+  if(st) st.textContent = `Pasirinkta: ${chosen.length} gyv.`;
+  if(!chosen.length) return;
+  $("t-animal-sel").value = "";
+  $("t-animal-num").value = chosen.map(a => a.number).filter(Boolean).join(", ");
+  const spList = [...new Set(chosen.map(a => norm(a.species)).filter(Boolean))];
+  const sexList = [...new Set(chosen.map(a => norm(a.sex)).filter(Boolean))];
+  $("t-species-sex").value = [spList.join(" / "), sexList.join(" / ")].filter(Boolean).join(", ")
+    + (chosen.length > 1 ? ` (${chosen.length} gyv.)` : "");
+  $("t-withhold-species").value = spList[0] || "";
+  const ages = chosen.map(a => Number(ageMonths(a.birth_date))).filter(n => Number.isFinite(n) && n >= 0);
+  if(ages.length){
+    const minA = Math.min(...ages), maxA = Math.max(...ages);
+    $("t-age").value = minA === maxA ? `${minA} mėn.` : `${minA}–${maxA} mėn.`;
+  } else {
+    $("t-age").value = "";
+  }
+  renderTreatMedRows();
+}
+
+function renderMultiAnimalPicker(){
+  const list = $("t-multi-animal-list");
+  if(!list) return;
+  const farmId = $("t-farm").value;
+  const q = norm($("t-multi-animal-filter")?.value).toLowerCase();
+  const animals = getFarmAnimals(farmId);
+  const selectedSet = new Set(tSelectedAnimals);
+  list.textContent = "";
+  const filtered = animals.filter(a => {
+    if(!q) return true;
+    const m = ageMonths(a.birth_date);
+    const hay = `${a.number||""} ${a.name||""} ${a.breed||""} ${a.species||""} ${a.sex||""} ${m ? m + " mėn." : ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+  if(!filtered.length){
+    list.appendChild(el("div", "Gyvulių nerasta.", "mut"));
+    return;
+  }
+  for(const a of filtered){
+    const key = a.farm_id + "::" + a.number;
+    const lbl = docEl("label");
+    lbl.style.cssText = "display:flex;align-items:center;gap:8px;margin:0;padding:4px 6px;border-radius:4px;cursor:pointer;background:#fff;border:1px solid #e2e8f0;";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.style.width = "auto";
+    cb.checked = selectedSet.has(key);
+    cb.onchange = () => {
+      if(cb.checked){ if(!tSelectedAnimals.includes(key)) tSelectedAnimals.push(key); }
+      else { tSelectedAnimals = tSelectedAnimals.filter(k => k !== key); }
+      applySelectedAnimalsToForm();
+    };
+    const m = ageMonths(a.birth_date);
+    const meta = [a.name, a.breed, a.sex, m ? `${m} mėn.` : ""].filter(Boolean).join(" • ");
+    const txt = el("span", `${a.number}${meta ? " — " + meta : ""}`);
+    txt.style.fontSize = ".85rem";
+    lbl.appendChild(cb); lbl.appendChild(txt);
+    list.appendChild(lbl);
+  }
+  const st = $("t-multi-animal-status");
+  if(st) st.textContent = `Pasirinkta: ${tSelectedAnimals.length} gyv.`;
+}
+function docEl(tag){ return document.createElement(tag); }
+
+function getTreatmentAnimalContext(){
+  const aDb = loadA();
+  const estFn = window.vetDosageCalculator?.estimateAnimalWeight;
+  if(tSelectedAnimals.length > 0){
+    const chosen = tSelectedAnimals.map(k => aDb.animals[k]).filter(Boolean);
+    if(chosen.length){
+      const ages = chosen.map(a => Number(ageMonths(a.birth_date))).filter(n => Number.isFinite(n) && n >= 0);
+      const avgAge = ages.length ? ages.reduce((s,v)=>s+v,0) / ages.length : null;
+      const breed = chosen.map(a => a.breed).find(Boolean) || "";
+      const sex = chosen.length === 1 ? (chosen[0].sex || "") : "";
+      const species = chosen[0].species || norm($("t-withhold-species").value);
+      return {
+        count: chosen.length,
+        suggestedWeight: estFn && avgAge !== null ? estFn({ species, breed, sex, ageMonths: avgAge }) : null
+      };
+    }
+  }
+  const selVal = $("t-animal-sel").value;
+  const single = selVal ? aDb.animals[selVal] : null;
+  if(single){
+    const m = Number(ageMonths(single.birth_date));
+    return {
+      count: 1,
+      suggestedWeight: estFn && Number.isFinite(m) ? estFn({ species: single.species, breed: single.breed, sex: single.sex, ageMonths: m }) : null
+    };
+  }
+  const ageMatch = norm($("t-age").value).match(/(\d+(?:[.,]\d+)?)/);
+  const manualAge = ageMatch ? Number(ageMatch[1].replace(",", ".")) : null;
+  return {
+    count: 1,
+    suggestedWeight: estFn && manualAge !== null ? estFn({ species: norm($("t-withhold-species").value), ageMonths: manualAge }) : null
+  };
+}
+
+function syncTreatForm(){
   const farmId = $("t-farm").value;
   const aSel = $("t-animal-sel");
   const prevA = aSel.value;
   aSel.textContent = "";
   aSel.appendChild(el("option", "— pasirink gyvulį iš sąrašo —")).value = "";
-  const farmAnimals = Object.values(aDb.animals)
-    .filter(a => a.farm_id === farmId)
-    .sort((a,b) => a.number.localeCompare(b.number));
+  const farmAnimals = getFarmAnimals(farmId);
   for(const a of farmAnimals){
     const o = el("option", `${a.number}${a.name ? " – " + a.name : ""} (${a.species || "gyvulys"}, ${ageMonths(a.birth_date) || "?"} mėn.)`);
     o.value = a.farm_id + "::" + a.number;
     aSel.appendChild(o);
   }
   if([...aSel.options].some(o=>o.value===prevA)) aSel.value = prevA;
+  if($("t-multi-animal-box") && !$("t-multi-animal-box").classList.contains("hidden")){
+    renderMultiAnimalPicker();
+  }
   renderTreatMedRows();
 }
 
+if($("t-multi-animal-btn")){
+  $("t-multi-animal-btn").onclick = () => {
+    const box = $("t-multi-animal-box");
+    box.classList.toggle("hidden");
+    if(!box.classList.contains("hidden")) renderMultiAnimalPicker();
+  };
+  $("t-multi-animal-filter").oninput = renderMultiAnimalPicker;
+  $("t-multi-select-vis").onclick = () => {
+    const farmId = $("t-farm").value;
+    const q = norm($("t-multi-animal-filter").value).toLowerCase();
+    for(const a of getFarmAnimals(farmId)){
+      const m = ageMonths(a.birth_date);
+      const hay = `${a.number||""} ${a.name||""} ${a.breed||""} ${a.species||""} ${a.sex||""} ${m ? m + " mėn." : ""}`.toLowerCase();
+      if(!q || hay.includes(q)){
+        const key = a.farm_id + "::" + a.number;
+        if(!tSelectedAnimals.includes(key)) tSelectedAnimals.push(key);
+      }
+    }
+    renderMultiAnimalPicker();
+    applySelectedAnimalsToForm();
+  };
+  $("t-multi-clear").onclick = () => {
+    tSelectedAnimals = [];
+    $("t-animal-num").value = "";
+    $("t-species-sex").value = "";
+    $("t-withhold-species").value = "";
+    $("t-age").value = "";
+    renderMultiAnimalPicker();
+    renderTreatMedRows();
+  };
+  $("t-multi-close").onclick = () => { $("t-multi-animal-box").classList.add("hidden"); };
+}
+
 $("t-farm").onchange = () => {
+  tSelectedAnimals = [];
+  if($("t-multi-animal-box")) $("t-multi-animal-box").classList.add("hidden");
   $("t-animal-num").value = "";
   $("t-species-sex").value = "";
   $("t-withhold-species").value = "";
@@ -162,6 +303,8 @@ $("t-farm").onchange = () => {
 };
 
 $("t-animal-sel").onchange = () => {
+  tSelectedAnimals = [];
+  if($("t-multi-animal-box")) $("t-multi-animal-box").classList.add("hidden");
   const val = $("t-animal-sel").value;
   if(!val) return;
   const a = loadA().animals[val];
@@ -277,11 +420,6 @@ function renderTreatMedRows(){
     }
     l2.appendChild(qWrap); wrap.appendChild(l2);
 
-    const l3 = el("label"); l3.appendChild(el("span", "Dozavimas / būdas"));
-    const idose = el("input"); idose.type = "text"; idose.placeholder = "pvz. 15 ml i/m, 1x/d"; idose.value = row.dose || "";
-    idose.oninput = () => { row.dose = idose.value; };
-    l3.appendChild(idose); wrap.appendChild(l3);
-
     const medBatch = mDbBatch(row.batchId);
     const spMatch = typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies : normalizeWithdrawalMatch;
     const routes = medBatch ? [...new Set((loadM().catalog[medBatch.med_key]?.withdrawalRules||[])
@@ -294,8 +432,8 @@ function renderTreatMedRows(){
     const routeListId=`t-route-options-${idx}`;
     const routeList=el("datalist"); routeList.id=routeListId;
     routes.forEach(route=>{const option=el("option");option.value=route;routeList.appendChild(option);});
-    const l4 = el("label"); l4.appendChild(el("span", "Vaisto naudojimo būdas (kortelei)"));
-    const iroute = el("input"); iroute.type="text"; iroute.setAttribute("list",routeListId); iroute.placeholder="pvz. Leisti į raumenis"; iroute.value=row.route||"";
+    const l4 = el("label"); l4.appendChild(el("span", "Vaisto naudojimo būdas"));
+    const iroute = el("input"); iroute.type="text"; iroute.setAttribute("list",routeListId); iroute.placeholder="pvz. i/m (į raumenis)"; iroute.value=row.route||"";
     iroute.oninput = () => { row.route=iroute.value; };
     iroute.onchange = () => { row.route=iroute.value; row.withdrawalRulesDraft=null; renderTreatMedRows(); };
     l4.appendChild(iroute);
@@ -310,27 +448,20 @@ function renderTreatMedRows(){
     }
     wrap.appendChild(l4); wrap.appendChild(routeList);
 
-    const l5 = el("label"); l5.appendChild(el("span", "Kurso trukmė iš viso (paromis)"));
-    const idays = el("input"); idays.type="number"; idays.min="1"; idays.step="1"; idays.placeholder="pvz. 3";
-    idays.value=row.courseDays??""; idays.oninput=()=>{row.courseDays=idays.value;};
-    l5.appendChild(idays); wrap.appendChild(l5);
-
-    const l6 = el("label"); l6.appendChild(el("span", "Tarpas tarp dozių (val.)"));
-    const iinterval=el("input"); iinterval.type="number"; iinterval.min="0.01"; iinterval.step="0.01"; iinterval.placeholder="pvz. 24 arba 12";
-    iinterval.value=row.intervalHours??""; iinterval.oninput=()=>{row.intervalHours=iinterval.value;};
-    l6.appendChild(iinterval); wrap.appendChild(l6);
-
     if(row._calcOpen && medBatch && window.vetDosageCalculator){
       const card = loadM().catalog[medBatch.med_key] || { name: medBatch.name };
+      const ctx = getTreatmentAnimalContext();
       window.vetDosageCalculator.renderDosageCalculatorPanel(calcBox, {
         card,
         species,
         route: row.route,
+        suggestedWeight: ctx.suggestedWeight,
+        defaultAnimalCount: ctx.count,
         onApply: (vals) => {
           row.qty = vals.qty;
           if(vals.dose) row.dose = vals.dose;
-          if(vals.courseDays) row.courseDays = vals.courseDays;
-          if(vals.intervalHours) row.intervalHours = vals.intervalHours;
+          row.courseDays = vals.courseDays || "";
+          row.intervalHours = vals.intervalHours || "";
           row._calcOpen = false;
           renderTreatMedRows();
         },
@@ -341,6 +472,39 @@ function renderTreatMedRows(){
       });
       wrap.appendChild(calcBox);
     }
+
+    const extraDet = document.createElement("details");
+    extraDet.style.cssText = "grid-column:1 / -1;border:1px dashed #cbd5e1;border-radius:6px;padding:6px 8px;background:#f8fafc;";
+    const sumParts = [];
+    if(norm(row.dose)) sumParts.push(norm(row.dose));
+    if(row.courseDays) sumParts.push(`${row.courseDays} d.`);
+    if(row.intervalHours) sumParts.push(`kas ${row.intervalHours} val.`);
+    const extraSum = document.createElement("summary");
+    extraSum.style.cssText = "cursor:pointer;font-size:.84rem;color:#475569;";
+    extraSum.textContent = sumParts.length
+      ? `Dozavimas / kursas: ${sumParts.join(" • ")} (spausk koreguoti)`
+      : "Papildomi kurso ir dozavimo laukai (jei pildai ranka)";
+    extraDet.appendChild(extraSum);
+
+    const extraGrid = el("div");
+    extraGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px;";
+    const l3 = el("label"); l3.appendChild(el("span", "Dozavimas (aprašas)"));
+    const idose = el("input"); idose.type = "text"; idose.placeholder = "pvz. 60 ml (600 kg)"; idose.value = row.dose || "";
+    idose.oninput = () => { row.dose = idose.value; };
+    l3.appendChild(idose); extraGrid.appendChild(l3);
+
+    const l5 = el("label"); l5.appendChild(el("span", "Kurso trukmė (paromis)"));
+    const idays = el("input"); idays.type="number"; idays.min="1"; idays.step="1"; idays.placeholder="tuščia = 1 dozė";
+    idays.value=row.courseDays??""; idays.oninput=()=>{row.courseDays=idays.value;};
+    l5.appendChild(idays); extraGrid.appendChild(l5);
+
+    const l6 = el("label"); l6.appendChild(el("span", "Tarpas tarp dozių (val.)"));
+    const iinterval=el("input"); iinterval.type="number"; iinterval.min="0.01"; iinterval.step="0.01"; iinterval.placeholder="pvz. 24 arba 12";
+    iinterval.value=row.intervalHours??""; iinterval.oninput=()=>{row.intervalHours=iinterval.value;};
+    l6.appendChild(iinterval); extraGrid.appendChild(l6);
+
+    extraDet.appendChild(extraGrid);
+    wrap.appendChild(extraDet);
 
     const ruleBox=el("div"); ruleBox.style.gridColumn="1 / -1";
     renderTreatmentWithdrawalRules(ruleBox,row,medBatch,species,idx);
