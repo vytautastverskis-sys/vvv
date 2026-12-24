@@ -39,12 +39,24 @@ function normalizeWithdrawalMatch(value){
   return String(value || "").trim().replace(/\s+/g," ").toLowerCase();
 }
 
+function normalizeWithdrawalSpecies(value){
+  const s = normalizeWithdrawalMatch(value);
+  if(s === "galvijai" || s === "galvijas") return "galvijas";
+  if(s === "kiaulės" || s === "kiaules" || s === "kiaulė" || s === "kiaule") return "kiaulė";
+  if(s === "avys" || s === "avis") return "avis";
+  if(s === "ožkos" || s === "ozkos" || s === "ožka" || s === "ozka") return "ožka";
+  if(s === "žirgai" || s === "zirgai" || s === "žirgas" || s === "zirgas" || s === "arkliai" || s === "arklys") return "arklys";
+  if(s === "šunys" || s === "sunys" || s === "šuo" || s === "suo") return "šuo";
+  if(s === "katės" || s === "kates" || s === "katė" || s === "kate") return "katė";
+  return s;
+}
+
 function matchingWithdrawalRules(card, species, route){
   if(!card || !Array.isArray(card.withdrawalRules)) return [];
-  const speciesKey = normalizeWithdrawalMatch(species), routeKey = normalizeWithdrawalMatch(route);
+  const speciesKey = normalizeWithdrawalSpecies(species), routeKey = normalizeWithdrawalMatch(route);
   if(!speciesKey || !routeKey) return [];
   return card.withdrawalRules
-    .filter(rule => normalizeWithdrawalMatch(rule.species) === speciesKey
+    .filter(rule => normalizeWithdrawalSpecies(rule.species) === speciesKey
       && normalizeWithdrawalMatch(rule.route) === routeKey)
     .map(rule => ({
       id: rule.id || "",

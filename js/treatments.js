@@ -219,7 +219,8 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
   });
 
   const add=el("button","+ Pridėti produkcijos išlauką","sec");add.type="button";add.style.marginTop="6px";
-  add.disabled=!species||!row.route||!!loadM().catalog[batch.med_key]?.preparationDescription?.record;
+  const attachedRec=loadM().catalog[batch.med_key]?.preparationDescription?.record;
+  add.disabled=!species||!row.route||!!(attachedRec&&!attachedRec.openData);
   add.onclick=()=>{
     rules.push({id:"",species,route:row.route,production:"",duration:"",unit:"days",source:"manual",sourceReference:""});
     renderTreatmentWithdrawalRules(box,row,batch,species,index);
@@ -269,17 +270,32 @@ function renderTreatMedRows(){
     l3.appendChild(idose); wrap.appendChild(l3);
 
     const medBatch = mDbBatch(row.batchId);
+    const spMatch = typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies : normalizeWithdrawalMatch;
     const routes = medBatch ? [...new Set((loadM().catalog[medBatch.med_key]?.withdrawalRules||[])
-      .filter(rule=>normalizeWithdrawalMatch(rule.species)===normalizeWithdrawalMatch(species))
+      .filter(rule=>spMatch(rule.species)===spMatch(species))
       .map(rule=>norm(rule.route)).filter(Boolean))] : [];
+    if(routes.length === 1 && !norm(row.route)){
+      row.route = routes[0];
+      row.withdrawalRulesDraft = null;
+    }
     const routeListId=`t-route-options-${idx}`;
     const routeList=el("datalist"); routeList.id=routeListId;
     routes.forEach(route=>{const option=el("option");option.value=route;routeList.appendChild(option);});
     const l4 = el("label"); l4.appendChild(el("span", "Vaisto naudojimo būdas (kortelei)"));
-    const iroute = el("input"); iroute.type="text"; iroute.setAttribute("list",routeListId); iroute.placeholder="pvz. į raumenis"; iroute.value=row.route||"";
+    const iroute = el("input"); iroute.type="text"; iroute.setAttribute("list",routeListId); iroute.placeholder="pvz. Leisti į raumenis"; iroute.value=row.route||"";
     iroute.oninput = () => { row.route=iroute.value; };
     iroute.onchange = () => { row.route=iroute.value; row.withdrawalRulesDraft=null; renderTreatMedRows(); };
-    l4.appendChild(iroute); wrap.appendChild(l4); wrap.appendChild(routeList);
+    l4.appendChild(iroute);
+    if(routes.length > 1){
+      const quick=el("div"); quick.className="row"; quick.style.cssText="gap:4px;margin-top:4px;flex-wrap:wrap;";
+      routes.forEach(rName=>{
+        const rb=el("button",rName,norm(row.route)===rName?"":"sec"); rb.type="button"; rb.style.cssText="padding:3px 8px;font-size:.8rem;";
+        rb.onclick=()=>{ row.route=rName; row.withdrawalRulesDraft=null; renderTreatMedRows(); };
+        quick.appendChild(rb);
+      });
+      l4.appendChild(quick);
+    }
+    wrap.appendChild(l4); wrap.appendChild(routeList);
 
     const l5 = el("label"); l5.appendChild(el("span", "Kurso trukmė iš viso (paromis)"));
     const idays = el("input"); idays.type="number"; idays.min="1"; idays.step="1"; idays.placeholder="pvz. 3";
@@ -310,15 +326,17 @@ function mDbBatch(batchId){
 function saveTreatmentWithdrawalRules(mDb,med,now){
   const rules=med.withdrawalRulesToSave||[];
   if(!rules.length) return;
-  if(mDb.catalog[med.med_key]?.preparationDescription?.record)throw new Error("Oficialios kortelės išlaukos ranka nekeičiamos.");
+  const attachedRec=mDb.catalog[med.med_key]?.preparationDescription?.record;
+  if(attachedRec&&!attachedRec.openData)throw new Error("Oficialios kortelės išlaukos ranka nekeičiamos.");
   if(!med.med_key) throw new Error(`Nepavyko nustatyti preparato rakto vaistui „${med.name}“.`);
   let card=mDb.catalog[med.med_key];
   if(!card) card=mDb.catalog[med.med_key]={name:med.name,kind:med.kind,withdrawalRules:[]};
   const cardRules=Array.isArray(card.withdrawalRules)?card.withdrawalRules:[];
+  const spMatch = typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies : normalizeWithdrawalMatch;
   for(const rule of rules){
-    const signature=[rule.species,rule.route,rule.production].map(normalizeWithdrawalMatch).join("|");
+    const signature=[spMatch(rule.species),normalizeWithdrawalMatch(rule.route),normalizeWithdrawalMatch(rule.production)].join("|");
     const existingIndex=cardRules.findIndex(item=>item.id===rule.id
-      ||[item.species,item.route,item.production].map(normalizeWithdrawalMatch).join("|")===signature);
+      ||[spMatch(item.species),normalizeWithdrawalMatch(item.route),normalizeWithdrawalMatch(item.production)].join("|")===signature);
     if(existingIndex<0){
       cardRules.push(rule);
       continue;

@@ -7,8 +7,8 @@ async function prepOpenInvoke(body){
     let label="";
     try{
       const payload=await error.context?.clone().json();
-      const names={"Registry changed; search again":"registro duomenys pasikeitė – peržiūrėk iš naujo","Registry identity not uniquely found":"registre nerasta vienareikšmė kortelė","Save registry card first":"pirma išsaugok registro kortelę","PDF not yet saved":"PDF šiai kortelės versijai dar neįkeltas","R2 configuration unavailable":"R2 konfigūracija nepasiekiama","R2 write failed":"R2 įrašymas nepavyko","R2 verification failed":"R2 duomenų patikra nepavyko","Invalid PDF":"netinkamas PDF arba per didelis failas"};
-      label=names[payload?.error]||(/^Open data HTTP \d{3}$/.test(payload?.error||"")?payload.error:"");
+      const names={"Registry changed; search again":"registro duomenys pasikeitė – peržiūrėk iš naujo","Registry identity not uniquely found":"registre nerasta vienareikšmė kortelė","Save registry card first":"pirma išsaugok registro kortelę","PDF not yet saved":"PDF šiai kortelės versijai dar neįkeltas","R2 configuration unavailable":"R2 konfigūracija nepasiekiama","R2 write failed":"R2 įrašymas nepavyko","R2 verification failed":"R2 duomenų patikra nepavyko","Invalid PDF":"netinkamas PDF arba per didelis failas","UPD medicine not found":"šio vaisto kortelė oficialioje ES UPD bazėje nerasta","UPD rate limited":"ES vaistų bazė paprašė trumpai palaukti – paspausk dar kartą po 10 sek.","Invalid UPD response":"ES vaistų bazė grąžino netikėtą atsakymo formatą","UPD response too large":"ES vaistų bazės atsakymas per didelis"};
+      label=names[payload?.error]||(/^(?:Open data|UPD) HTTP \d{3}$/.test(payload?.error||"")?payload.error:"");
     }catch{}
     throw prepFailure(label||await prepEdgeFailure(error));
   }

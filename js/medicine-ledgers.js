@@ -132,19 +132,31 @@ function renderMedicineCards(db=loadM()){
   species.forEach(value=>{const option=el("option");option.value=value;speciesOptions.appendChild(option);});
 }
 
-window.applyCatalogWithdrawalDraft = function(draftRules){
+window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficialios ES bazės"){
   if(!Array.isArray(draftRules) || !draftRules.length) return;
-  let added = 0;
+  const spKey = v => typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies(v) : key(v);
+  let added = 0, updated = 0;
   for(const d of draftRules){
-    const sig = [d.species, d.route, d.production].map(key).join("|");
-    const exists = medicineCardRules.some(r => [r.species, r.route, r.production].map(key).join("|") === sig);
-    if(exists) continue;
+    const sig = [spKey(d.species), key(d.route), key(d.production)].join("|");
+    const existing = medicineCardRules.find(r => [spKey(r.species), key(r.route), key(r.production)].join("|") === sig);
+    const nextDur = d.duration === null || d.duration === undefined ? "" : String(d.duration);
+    if(existing){
+      const curDur = existing.duration === null || existing.duration === undefined ? "" : String(existing.duration).trim();
+      if(existing.source !== "registry" && curDur === "" && nextDur !== ""){
+        existing.duration = nextDur;
+        existing.unit = d.unit === "hours" ? "hours" : "days";
+        existing.sourceReference = d.sourceReference || existing.sourceReference || "";
+        existing.registryNote = d.registryNote || existing.registryNote || "";
+        updated++;
+      }
+      continue;
+    }
     medicineCardRules.push({
       id: uid(),
       species: d.species || "",
       route: d.route || "",
       production: d.production || "",
-      duration: d.duration === null || d.duration === undefined ? "" : String(d.duration),
+      duration: nextDur,
       unit: d.unit === "hours" ? "hours" : "days",
       source: "manual",
       sourceReference: d.sourceReference || "",
@@ -154,12 +166,15 @@ window.applyCatalogWithdrawalDraft = function(draftRules){
   }
   const box = $("med-card-msg");
   box.textContent = "";
-  if(added > 0){
+  if(added > 0 || updated > 0){
     medicineCardDirty = true;
     renderMedicineCardRules();
-    msg(box, "ok", `Į lentelę pridėta ${added} pasiūlymų iš katalogo. Patikrink skaičius pagal oficialų tekstą ir paspausk „Išsaugoti preparato kortelę“.`);
+    const parts = [];
+    if(added > 0) parts.push(`pridėta eilučių: ${added}`);
+    if(updated > 0) parts.push(`užpildyta tuščių trukmių: ${updated}`);
+    msg(box, "ok", `Iš ${sourceTitle} į lentelę ${parts.join(", ")}. Peržiūrėk skaičius ir paspausk „Išsaugoti preparato kortelę“.`);
   } else {
-    msg(box, "warn", "Tokios išlaukų eilutės lentelėje jau yra.");
+    msg(box, "warn", "Šios išlaukų eilutės lentelėje jau įvestos.");
   }
 };
 

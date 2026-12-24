@@ -220,6 +220,12 @@ Deno.serve(async req=>{
       }
       return reply(400,{error:"Invalid registry request"});
     }
+    if(type==="upd-card"){
+      if(!ID.test(id))return reply(400,{error:"Invalid registry request"});
+      const force=body.forceRefresh===true||body.forceRefresh==="true";
+      const result=await getUpdCard(data.user.id,id,force);
+      return reply(200,result);
+    }
     if(!ID.test(id))return reply(400,{error:"Invalid registry request"});
     if(type==="card")return reply(200,await exact(id));
     if(!REV.test(revision))return reply(400,{error:"Invalid registry revision"});
@@ -264,6 +270,281 @@ Deno.serve(async req=>{
     return reply(400,{error:"Invalid registry request"});
   }catch(e){
     const detail=e instanceof Error?e.message:"";
-    return reply(502,{error:/^(Open data HTTP \d{3}|Open data response too large|Invalid open data response|Registry identity not uniquely found|R2 configuration unavailable|R2 (write|verification|PDF metadata write|metadata read|PDF read) failed|Invalid saved PDF metadata)$/.test(detail)?detail:"Registry request failed"});
+    if(detail==="UPD medicine not found")return reply(404,{error:detail});
+    if(detail==="UPD rate limited")return reply(429,{error:detail});
+    return reply(502,{error:/^(Open data HTTP \d{3}|Open data response too large|Invalid open data response|Registry identity not uniquely found|UPD HTTP \d{3}|UPD response too large|Invalid UPD response|R2 configuration unavailable|R2 (write|verification|PDF metadata write|metadata read|PDF read) failed|Invalid saved PDF metadata)$/.test(detail)?detail:"Registry request failed"});
   }
 });
+
+const UPD_BASE="https://medicines.health.europa.eu/veterinary/lt/";
+const UPD_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+type UpdWithdrawal={
+  species:string;
+  rawSpecies:string;
+  route:string;
+  production:string;
+  duration:number|null;
+  unit:"days"|"hours";
+  rawValue:string;
+  rawUnit:string;
+  status:"known"|"conditional"|"prohibited"|"ambiguous"|"unknown";
+  note:string;
+};
+type UpdCard={
+  version:number;
+  id:string;
+  source:string;
+  fetchedAt:string;
+  cached?:boolean;
+  name:string;
+  code:string;
+  status:string;
+  form:string;
+  atcvet:string;
+  holder:string;
+  speciesList:string[];
+  routeList:string[];
+  withdrawals:UpdWithdrawal[];
+};
+const updMemCache=new Map<string,{expires:number;card:UpdCard}>();
+
+function decodeHtmlText(fragment:string):string{
+  return fragment
+    .replace(/<(?:script|style|svg)[\s\S]*?<\/(?:script|style|svg)>/gi," ")
+    .replace(/<[^>]+>/g," ")
+    .replace(/&nbsp;/gi," ")
+    .replace(/&amp;/gi,"&")
+    .replace(/&lt;/gi,"<")
+    .replace(/&gt;/gi,">")
+    .replace(/&quot;/gi,'"')
+    .replace(/&#0*39;|&apos;/gi,"'")
+    .replace(/&#(\d+);/g,(_,n)=>{const c=Number(n);return Number.isFinite(c)&&c>0&&c<=0x10ffff?String.fromCodePoint(c):" ";})
+    .replace(/&#x([0-9a-f]+);/gi,(_,h)=>{const c=parseInt(h,16);return Number.isFinite(c)&&c>0&&c<=0x10ffff?String.fromCodePoint(c):" ";})
+    .replace(/\s+/g," ")
+    .trim();
+}
+
+function extractUpdField(html:string,marker:string,windowLen=1800):string{
+  const idx=html.indexOf(marker);
+  if(idx<0)return "";
+  const slice=html.slice(idx,idx+windowLen);
+  const m=slice.match(/<div class="field__item">([\s\S]*?)<\/div>/);
+  const val=m?decodeHtmlText(m[1]):"";
+  return /šios informacijos apie šį preparatą nėra/i.test(val)?"":val;
+}
+
+function extractAllUpdFieldItems(html:string,marker:string,windowLen=4000):string[]{
+  const idx=html.indexOf(marker);
+  if(idx<0)return [];
+  const nextField=html.slice(idx+marker.length).search(/field products__/);
+  const end=nextField>=0?Math.min(idx+windowLen,idx+marker.length+nextField):idx+windowLen;
+  const slice=html.slice(idx,end);
+  const out:string[]=[];
+  const re=/<div class="field__item">([\s\S]*?)<\/div>/g;
+  let m:RegExpExecArray|null;
+  while((m=re.exec(slice))!==null){
+    if(m[1].includes('class="field '))continue;
+    const v=decodeHtmlText(m[1]);
+    if(v&&!out.includes(v))out.push(v);
+  }
+  return out;
+}
+
+function canonicalUpdSpecies(raw:string):string{
+  const s=raw.trim();
+  const k=s.toLocaleLowerCase("lt");
+  if(k==="galvijai"||k==="galvijas")return "Galvijas";
+  if(k==="kiaulės"||k==="kiaulė")return "Kiaulė";
+  if(k==="avys"||k==="avis")return "Avis";
+  if(k==="ožkos"||k==="ožka")return "Ožka";
+  if(k==="žirgai"||k==="žirgas"||k==="arkliai"||k==="arklys")return "Arklys";
+  if(k==="vištos"||k==="višta")return "Višta";
+  if(k==="kalakutai"||k==="kalakutas")return "Kalakutas";
+  if(k==="triušiai"||k==="triušis")return "Triušis";
+  if(k==="šunys"||k==="šuo")return "Šuo";
+  if(k==="katės"||k==="katė")return "Katė";
+  return s;
+}
+
+function parseUpdUnit(rawUnit:string):"days"|"hours"|null{
+  const u=rawUnit.trim().toLocaleLowerCase("lt");
+  if(/^(?:val\.?|valanda|valandos|valandų|h\.?|hr|hrs|hour|hours)$/.test(u))return "hours";
+  if(/^(?:d\.?|diena|dienos|dienų|para|paros|parų|day|days)$/.test(u))return "days";
+  return null;
+}
+
+function parseUpdHtml(id:string,html:string):UpdCard{
+  if(!html||(!html.includes("upd-")&&!html.includes("UPD")))throw Error("Invalid UPD response");
+  const titleMatch=html.match(/<title>([\s\S]*?)<\/title>/i);
+  const fallbackTitle=titleMatch?decodeHtmlText(titleMatch[1]).replace(/\s*\|\s*UPD\s*$/i,"").trim():"";
+  const name=extractUpdField(html,"products__extra-field-upd-products-medicine-name")
+    ||extractUpdField(html,"products__extra-field-upd-products-product-title-with-fallback")
+    ||fallbackTitle;
+  const code=extractUpdField(html,"products__extra-field-upd-products-auth-number");
+  const status=extractUpdField(html,"upd-auth-status__field-upd-term-name")
+    ||extractUpdField(html,"products__field-upd-product-status");
+  const form=extractUpdField(html,"upd-pharmaceutical-form__field-upd-term-name");
+  const atcvet=extractUpdField(html,"products__extra-field-upd-products-atc-vet");
+  const holder=extractUpdField(html,"products__extra-field-upd-products-marketing-authorisation-holder");
+  const speciesList=extractAllUpdFieldItems(html,"products__extra-field-upd-products-species").map(canonicalUpdSpecies);
+  const routeList=extractAllUpdFieldItems(html,"products__extra-field-upd-products-route-administration");
+
+  const merged=new Map<string,UpdWithdrawal>();
+  const start=html.indexOf("products__extra-field-upd-products-species-by-route");
+  if(start>=0){
+    const after=html.slice(start+60);
+    const nextField=after.search(/field products__|class="bcl-footer|<\/article>/);
+    const block=nextField>=0?html.slice(start,start+60+nextField):html.slice(start,start+80000);
+    const routeRe=/<li>\s*<div class="upd-items-list-title">(?!\s*<div class="taxonomy-term upd-species)([\s\S]*?)<\/div>\s*<ul>/g;
+    const routes:{name:string;bodyStart:number;matchStart:number}[]=[];
+    let rm:RegExpExecArray|null;
+    while((rm=routeRe.exec(block))!==null){
+      routes.push({name:decodeHtmlText(rm[1]),bodyStart:rm.index+rm[0].length,matchStart:rm.index});
+    }
+    for(let i=0;i<routes.length;i++){
+      const route=routes[i].name;
+      if(!route)continue;
+      if(!routeList.includes(route))routeList.push(route);
+      const rBody=block.slice(routes[i].bodyStart,i+1<routes.length?routes[i+1].matchStart:block.length);
+      const spParts=rBody.split("list-item__upd_species").slice(1);
+      for(const spChunk of spParts){
+        const rawSpecies=extractUpdField(spChunk,"upd-species__field-upd-term-name",800);
+        if(!rawSpecies)continue;
+        const species=canonicalUpdSpecies(rawSpecies);
+        if(!speciesList.includes(species))speciesList.push(species);
+        const wpParts=spChunk.split("paragraph--type--upd-withdrawal-period").slice(1);
+        for(const wpChunk of wpParts){
+          const production=extractUpdField(wpChunk,"upd-tissue__field-upd-term-name",800);
+          const rawValue=extractUpdField(wpChunk,"upd-withdrawal-period__field-upd-withdrawal-value",600);
+          const rawUnit=extractUpdField(wpChunk,"upd-units__field-upd-term-name",800);
+          const alertM=wpChunk.match(/role="alert"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/)
+            ||wpChunk.match(/role="alert"[^>]*>([\s\S]{0,800}?)<\/div>/);
+          const alert=alertM?decodeHtmlText(alertM[1]):"";
+          if(!production)continue;
+
+          const parsedUnit=parseUpdUnit(rawUnit);
+          const numOk=/^\d+(?:[.,]\d+)?$/.test(rawValue);
+          const num=numOk?Number(rawValue.replace(",",".")):null;
+          const prohibited=rawValue.toLowerCase()==="no withdrawal period"
+            ||/nėra išlaukos/i.test(rawValue)
+            ||num===999
+            ||/(?:do not use|not authorised|not permitted|not for use|draudžiam|nenaudot|neleidžiam|neskirt)/i.test(alert);
+
+          let duration:number|null=null;
+          let unit:"days"|"hours"=parsedUnit||"days";
+          let status:UpdWithdrawal["status"]="unknown";
+          let note="";
+
+          if(prohibited){
+            duration=null;
+            status="prohibited";
+            note="Draudžiama / netaikoma maistiniams" + (alert ? ": " + alert : "");
+          }else if(num!==null&&Number.isFinite(num)&&num>=0&&parsedUnit!==null){
+            duration=num;
+            unit=parsedUnit;
+            status=alert?"conditional":"known";
+            note=alert?("ES UPD pastaba: "+alert):"ES UPD oficiali reikšmė";
+          }else{
+            duration=null;
+            status="unknown";
+            note="Tikrinti ES UPD kortelėje: "+[rawValue,rawUnit,alert].filter(Boolean).join(" ");
+          }
+
+          const entry:UpdWithdrawal={species,rawSpecies,route,production,duration,unit,rawValue,rawUnit,status,note};
+          const sig=[route,species,production].map(s=>s.toLocaleLowerCase("lt").trim()).join("|");
+          const prev=merged.get(sig);
+          if(!prev){
+            merged.set(sig,entry);
+          }else if(prev.duration!==entry.duration||prev.unit!==entry.unit||prev.status!==entry.status){
+            const fmt=(w:UpdWithdrawal)=>w.duration===null?(w.rawValue||"tikrinti"):`${w.duration} ${w.unit==="hours"?"val.":"par."}`;
+            prev.duration=null;
+            prev.status="ambiguous";
+            prev.note=`Keli ES UPD terminai (${fmt(prev)} / ${fmt(entry)}) – įrašyk tinkamą pagal kortelę`;
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    version:1,
+    id,
+    source:UPD_BASE+id,
+    fetchedAt:new Date().toISOString(),
+    name,
+    code,
+    status,
+    form,
+    atcvet,
+    holder,
+    speciesList,
+    routeList,
+    withdrawals:[...merged.values()]
+  };
+}
+
+function updR2Client(user:string){
+  const endpoint=(Deno.env.get("R2_ENDPOINT")||"").trim();
+  const accessKeyId=(Deno.env.get("R2_REGISTRY_ACCESS_KEY_ID")||"").trim();
+  const secretAccessKey=(Deno.env.get("R2_REGISTRY_SECRET_ACCESS_KEY")||"").trim();
+  if(!/^https:\/\/[a-f0-9]{32}\.eu\.r2\.cloudflarestorage\.com\/?$/i.test(endpoint)||!accessKeyId||!secretAccessKey)return null;
+  const client=new AwsClient({accessKeyId,secretAccessKey,service:"s3",region:"auto",retries:0});
+  const base=endpoint.replace(/\/$/,"")+"/vet-registry/accounts/"+user+"/upd/";
+  return async(method:"GET"|"PUT",key:string,body?:string)=>{
+    const signed=await client.sign(base+key,{method,redirect:"error",...(body===undefined?{}:{body,headers:{"Content-Type":"application/json"}})});
+    return fetch(signed,{redirect:"error",signal:AbortSignal.timeout(15000)});
+  };
+}
+
+async function fetchUpdHtml(id:string):Promise<string>{
+  const url=UPD_BASE+id;
+  const attempt=()=>fetch(url,{
+    headers:{"Accept":"text/html,application/xhtml+xml","Accept-Language":"lt,en;q=0.8","User-Agent":UPD_UA},
+    redirect:"error",
+    signal:AbortSignal.timeout(18000)
+  });
+  let res=await attempt();
+  if(res.status===429&&typeof setTimeout==="function"){
+    await new Promise(r=>setTimeout(r,2500));
+    res=await attempt();
+  }
+  if(res.status===404)throw Error("UPD medicine not found");
+  if(res.status===429)throw Error("UPD rate limited");
+  if(!res.ok)throw Error("UPD HTTP "+res.status);
+  if(Number(res.headers.get("content-length")||0)>2*1024*1024)throw Error("UPD response too large");
+  const buf=await res.arrayBuffer();
+  if(buf.byteLength>2*1024*1024)throw Error("UPD response too large");
+  return new TextDecoder().decode(buf);
+}
+
+async function getUpdCard(user:string,id:string,forceRefresh=false):Promise<UpdCard>{
+  if(!forceRefresh){
+    const mem=updMemCache.get(id);
+    if(mem&&mem.expires>Date.now())return {...mem.card,cached:true};
+    const r2=updR2Client(user);
+    if(r2){
+      try{
+        const get=await r2("GET",id+".json");
+        if(get.ok){
+          const saved=await get.json();
+          if(saved&&saved.version===1&&saved.id===id&&Array.isArray(saved.withdrawals)){
+            updMemCache.set(id,{expires:Date.now()+30*60*1000,card:saved});
+            return {...saved,cached:true};
+          }
+        }
+      }catch{}
+    }
+  }
+  const html=await fetchUpdHtml(id);
+  const parsed=parseUpdHtml(id,html);
+  if(updMemCache.size>=200){
+    const oldest=updMemCache.keys().next().value;
+    if(oldest)updMemCache.delete(oldest);
+  }
+  updMemCache.set(id,{expires:Date.now()+30*60*1000,card:parsed});
+  const r2=updR2Client(user);
+  if(r2){
+    try{await r2("PUT",id+".json",JSON.stringify(parsed));}catch{}
+  }
+  return parsed;
+}
