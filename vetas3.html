@@ -135,6 +135,10 @@
     <section class="card" id="medicine-card-section">
       <h2>Preparato aprašas</h2>
       <p class="mut" style="margin-top:0">Išlaukos trukmę įrašyk pagal oficialų preparato aprašą. Tuščia trukmė reiškia „nežinoma“, o 0 įrašyk tik tada, kai oficialiai nurodyta nulinė išlauka. Iš registro gautos reikšmės bus tik skaitomos.</p>
+      <div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">
+        <label style="flex:1;min-width:220px"><span>Ieškoti preparato (nuo 1 raidės, bet kurioje pavadinimo vietoje)</span><input type="search" id="med-card-filter" placeholder="pvz. pen, enro, multivit…"></label>
+        <span id="med-card-filter-count" class="mut" style="padding-bottom:8px"></span>
+      </div>
       <label><span>Preparatas</span><select id="med-card-select"></select></label>
       <p class="mut" id="med-card-empty">Preparatų kortelių dar nėra. Kortelės atsiranda įvedus preparatą iš sąskaitos.</p>
       <div id="med-card-editor" class="hidden">
@@ -561,7 +565,7 @@
 <script src="js/registry-catalog.js"></script>
 <script src="js/vmvt-bundle.js"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261224h"></script>
-<script src="js/medicine-ledgers.js?v=20261224h"></script>
+<script src="js/medicine-ledgers.js?v=20261224i"></script>
 <script src="js/withdrawals.js?v=20261224c"></script>
 <script src="js/treatments.js?v=20261224c"></script>
 <script src="js/settings-backup.js?v=20261224h"></script>

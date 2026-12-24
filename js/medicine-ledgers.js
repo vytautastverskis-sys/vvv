@@ -96,20 +96,33 @@ function renderMedicineCardRules(){
   });
 }
 
+function foldCardSearch(s){
+  return String(s||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
+}
+
 function renderMedicineCards(db=loadM()){
   const select=$("med-card-select");
-  const entries=Object.entries(db.catalog).filter(([,card])=>card&&card.name).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  const allEntries=Object.entries(db.catalog).filter(([,card])=>card&&card.name).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  const filterInput=$("med-card-filter");
+  const filterCount=$("med-card-filter-count");
+  const q=foldCardSearch(filterInput?filterInput.value:"").trim();
+  const entries=q
+    ? allEntries.filter(([,card])=>foldCardSearch(card.name+" "+(card.kind||"")+" "+(card.leafletData?.official_name||"")).includes(q))
+    : allEntries;
+  if(filterCount){
+    filterCount.textContent=q?`Rasta: ${entries.length} iš ${allEntries.length}`:(allEntries.length?`Iš viso: ${allEntries.length}`:"");
+  }
   const previous=medicineCardKey;
   select.textContent="";
-  select.appendChild(el("option","— pasirink preparatą —")).value="";
+  select.appendChild(el("option",entries.length?"— pasirink preparatą —":"— pagal šią paiešką nerasta —")).value="";
   for(const [id,card] of entries){
     const option=el("option",`${card.name}${card.kind?" ("+card.kind+")":""}`);
     option.value=id; select.appendChild(option);
   }
-  $("med-card-empty").classList.toggle("hidden",entries.length>0);
+  $("med-card-empty").classList.toggle("hidden",allEntries.length>0);
   $("med-card-editor").classList.toggle("hidden",entries.length===0);
   if(!entries.length){
-    medicineCardKey=""; medicineCardRules=[]; medicineCardDirty=false; prepViewKey=""; prepClearSearch();
+    if(!allEntries.length){medicineCardKey=""; medicineCardRules=[]; medicineCardDirty=false; prepViewKey=""; prepClearSearch();}
     return;
   }
   const available=entries.some(([id])=>id===previous);
@@ -212,6 +225,9 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
   }
 };
 
+if($("med-card-filter")){
+  $("med-card-filter").oninput=()=>{ renderMedicineCards(); };
+}
 $("med-card-select").onchange=()=>{
   if(medicineCardDirty&&!confirm("Neišsaugoti preparato kortelės pakeitimai bus atmesti. Tęsti?")){
     $("med-card-select").value=medicineCardKey;
