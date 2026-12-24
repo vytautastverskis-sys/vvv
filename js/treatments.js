@@ -260,9 +260,22 @@ function renderTreatMedRows(){
     l1.appendChild(s); wrap.appendChild(l1);
 
     const l2 = el("label"); l2.appendChild(el("span", "Sunaudotas kiekis"));
+    const qWrap = el("div"); qWrap.className = "row"; qWrap.style.cssText = "gap:4px;align-items:center;";
     const iq = el("input"); iq.type = "number"; iq.step = "0.001"; iq.min = "0"; iq.placeholder = "pvz. 15"; iq.value = row.qty || "";
+    iq.style.flex = "1";
     iq.oninput = () => { row.qty = iq.value; };
-    l2.appendChild(iq); wrap.appendChild(l2);
+    qWrap.appendChild(iq);
+    const calcBox = el("div"); calcBox.style.gridColumn = "1 / -1";
+    if(window.vetDosageCalculator && row.batchId){
+      const calcBtn = el("button", "Skaičiuoklė", "sec"); calcBtn.type = "button";
+      calcBtn.style.cssText = "padding:4px 8px;font-size:.82rem;white-space:nowrap;";
+      calcBtn.onclick = () => {
+        row._calcOpen = !row._calcOpen;
+        renderTreatMedRows();
+      };
+      qWrap.appendChild(calcBtn);
+    }
+    l2.appendChild(qWrap); wrap.appendChild(l2);
 
     const l3 = el("label"); l3.appendChild(el("span", "Dozavimas / būdas"));
     const idose = el("input"); idose.type = "text"; idose.placeholder = "pvz. 15 ml i/m, 1x/d"; idose.value = row.dose || "";
@@ -306,6 +319,28 @@ function renderTreatMedRows(){
     const iinterval=el("input"); iinterval.type="number"; iinterval.min="0.01"; iinterval.step="0.01"; iinterval.placeholder="pvz. 24 arba 12";
     iinterval.value=row.intervalHours??""; iinterval.oninput=()=>{row.intervalHours=iinterval.value;};
     l6.appendChild(iinterval); wrap.appendChild(l6);
+
+    if(row._calcOpen && medBatch && window.vetDosageCalculator){
+      const card = loadM().catalog[medBatch.med_key] || { name: medBatch.name };
+      window.vetDosageCalculator.renderDosageCalculatorPanel(calcBox, {
+        card,
+        species,
+        route: row.route,
+        onApply: (vals) => {
+          row.qty = vals.qty;
+          if(vals.dose) row.dose = vals.dose;
+          if(vals.courseDays) row.courseDays = vals.courseDays;
+          if(vals.intervalHours) row.intervalHours = vals.intervalHours;
+          row._calcOpen = false;
+          renderTreatMedRows();
+        },
+        onClose: () => {
+          row._calcOpen = false;
+          renderTreatMedRows();
+        }
+      });
+      wrap.appendChild(calcBox);
+    }
 
     const ruleBox=el("div"); ruleBox.style.gridColumn="1 / -1";
     renderTreatmentWithdrawalRules(ruleBox,row,medBatch,species,idx);
@@ -665,7 +700,12 @@ function formatTreatmentMeds(meds){
     const course=m.courseDays
       ? `${m.courseDays} d., kas ${m.intervalHours||"?"} val.`
       : (m.course||"");
-    return `${m.name} (ser. ${m.serial||"–"}) – ${fmtQ(m.qty)} ${m.unit}${m.dose ? ", " + m.dose : ""}${course ? ", " + course : ""}${m.route ? ", " + m.route : ""}${status}`;
+    const routePart = m.route ? `, ${m.route}` : "";
+    const detailParts = [m.dose, course].filter(Boolean).join(", ");
+    const totalPart = detailParts
+      ? ` – ${detailParts} (iš viso ${fmtQ(m.qty)} ${m.unit})`
+      : ` – ${fmtQ(m.qty)} ${m.unit}`;
+    return `${m.name} (ser. ${m.serial||"–"})${routePart}${totalPart}${status}`;
   }).join("; ");
 }
 
