@@ -315,8 +315,8 @@
           <div id="t-multi-animal-box" style="margin-top:4px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#f8fafc;">
             <div class="row" style="gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
               <input type="text" id="t-multi-animal-filter" placeholder="Ieškoti pagal Nr., vardą, veislę..." style="flex:2;min-width:160px;">
-              <input type="number" id="t-multi-age-min" min="0" step="1" placeholder="Amžius nuo (mėn.)" style="width:125px;">
-              <input type="number" id="t-multi-age-max" min="0" step="1" placeholder="iki (mėn.)" style="width:95px;">
+              <input type="text" inputmode="decimal" id="t-multi-age-min" placeholder="Nuo (pvz. 1.2)" style="width:120px;">
+              <input type="text" inputmode="decimal" id="t-multi-age-max" placeholder="Iki (pvz. 2.5)" style="width:115px;">
               <button type="button" id="t-multi-select-vis" class="sec" style="padding:5px 8px;font-size:.8rem;">Pažymėti matomus</button>
               <button type="button" id="t-multi-clear" class="sec" style="padding:5px 8px;font-size:.8rem;">Išvalyti</button>
             </div>
@@ -573,7 +573,7 @@
 <div id="print-sheet"></div>
 
 <script src="js/app-core.js"></script>
-<script src="js/animals.js"></script>
+<script src="js/animals.js?v=20261224q"></script>
 <script src="js/invoices.js?v=20261224f"></script>
 <script src="js/preparation-documents.js"></script>
 <script src="js/preparation-descriptions.js"></script>
@@ -584,7 +584,7 @@
 <script src="js/medicine-ledgers.js?v=20261224m"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
-<script src="js/treatments.js?v=20261224p"></script>
+<script src="js/treatments.js?v=20261224q"></script>
 <script src="js/settings-backup.js?v=20261224h"></script>
 <script src="js/narcotics.js"></script>
 <script src="js/annual-report.js"></script>

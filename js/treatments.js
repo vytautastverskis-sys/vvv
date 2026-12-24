@@ -166,8 +166,8 @@ function applySelectedAnimalsToForm(){
 function getFilteredFarmAnimals(farmId){
   const all = getFarmAnimals(farmId);
   const q = norm($("t-multi-animal-filter")?.value).toLowerCase();
-  const minRaw = $("t-multi-age-min")?.value ?? "";
-  const maxRaw = $("t-multi-age-max")?.value ?? "";
+  const minRaw = String($("t-multi-age-min")?.value ?? "").trim().replace(",", ".");
+  const maxRaw = String($("t-multi-age-max")?.value ?? "").trim().replace(",", ".");
   const minAge = minRaw === "" ? null : Number(minRaw);
   const maxAge = maxRaw === "" ? null : Number(maxRaw);
   const filtered = all.filter(a => {

@@ -44,8 +44,10 @@ async function parseDocx(file){
 function ageMonths(birth){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(birth||""); if(!m) return "";
   const b=new Date(+m[1],+m[2]-1,+m[3]), n=new Date();
-  let mo=(n.getFullYear()-b.getFullYear())*12+(n.getMonth()-b.getMonth()); if(n.getDate()<b.getDate()) mo--;
-  return mo<0?"":String(mo);
+  const diffDays=(n.getTime()-b.getTime())/86400000;
+  if(!Number.isFinite(diffDays) || diffDays<0) return "";
+  const mo=Math.round((diffDays/30.4375)*10)/10;
+  return String(mo);
 }
 const SHOW=[["number","Numeris"],["holder","Ūkis / Laikytojas"],["species","Rūšis"],["name","Vardas"],["sex","Lytis"],["breed","Veislė"],["birth_date","Gimimo data"],["_age","Amžius (mėn.)"],["passport","Paso serija ir Nr."]];
 function fillTable(tbl,rows,flag){
