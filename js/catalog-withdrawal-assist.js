@@ -1,16 +1,32 @@
 "use strict";
-/* Pagalbinis vaisto islaukos lenteles uzpildymas is oficialios Europos Sajungos
-   veterinariniu vaistu duomenu bazes (EMA UPD – medicines.health.europa.eu),
-   su atsarginiu vietiniu VMVT JSON katalogu ir korteleje priskirtu aprasu.
-   Niekada neissaugo automatiskai – uzpildo tik redaguojama juodrasti perziurai ir patvirtinimui.
+/* Pagalbinis vaisto islaukos lenteles uzpildymas ir PDF lapelio issaugojimas:
+   1) Mygtukas "Atidaryti VMVT registre" – atidaro tiesiai vaisto kortele arba VMVT paieska su nukopijuotu svariu pavadinimu.
+   2) Mygtukas "Ikelti parsisiusta PDF (issaugos ir uzpildys islaukas)" – issaugo PDF vietineje IndexedDB saugykloje
+      (kad veiktu be interneto) ir per DI (ta pati rakta kaip saskaitoms) uzpildo redaguojama islaukos lenteles juodrasti.
+   Niekada neissaugo islaukos taisykliu automatiskai – gydytojas visada perziuri ir patvirtina.
    Nezinoma reiksme ir draudimas niekada nepaverciami nuliu. */
 (function (root) {
+  const VMVT_BASE = "https://vetvaistai.vmvt.lt";
   const UPD_URL_PREFIX = "https://medicines.health.europa.eu/veterinary/lt/";
   const GENERIC_WORDS = new Set([
     "vet", "vaist", "vaistas", "vaistai", "inj", "injekc", "injekcinis", "injekcine",
     "susp", "suspensija", "tirp", "tirpalas", "flak", "but", "ml", "mg", "kg", "la", "rtu", "vetvaistas"
   ]);
   const updCardCache = new Map();
+
+  const AI_WITHDRAWAL_PROMPT = `Perskaityk veterinarinio vaisto pakuotės lapelį, aprašą (PDF), etiketės nuotrauką arba tekstą ir ištrauk TIK išlaukų (withdrawal period) taisykles.
+Grąžink TIK vieną JSON objektą be jokio kito teksto ir be Markdown žymėjimo \`\`\`.
+Schema:
+{"rules":[{"species":"Galvijas","route":"Leisti į raumenis","production":"Mėsa","duration":28,"unit":"days","prohibited":false,"note":""}]}
+
+Griežtos saugumo taisyklės:
+1. "species": naudok lietuvišką vienaskaitą (pvz., "Galvijas", "Kiaulė", "Avis", "Ožka", "Arklys"). Jei nenurodyta, bet aišku iš konteksto – "Galvijas".
+2. "route": naudojimo būdas lietuviškai (pvz., "Leisti į raumenis", "Leisti po oda", "Leisti į veną", "Į tešmenį", "Sušerti"). Jei tekste nenurodyta, palik "".
+3. "production": pvz. "Mėsa", "Skerdiena ir subproduktai", "Pienas", "Kiaušiniai".
+4. "duration": skaičius (pvz. 28 arba 72 arba 0), TIK jei dokumente aiškiai nurodytas konkretus skaičius (0 rašyk TIK kai aiškiai parašyta "0 parų" arba "0 val.").
+5. Jei vaistas DRAUDŽIAMAS melžiamoms karvėms / pienui / maistiniams gyvūnams, arba trukmė neaiški / nurodyta tik melžimais – privalai rašyti "duration": null ir "prohibited": true (jei draudžiama), o paaiškinimą įrašyk į "note". NIEKADA nepaversk draudimo ar nežinomos reikšmės nuliu!
+6. "unit": tik "days" (paros/dienos) arba "hours" (valandos).
+7. Jei dokumente išlaukų visiškai nėra, grąžink {"rules":[]}.`;
 
   function normSpaces(s) {
     return String(s || "").replace(/\s+/g, " ").trim();
@@ -25,6 +41,17 @@
 
   function isCattleSpecies(s) {
     return /galvij|karv|verš|buli/i.test(String(s || ""));
+  }
+
+  function canonicalSpeciesName(raw) {
+    const s = normSpaces(raw);
+    const k = s.toLowerCase();
+    if (k === "galvijai" || k === "galvijas" || k === "karvė" || k === "karvės") return "Galvijas";
+    if (k === "kiaulės" || k === "kiaulė") return "Kiaulė";
+    if (k === "avys" || k === "avis") return "Avis";
+    if (k === "ožkos" || k === "ožka") return "Ožka";
+    if (k === "žirgai" || k === "žirgas" || k === "arkliai" || k === "arklys") return "Arklys";
+    return s || "Galvijas";
   }
 
   function pickPrimarySpecies(speciesText) {
@@ -44,7 +71,7 @@
 
   function parseUnit(rawUnit) {
     const u = String(rawUnit || "").toLowerCase();
-    if (/^(val|h\b)/.test(u)) return "hours";
+    if (/^(val|h\b|hour)/.test(u)) return "hours";
     return "days";
   }
 
@@ -67,7 +94,7 @@
         production: "Mėsa",
         duration: null,
         unit: "days",
-        note: "Kataloge išlaukos tekstas tuščias – paimk iš oficialios ES UPD bazės viršuje"
+        note: "Išlaukos tekstas tuščias – įrašyk tikslias paras pagal aprašą"
       }];
     }
     const src = extractCattleSegment(fullSrc);
@@ -91,17 +118,17 @@
     if (milkNum && !seenProd.has("pienas")) {
       const val = Number(milkNum[1].replace(",", "."));
       if (Number.isFinite(val) && val >= 0) {
-        addRule("Pienas", val, parseUnit(milkNum[2]), "Siūloma iš katalogo – patikrink");
+        addRule("Pienas", val, parseUnit(milkNum[2]), "Siūloma iš teksto – patikrink");
       }
     } else if (/pien\p{L}*[^0-9.;\n]{0,40}\d+\s*melžim/iu.test(src) && !seenProd.has("pienas")) {
-      addRule("Pienas", null, "hours", "Kataloge nurodyta melžimais – įrašyk tikslias valandas/paras");
+      addRule("Pienas", null, "hours", "Nurodyta melžimais – įrašyk tikslias valandas/paras");
     }
 
     const meatNum = src.match(new RegExp("(?:mės\\p{L}*|skerdien\\p{L}*|audin\\p{L}*|subprodukt\\p{L}*)[^0-9.;\\n]{0,50}(\\d+(?:[.,]\\d+)?)\\s*" + UNIT_RE, "iu"));
     if (meatNum) {
       const val = Number(meatNum[1].replace(",", "."));
       if (Number.isFinite(val) && val >= 0) {
-        addRule("Mėsa", val, parseUnit(meatNum[2]), "Siūloma iš katalogo – patikrink");
+        addRule("Mėsa", val, parseUnit(meatNum[2]), "Siūloma iš teksto – patikrink");
       }
     }
 
@@ -109,15 +136,69 @@
     if (eggNum) {
       const val = Number(eggNum[1].replace(",", "."));
       if (Number.isFinite(val) && val >= 0) {
-        addRule("Kiaušiniai", val, parseUnit(eggNum[2]), "Siūloma iš katalogo – patikrink");
+        addRule("Kiaušiniai", val, parseUnit(eggNum[2]), "Siūloma iš teksto – patikrink");
       }
     }
 
     if (!results.length) {
-      addRule("Mėsa", null, "days", "Nepavyko vienareikšmiškai atpažinti – paimk iš oficialios ES UPD bazės");
+      addRule("Mėsa", null, "days", "Nepavyko vienareikšmiškai atpažinti – įrašyk pagal aprašą");
     }
 
     return results;
+  }
+
+  function parseAiWithdrawalJson(rawText, options = {}) {
+    const cleaned = String(rawText || "").replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
+    if (!cleaned) return [];
+    let parsed = null;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      const firstBrace = cleaned.indexOf("{");
+      const lastBrace = cleaned.lastIndexOf("}");
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        try {
+          parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        } catch {
+          parsed = null;
+        }
+      }
+    }
+    const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.rules) ? parsed.rules : [];
+    if (!list.length) return [];
+
+    const cattleOnly = options.cattleOnly !== false;
+    const mapped = [];
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      const species = canonicalSpeciesName(item.species || "Galvijas");
+      const route = normSpaces(item.route || "");
+      const production = normSpaces(item.production || "");
+      if (!production) continue;
+      const noteText = normSpaces(item.note || "");
+      const prohibited = item.prohibited === true
+        || /draudžiam|nenaudot|negalim|neskirt|do not use/i.test(noteText);
+      const rawNum = item.duration === null || item.duration === undefined || item.duration === ""
+        ? null
+        : Number(String(item.duration).replace(",", "."));
+      const safeDuration = !prohibited && rawNum !== null && Number.isFinite(rawNum) && rawNum >= 0 ? rawNum : null;
+      const unit = parseUnit(item.unit);
+      mapped.push({
+        species,
+        route,
+        production,
+        duration: safeDuration,
+        unit,
+        source: "manual",
+        sourceReference: "DI nuskaitymas iš PDF / lapelio",
+        registryNote: prohibited
+          ? (noteText || "Tikrinti: apraše minimas draudimas (ne nulis!)")
+          : (noteText || "Nuskaityta iš PDF – patikrink")
+      });
+    }
+    if (!mapped.length) return [];
+    const cattleRows = mapped.filter((r) => isCattleSpecies(r.species));
+    return cattleOnly && cattleRows.length ? cattleRows : mapped;
   }
 
   function buildCatalogWithdrawalDraft(row) {
@@ -259,11 +340,11 @@
   }
 
   function buildCandidateQueries(name) {
-    const raw = normSpaces(name);
+    const raw = normSpaces(String(name || "").replace(/^[^a-ząčęėįšųūž0-9]+/gi, ""));
     if (raw.length < 2) return [];
     const queries = [];
     const push = (q) => {
-      const cleaned = normSpaces(q);
+      const cleaned = normSpaces(String(q || "").replace(/^[^a-ząčęėįšųūž0-9]+|[^a-ząčęėįšųūž0-9]+$/gi, ""));
       if (cleaned.length >= 2 && !queries.includes(cleaned)) queries.push(cleaned);
     };
 
@@ -299,6 +380,64 @@
     return queries;
   }
 
+  function cleanSearchTermForVmvt(name) {
+    const qs = buildCandidateQueries(name);
+    // Pirmas svarus pavadinimo zodis arba trumpa fraze be doziu ir zvaigzduciu
+    return qs.length >= 2 ? qs[1] : (qs[0] || normSpaces(name));
+  }
+
+  function buildVmvtUrl(card, matchedRow) {
+    const id = matchedRow?.id || card?.preparationDescription?.record?.id || "";
+    if (/^\d{6,15}$/.test(String(id))) {
+      return { url: `${VMVT_BASE}/vaistas/${encodeURIComponent(id)}`, direct: true, searchTerm: cleanSearchTermForVmvt(card?.name || "") };
+    }
+    const term = cleanSearchTermForVmvt(card?.name || "");
+    return {
+      url: term ? `${VMVT_BASE}/?q=${encodeURIComponent(term)}` : `${VMVT_BASE}/`,
+      direct: false,
+      searchTerm: term
+    };
+  }
+
+  function leafletRecordId(card, matchedRow) {
+    const id = matchedRow?.id || card?.preparationDescription?.record?.id || "";
+    if (/^\d{6,15}$/.test(String(id))) return String(id);
+    const keyPart = (typeof root.medicineCardKey === "string" && root.medicineCardKey) || normSpaces(card?.name || "vaistas").toLowerCase();
+    return "card:" + keyPart;
+  }
+
+  const LEAFLET_DOC = { id: "user-leaflet", name: "Preparato-lapelis.pdf", date: "" };
+
+  async function getSavedLeaflet(recordId) {
+    if (typeof root.prepDocumentGet !== "function" || typeof root.prepDocumentKey !== "function") return null;
+    try {
+      return await root.prepDocumentGet(root.prepDocumentKey({ id: recordId }, LEAFLET_DOC));
+    } catch {
+      return null;
+    }
+  }
+
+  async function saveLeafletPdf(recordId, file) {
+    if (typeof root.prepCacheDocument !== "function") return null;
+    const entry = await root.prepCacheDocument({ id: recordId }, LEAFLET_DOC, file, "manual");
+    // Issaugome tikraji failo pavadinima atidarymui
+    if (entry && file.name && entry.originalName !== file.name && typeof root.prepDocumentPut === "function") {
+      entry.originalName = file.name;
+      await root.prepDocumentPut(entry);
+    }
+    return entry;
+  }
+
+  function bufferToBase64(buf) {
+    if (typeof root.b64 === "function") return root.b64(buf);
+    let s = "";
+    const u = new Uint8Array(buf);
+    for (let i = 0; i < u.length; i += 0x8000) {
+      s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    }
+    return root.btoa(s);
+  }
+
   async function lookupLocalForCard(card) {
     if (!root.vetRegistryCatalog || typeof root.vetRegistryCatalog.lookup !== "function") {
       return { catalogLoaded: false, data: [], total: 0 };
@@ -316,50 +455,6 @@
       }
     }
     return { catalogLoaded: loaded, data: [], total: 0 };
-  }
-
-  async function invokeRegistry(body) {
-    if (typeof root.prepOpenInvoke === "function") return root.prepOpenInvoke(body);
-    if (!root.vetSupabase) throw new Error("Pirmiausia prisijunk prie Supabase (viršuje)");
-    const { data, error } = await root.vetSupabase.functions.invoke("vmvt-open-registry", { body });
-    if (error) throw new Error(error.message || "Debesies užklausos klaida");
-    return data;
-  }
-
-  function friendlyUpdError(err) {
-    if (err?.prepDiagnostic) return err.prepDiagnostic;
-    const m = String(err?.message || "");
-    if (/Sign in required|401|prisijunk/i.test(m)) return "pirmiausia prisijunk prie debesies paskyros (viršuje).";
-    if (/429|rate limit|palaukti/i.test(m)) return "ES vaistų bazė paprašė trumpai palaukti – paspausk dar kartą po 10 sek.";
-    if (/404|not found|nerasta/i.test(m)) return "šio ID kortelė ES UPD bazėje nerasta.";
-    return m || "nepavyko susisiekti su oficialia ES baze.";
-  }
-
-  async function searchOnlineCandidates(queries) {
-    for (const q of queries) {
-      if (!q || q.length < 2) continue;
-      const res = await invokeRegistry({ type: "search", q, page: 1 });
-      if (res && Array.isArray(res.data) && res.data.length) {
-        return res.data.map((r) => ({
-          id: String(r.id || ""),
-          name: String(r.name || ""),
-          code: String(r.code || ""),
-          status: String(r.status || ""),
-          holder: String(r.holder || "")
-        })).filter((r) => /^\d{6,15}$/.test(r.id));
-      }
-    }
-    return [];
-  }
-
-  async function fetchUpdCardById(id, forceRefresh = false) {
-    const cleanId = String(id || "").trim();
-    if (!/^\d{6,15}$/.test(cleanId)) throw new Error("Netinkamas ES UPD vaisto ID");
-    if (!forceRefresh && updCardCache.has(cleanId)) return updCardCache.get(cleanId);
-    const data = await invokeRegistry({ type: "upd-card", id: cleanId, forceRefresh });
-    if (!data || !Array.isArray(data.withdrawals)) throw new Error("ES UPD bazė negrąžino išlaukų duomenų");
-    updCardCache.set(cleanId, data);
-    return data;
   }
 
   let renderSeq = 0;
@@ -385,62 +480,87 @@
     }
     if (token !== renderSeq) return;
 
-    const initialRows = [];
-    const seenIds = new Set();
-    if (cardRow) {
-      initialRows.push(cardRow);
-      if (cardRow.id) seenIds.add(cardRow.id);
-    }
-    for (const r of localRes.data || []) {
-      if (r.id && seenIds.has(r.id)) continue;
-      if (r.id) seenIds.add(r.id);
-      initialRows.push(r);
-    }
+    const matchedRow = cardRow || (localRes.data && localRes.data[0]) || null;
+    const recId = leafletRecordId(card, matchedRow);
+    const savedLeaflet = await getSavedLeaflet(recId);
+    if (token !== renderSeq) return;
+
+    const vmvt = buildVmvtUrl(card, matchedRow);
 
     const panel = doc.createElement("div");
-    panel.style.cssText = "border:2px solid #2b6cb0;border-radius:8px;padding:10px 12px;margin:8px 0 12px;background:var(--card-alt,#f0f7ff);font-size:.9rem;";
+    panel.style.cssText = "border:2px solid #2b6cb0;border-radius:8px;padding:12px;margin:8px 0 12px;background:var(--card-alt,#f0f7ff);font-size:.9rem;";
 
     const head = doc.createElement("div");
-    const headB = doc.createElement("b");
-    headB.textContent = "Oficialios išlaukos iš Europos Sąjungos vaistų bazės (EMA UPD)";
-    head.appendChild(headB);
+    const titleB = doc.createElement("b");
+    titleB.textContent = "VMVT lapelis (PDF) ir automatinis išlaukų užpildymas";
+    head.appendChild(titleB);
     panel.appendChild(head);
 
-    const candidateBox = doc.createElement("div");
-    candidateBox.style.margin = "6px 0";
-    panel.appendChild(candidateBox);
+    const hint = doc.createElement("p");
+    hint.className = "mut";
+    hint.style.margin = "4px 0 10px";
+    hint.textContent = vmvt.direct
+      ? `1. Atidaryk „${card.name}“ tiesiai VMVT registre ir parsisiųsk PDF lapelį. 2. Įkelk tą PDF čia — programa jį išsaugos kortelėje (veiks be interneto) ir pati užpildys išlaukų lentelę.`
+      : `1. Paspausk „Atidaryti VMVT registre“ (pavadinimas „${vmvt.searchTerm}“ bus nukopijuotas — įklijuok su Ctrl+V, jei reikės) ir parsisiųsk PDF lapelį. 2. Įkelk tą PDF čia — programa jį išsaugos kortelėje ir pati užpildys išlaukas.`;
+    panel.appendChild(hint);
 
-    const controlsRow = doc.createElement("div");
-    controlsRow.className = "row";
-    controlsRow.style.cssText = "gap:10px;margin:8px 0;flex-wrap:wrap;align-items:center;";
+    // 2 pagrindiniai mygtukai vienoje eileje
+    const btnRow = doc.createElement("div");
+    btnRow.className = "row";
+    btnRow.style.cssText = "gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;";
 
-    const fetchBtn = doc.createElement("button");
-    fetchBtn.type = "button";
-    fetchBtn.textContent = "Paimti ir užpildyti išlaukas iš oficialios ES bazės";
-    controlsRow.appendChild(fetchBtn);
+    const openVmvtBtn = doc.createElement("button");
+    openVmvtBtn.type = "button";
+    openVmvtBtn.className = "sec";
+    openVmvtBtn.textContent = vmvt.direct ? "1. Atidaryti vaistą VMVT registre" : "1. Atidaryti VMVT registrą (kopijuoti pavadinimą)";
+    openVmvtBtn.onclick = () => {
+      if (vmvt.searchTerm && root.navigator?.clipboard?.writeText) {
+        root.navigator.clipboard.writeText(vmvt.searchTerm).catch(() => {});
+      }
+      if (typeof root.open === "function") {
+        root.open(vmvt.url, "_blank", "noopener,noreferrer");
+      }
+      setStatus(
+        vmvt.direct
+          ? "Atidaryta tiesioginė VMVT kortelė. Parsisiųsk PDF ir spausk „2. Įkelti parsisiųstą PDF“."
+          : `Atidarytas VMVT registras, o „${vmvt.searchTerm}“ nukopijuotas (įklijuok su Ctrl+V). Parsisiųsk PDF ir spausk „2. Įkelti parsisiųstą PDF“.`,
+        "#1e40af"
+      );
+    };
+    btnRow.appendChild(openVmvtBtn);
+
+    const fileInput = doc.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "application/pdf,.pdf,image/*";
+    fileInput.hidden = true;
+    fileInput.setAttribute("aria-label", "Įkelti parsisiųstą VMVT PDF lapelį arba nuotrauką");
+    btnRow.appendChild(fileInput);
+
+    const uploadBtn = doc.createElement("button");
+    uploadBtn.type = "button";
+    uploadBtn.textContent = "2. Įkelti parsisiųstą PDF (išsaugos ir užpildys išlaukas)";
+    uploadBtn.onclick = () => fileInput.click();
+    btnRow.appendChild(uploadBtn);
 
     const cattleLbl = doc.createElement("label");
     cattleLbl.style.cssText = "display:inline-flex;align-items:center;gap:5px;margin:0;font-weight:normal;cursor:pointer;";
     const cattleChk = doc.createElement("input");
     cattleChk.type = "checkbox";
     cattleChk.checked = cattleOnlyPref;
+    cattleChk.onchange = () => { cattleOnlyPref = cattleChk.checked; };
     cattleLbl.appendChild(cattleChk);
-    cattleLbl.appendChild(doc.createTextNode("Tik galvijams (rekomenduojama)"));
-    controlsRow.appendChild(cattleLbl);
+    cattleLbl.appendChild(doc.createTextNode("Tik galvijams"));
+    btnRow.appendChild(cattleLbl);
 
-    panel.appendChild(controlsRow);
+    panel.appendChild(btnRow);
 
     const statusLine = doc.createElement("div");
     statusLine.style.cssText = "margin:6px 0;font-size:.88rem;";
     panel.appendChild(statusLine);
 
-    const updDetailsBox = doc.createElement("div");
-    updDetailsBox.style.margin = "6px 0";
-    panel.appendChild(updDetailsBox);
-
-    let matchRows = initialRows.slice();
-    let selectedRow = matchRows[0] || null;
-    let activeUpdCard = selectedRow?.id && updCardCache.has(selectedRow.id) ? updCardCache.get(selectedRow.id) : null;
+    const savedPdfBox = doc.createElement("div");
+    savedPdfBox.style.cssText = "margin:6px 0;";
+    panel.appendChild(savedPdfBox);
 
     const setStatus = (text, color = "") => {
       statusLine.textContent = text;
@@ -448,239 +568,93 @@
       statusLine.style.fontWeight = color ? "600" : "normal";
     };
 
-    const renderUpdSummary = (updCard) => {
-      updDetailsBox.textContent = "";
-      if (!updCard) return;
+    const drawSavedLeaflet = (entry) => {
+      savedPdfBox.textContent = "";
+      if (!entry || !entry.blob) return;
+      const bar = doc.createElement("div");
+      bar.className = "row";
+      bar.style.cssText = "gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;";
+      const info = doc.createElement("span");
+      info.textContent = `Išsaugotas PDF lapelis: ${entry.originalName || entry.name || "lapelis.pdf"} (${(entry.storedAt || "").slice(0, 10)}, veikia be interneto)`;
+      bar.appendChild(info);
 
-      const wrap = doc.createElement("div");
-      wrap.style.cssText = "background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;margin-top:6px;";
-
-      const metaParts = [updCard.name, updCard.code, updCard.form, updCard.atcvet ? "ATCvet: " + updCard.atcvet : ""].filter(Boolean);
-      if (metaParts.length) {
-        const mDiv = doc.createElement("div");
-        const b = doc.createElement("b");
-        b.textContent = metaParts.join(" • ");
-        mDiv.appendChild(b);
-        wrap.appendChild(mDiv);
-      }
-
-      if (!updCard.withdrawals.length) {
-        const emptyP = doc.createElement("p");
-        emptyP.style.margin = "6px 0 4px";
-        emptyP.textContent = "Šioje ES UPD kortelėje maistinių gyvūnų išlaukų lentelės nėra"
-          + (Array.isArray(updCard.speciesList) && updCard.speciesList.length ? ` (paskirties gyvūnai: ${updCard.speciesList.join(", ")})` : "")
-          + ".";
-        wrap.appendChild(emptyP);
-      } else {
-        const ul = doc.createElement("ul");
-        ul.style.cssText = "margin:6px 0 6px 18px;padding:0;";
-        for (const w of updCard.withdrawals) {
-          const li = doc.createElement("li");
-          li.style.margin = "2px 0";
-          const valText = w.status === "prohibited"
-            ? "DRAUDŽIAMA / netaikoma maistiniams (ne 0!)"
-            : w.duration === null
-              ? "nežinoma – tikrinti kortelėje"
-              : `${w.duration} ${w.unit === "hours" ? "val." : "paros"}`;
-          const b = doc.createElement("b");
-          b.textContent = `${w.species} • ${w.route} • ${w.production}: `;
-          li.appendChild(b);
-          li.appendChild(doc.createTextNode(valText + (w.note && w.note !== "ES UPD oficiali reikšmė" ? ` (${w.note})` : "")));
-          ul.appendChild(li);
-        }
-        wrap.appendChild(ul);
-      }
-
-      if (updCard.source || updCard.id) {
-        const link = doc.createElement("a");
-        link.href = updCard.source || (UPD_URL_PREFIX + encodeURIComponent(updCard.id));
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "Atidaryti oficialią ES UPD kortelę";
-        link.style.fontSize = ".85rem";
-        wrap.appendChild(link);
-      }
-
-      updDetailsBox.appendChild(wrap);
-    };
-
-    const renderCandidatePicker = () => {
-      candidateBox.textContent = "";
-      if (!matchRows.length) {
-        const p = doc.createElement("div");
-        p.className = "mut";
-        p.textContent = `Spaudžiant mygtuką žemiau, programa automatiškai suras „${card.name}“ ir paims oficialias išlaukas iš ES bazės.`;
-        candidateBox.appendChild(p);
-        return;
-      }
-
-      if (matchRows.length > 1) {
-        const selWrap = doc.createElement("label");
-        selWrap.style.cssText = "display:block;margin:4px 0;";
-        const sp = doc.createElement("span");
-        sp.textContent = "Rasta keli variantai – pasirink tikslų vaistą:";
-        selWrap.appendChild(sp);
-        const sel = doc.createElement("select");
-        sel.style.width = "100%";
-        matchRows.forEach((r, idx) => {
-          const opt = doc.createElement("option");
-          opt.value = String(idx);
-          opt.textContent = [r.name, r.form, r.code].filter(Boolean).join(" • ");
-          if (selectedRow && r.id === selectedRow.id) opt.selected = true;
-          sel.appendChild(opt);
-        });
-        sel.onchange = () => {
-          selectedRow = matchRows[Number(sel.value)] || matchRows[0];
-          activeUpdCard = selectedRow?.id && updCardCache.has(selectedRow.id) ? updCardCache.get(selectedRow.id) : null;
-          renderUpdSummary(activeUpdCard);
-          setStatus("");
-        };
-        selWrap.appendChild(sel);
-        candidateBox.appendChild(selWrap);
-      } else if (selectedRow) {
-        const div = doc.createElement("div");
-        const b = doc.createElement("b");
-        b.textContent = "Atpažintas vaistas: ";
-        div.appendChild(b);
-        div.appendChild(doc.createTextNode([selectedRow.name, selectedRow.code, selectedRow.form].filter(Boolean).join(" • ")));
-        candidateBox.appendChild(div);
-      }
-    };
-
-    const applyUpdToTable = (updCard) => {
-      if (!updCard || typeof root.applyCatalogWithdrawalDraft !== "function") return;
-      const draft = buildUpdWithdrawalDraft(updCard, { cattleOnly: cattleChk.checked });
-      if (!draft.length) {
-        setStatus("Šiam vaistui ES UPD kortelėje maistinių gyvūnų išlaukų nėra.", "#975a16");
-        return;
-      }
-      root.applyCatalogWithdrawalDraft(draft, "oficialios ES UPD bazės");
-      const usedCattleFilter = cattleChk.checked && updCard.withdrawals.some((w) => isCattleSpecies(w.species)) && updCard.withdrawals.some((w) => !isCattleSpecies(w.species));
-      setStatus(
-        `Į išlaukų lentelę žemiau įkelta eilučių: ${draft.length}${usedCattleFilter ? " (tik galvijams)" : ""}. Peržiūrėk ir paspausk „Išsaugoti preparato kortelę“.`,
-        "#1b6e32"
-      );
-    };
-
-    cattleChk.onchange = () => {
-      cattleOnlyPref = cattleChk.checked;
-      if (activeUpdCard && activeUpdCard.withdrawals.length) {
-        applyUpdToTable(activeUpdCard);
-      }
-    };
-
-    const runFetchFromUpd = async (explicitId = "") => {
-      fetchBtn.disabled = true;
-      try {
-        let targetId = explicitId || selectedRow?.id || "";
-        if (!targetId) {
-          setStatus("Ieškoma vaisto oficialioje bazėje…");
-          const candidates = await searchOnlineCandidates(buildCandidateQueries(card.name));
-          if (!candidates.length) {
-            setStatus(`Pagal „${card.name}“ automatiškai nerasta. Įrašyk trumpą vaisto pavadinimą arba ID paieškos laukelyje žemiau.`, "#975a16");
-            return;
-          }
-          matchRows = candidates;
-          selectedRow = candidates[0];
-          renderCandidatePicker();
-          targetId = selectedRow.id;
-        }
-
-        setStatus("Paimama oficiali išlaukų lentelė iš ES UPD bazės…");
-        const updCard = await fetchUpdCardById(targetId);
-        activeUpdCard = updCard;
-        renderUpdSummary(updCard);
-        applyUpdToTable(updCard);
-      } catch (err) {
-        setStatus("Nepavyko paimti iš ES bazės: " + friendlyUpdError(err), "#b91c1c");
-      } finally {
-        fetchBtn.disabled = false;
-      }
-    };
-
-    fetchBtn.onclick = () => runFetchFromUpd();
-
-    renderCandidatePicker();
-    if (activeUpdCard) renderUpdSummary(activeUpdCard);
-
-    // Atsarginis mygtukas, jei be interneto naudojamas jau priskirtas aprasas arba pilnas vietinis JSON tekstas
-    if (selectedRow && (selectedRow._structuredDraft || normSpaces(selectedRow.withdrawalText))) {
-      const localBtn = doc.createElement("button");
-      localBtn.type = "button";
-      localBtn.className = "sec";
-      localBtn.style.cssText = "font-size:.82rem;padding:4px 8px;";
-      localBtn.textContent = "Be interneto: pildyti iš vietinio aprašo";
-      localBtn.onclick = () => {
-        if (typeof root.applyCatalogWithdrawalDraft === "function") {
-          const draft = buildCatalogWithdrawalDraft(selectedRow);
-          root.applyCatalogWithdrawalDraft(draft, "vietinio katalogo");
-        }
+      const openSaved = doc.createElement("button");
+      openSaved.type = "button";
+      openSaved.className = "sec";
+      openSaved.style.cssText = "padding:4px 10px;font-size:.84rem;";
+      openSaved.textContent = "Atidaryti išsaugotą PDF";
+      openSaved.onclick = () => {
+        const url = root.URL.createObjectURL(entry.blob);
+        const a = doc.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.click();
+        setTimeout(() => root.URL.revokeObjectURL(url), 120000);
       };
-      controlsRow.appendChild(localBtn);
-    }
+      bar.appendChild(openSaved);
+      savedPdfBox.appendChild(bar);
+    };
 
-    // Tiesiogine paieska pagal pavadinima, reg. Nr. arba ES UPD nuoroda / ID
-    const searchRow = doc.createElement("div");
-    searchRow.className = "row";
-    searchRow.style.cssText = "margin-top:8px;padding-top:8px;border-top:1px solid var(--bd,#ccd);gap:6px;align-items:center;flex-wrap:wrap;";
-    const input = doc.createElement("input");
-    input.type = "search";
-    input.placeholder = "Kitas pavadinimas, reg. Nr. arba ES UPD ID…";
-    input.style.cssText = "flex:1;min-width:210px;";
-    const sBtn = doc.createElement("button");
-    sBtn.type = "button";
-    sBtn.className = "sec";
-    sBtn.textContent = "Rasti kitą vaistą";
+    drawSavedLeaflet(savedLeaflet);
 
-    const runManualLookup = async () => {
-      const q = normSpaces(input.value);
-      if (q.length < 2) {
-        setStatus("Įrašyk bent 2 raides arba ES UPD vaisto ID.", "#975a16");
-        return;
-      }
-      const directId = extractDirectUpdId(q);
-      if (directId) {
-        await runFetchFromUpd(directId);
-        return;
-      }
-      sBtn.disabled = true;
-      setStatus(`Ieškoma „${q}“…`);
+    fileInput.onchange = async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      uploadBtn.disabled = true;
       try {
-        let foundRows = [];
-        if (root.vetRegistryCatalog && typeof root.vetRegistryCatalog.lookup === "function") {
-          const loc = await root.vetRegistryCatalog.lookup(q, 15);
-          if (loc && Array.isArray(loc.data) && loc.data.length) foundRows = loc.data;
+        if (file.size > 20 * 1024 * 1024) throw new Error("Failas per didelis (maks. 20 MB).");
+        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+        let savedEntry = null;
+
+        if (isPdf) {
+          setStatus("Išsaugomas PDF lapelis kortelėje…");
+          savedEntry = await saveLeafletPdf(recId, file);
+          if (savedEntry) drawSavedLeaflet(savedEntry);
         }
-        if (!foundRows.length) {
-          foundRows = await searchOnlineCandidates([q]);
-        }
-        if (!foundRows.length) {
-          setStatus(`Pagal „${q}“ vaisto nerasta.`, "#975a16");
+
+        if (typeof root.callClaude !== "function") {
+          setStatus(
+            savedEntry
+              ? "PDF lapelis išsaugotas kortelėje. Kad išlaukas nuskaitytų automatiškai, įvesk DI raktą skiltyje „Ūkiai ir nustatymai“."
+              : "DI skaitytuvas nepasiekiamas.",
+            "#975a16"
+          );
           return;
         }
-        matchRows = foundRows;
-        selectedRow = foundRows[0];
-        activeUpdCard = selectedRow?.id && updCardCache.has(selectedRow.id) ? updCardCache.get(selectedRow.id) : null;
-        renderCandidatePicker();
-        renderUpdSummary(activeUpdCard);
-        setStatus(`Rasta variantų: ${foundRows.length}. Paspausk „Paimti ir užpildyti išlaukas iš oficialios ES bazės“.`, "#1b6e32");
-      } catch (err) {
-        setStatus("Paieška nepavyko: " + friendlyUpdError(err), "#b91c1c");
-      } finally {
-        sBtn.disabled = false;
-      }
-    };
 
-    sBtn.onclick = runManualLookup;
-    input.onkeydown = (ev) => {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        runManualLookup();
+        setStatus(savedEntry ? "PDF išsaugotas. Skaitomos išlaukos iš lapelio…" : "Skaitomos išlaukos…");
+        const buf = await file.arrayBuffer();
+        const data64 = bufferToBase64(buf);
+        const mediaType = isPdf ? "application/pdf" : (file.type && file.type.startsWith("image/") ? file.type : "image/jpeg");
+        const block = isPdf
+          ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: data64 } }
+          : { type: "image", source: { type: "base64", media_type: mediaType, data: data64 } };
+        const rawReply = await root.callClaude([block, { type: "text", text: `Vaistas: ${card.name}\n${AI_WITHDRAWAL_PROMPT}` }], 2000);
+        const draft = parseAiWithdrawalJson(rawReply, { cattleOnly: cattleChk.checked });
+
+        if (!draft.length) {
+          setStatus(
+            (savedEntry ? "PDF išsaugotas kortelėje, bet " : "") + "išlaukų šiame faile nepavyko atpažinti. Gali jas įvesti ranka žemiau.",
+            "#975a16"
+          );
+          return;
+        }
+
+        if (typeof root.applyCatalogWithdrawalDraft === "function") {
+          root.applyCatalogWithdrawalDraft(draft, isPdf ? "VMVT PDF lapelio" : "nuotraukos");
+        }
+        setStatus(
+          `${savedEntry ? "PDF lapelis išsaugotas ir į" : "Į"} lentelę įkelta eilučių: ${draft.length}. Peržiūrėk skaičius žemiau ir paspausk „Išsaugoti preparato kortelę“.`,
+          "#1b6e32"
+        );
+      } catch (err) {
+        setStatus("Nepavyko: " + (err?.message || "klaida"), "#b91c1c");
+      } finally {
+        uploadBtn.disabled = false;
+        fileInput.value = "";
       }
     };
-    searchRow.appendChild(input);
-    searchRow.appendChild(sBtn);
-    panel.appendChild(searchRow);
 
     box.appendChild(panel);
   }
@@ -699,9 +673,12 @@
 
   root.vetCatalogWithdrawalAssist = Object.freeze({
     parseWithdrawalText,
+    parseAiWithdrawalJson,
     buildCatalogWithdrawalDraft,
     buildUpdWithdrawalDraft,
     buildCandidateQueries,
+    cleanSearchTermForVmvt,
+    buildVmvtUrl,
     extractDirectUpdId,
     rowFromPreparationDescription,
     renderCatalogWithdrawalAssist

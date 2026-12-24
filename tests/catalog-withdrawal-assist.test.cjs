@@ -155,10 +155,35 @@ const api = ctx.vetCatalogWithdrawalAssist;
   assert.ok(qs.includes("Shotapen"), "Should extract brand word ignoring 'Vet.', 'vaistas', '100 ml', 'inj.'");
 }
 
-// 10. HTML & cache-busting wiring check
+// 10. Clean VMVT search term & direct/search URL builder
+{
+  assert.equal(api.cleanSearchTermForVmvt("*MULTIVIT-MINERAL, inj. tirp. 250 ml"), "MULTIVIT-MINERAL");
+  const direct = api.buildVmvtUrl({ name: "Shotapen" }, { id: "600000096472" });
+  assert.equal(direct.direct, true);
+  assert.equal(direct.url, "https://vetvaistai.vmvt.lt/vaistas/600000096472");
+  const search = api.buildVmvtUrl({ name: "*MULTIVIT-MINERAL, inj. tirp. 250 ml" }, null);
+  assert.equal(search.direct, false);
+  assert.equal(search.searchTerm, "MULTIVIT-MINERAL");
+  assert.ok(search.url.includes("vetvaistai.vmvt.lt"));
+}
+
+// 11. AI JSON parser protects prohibitions as null, preserves explicit 0, and filters cattle-only
+{
+  const rawAi = '```json\n{"rules":[{"species":"Galvijai","route":"Leisti į raumenis","production":"Mėsa","duration":28,"unit":"days","prohibited":false,"note":""},{"species":"Galvijai","route":"Leisti į raumenis","production":"Pienas","duration":0,"unit":"hours","prohibited":true,"note":"Draudžiama melžiamoms karvėms"},{"species":"Galvijas","route":"Leisti po oda","production":"Pienas","duration":0,"unit":"days","prohibited":false,"note":"0 parų"},{"species":"Kiaulė","route":"Leisti į raumenis","production":"Mėsa","duration":14,"unit":"days","prohibited":false,"note":""}]}\n```';
+  const cattleOnly = Array.from(api.parseAiWithdrawalJson(rawAi, { cattleOnly: true }));
+  assert.equal(cattleOnly.length, 3);
+  assert.equal(cattleOnly[0].species, "Galvijas");
+  assert.equal(cattleOnly[0].duration, 28);
+  assert.equal(cattleOnly[1].duration, null, "Prohibited milk must NEVER become 0 even if AI returned 0");
+  assert.equal(cattleOnly[2].duration, 0, "Explicit non-prohibited 0 must remain 0");
+  const all = Array.from(api.parseAiWithdrawalJson(rawAi, { cattleOnly: false }));
+  assert.equal(all.length, 4);
+}
+
+// 12. HTML & cache-busting wiring check
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('id="med-card-catalog-assist"'));
 assert.match(html, /src="js\/catalog-withdrawal-assist\.js\?v=[^"]+"/);
 assert.match(html, /src="js\/medicine-ledgers\.js\?v=[^"]+"/);
 
-console.log("PASS: catalog withdrawal pre-fill parses days/hours/0, handles multi-species and empty text safely, reads attached descriptions, extracts smart search queries, and wires cache-busted scripts into vetas3.html.");
+console.log("PASS: catalog withdrawal pre-fill parses days/hours/0, handles multi-species and empty text safely, reads attached descriptions, builds VMVT links, parses AI PDF JSON safely, and wires cache-busted scripts into vetas3.html.");
