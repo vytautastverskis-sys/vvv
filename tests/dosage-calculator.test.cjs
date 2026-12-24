@@ -72,9 +72,23 @@ const api = ctx.vetDosageCalculator;
   assert.equal(s, 100);
 }
 
-// 6. HTML wiring check
+// 6. Weight estimation by age, breed (dairy vs beef), and sex
+{
+  const dairyCow = api.estimateAnimalWeight({ species: "Galvijas", breed: "Holšteinai", sex: "patelė", ageMonths: 36 });
+  const beefCow = api.estimateAnimalWeight({ species: "Galvijas", breed: "Limuzinai", sex: "patelė", ageMonths: 36 });
+  const beefBull = api.estimateAnimalWeight({ species: "Galvijas", breed: "Šarolė", sex: "patinas", ageMonths: 24 });
+  assert.equal(dairyCow.breedGroup, "pieninė");
+  assert.equal(beefCow.breedGroup, "mėsinė");
+  assert.ok(beefCow.weightKg > dairyCow.weightKg, "Beef cattle estimate should exceed dairy cattle at same age");
+  assert.ok(beefBull.weightKg > beefCow.weightKg, "Beef bull estimate should exceed beef cow");
+  assert.equal(api.estimateAnimalWeight({ species: "Šuo", ageMonths: 24 }), null, "Non-cattle should not guess weight");
+}
+
+// 7. HTML wiring check
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.match(html, /src="js\/dosage-calculator\.js\?v=[^"]+"/);
 assert.ok(html.indexOf("js/dosage-calculator.js") < html.indexOf("js/treatments.js"));
+assert.ok(html.includes('id="t-multi-animal-btn"'));
+assert.ok(html.includes('id="t-multi-animal-box"'));
 
-console.log("PASS: dosage calculator computes ml/kg, mg/kg with strength, courses, group totals, injection sites, refuses incomplete inputs, and wires cleanly before treatments.js.");
+console.log("PASS: dosage calculator computes ml/kg, mg/kg with strength, courses, group totals, weight estimation, injection sites, refuses incomplete inputs, and wires cleanly with multi-animal picker.");

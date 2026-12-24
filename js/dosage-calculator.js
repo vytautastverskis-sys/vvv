@@ -115,7 +115,62 @@
     };
   }
 
-  function renderDosageCalculatorPanel(container, { card, species, route, onApply, onClose }) {
+  function interpolateCurve(points, x) {
+    if (x <= points[0][0]) return points[0][1];
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1];
+      const [x1, y1] = points[i];
+      if (x <= x1) {
+        const t = (x - x0) / (x1 - x0);
+        return y0 + t * (y1 - y0);
+      }
+    }
+    return points[points.length - 1][1];
+  }
+
+  function classifyCattleBreed(breed) {
+    const b = String(breed || "").toLowerCase();
+    if (!b.trim()) return "bendras";
+    if (/limuz|šarol|sarol|charol|angus|aubrak|simant|simental|hereford|belg|šorthorn|sorthorn|galov|hailend|salers|blond|mėsin|mesin|piemont|dekster/.test(b)) {
+      return "mėsinė";
+    }
+    if (/holšt|holst|juodmarg|žal|zal|džers|dzers|jersey|airšyr|airsyr|švic|svic|montbel|normand|pienin|fries|fryz/.test(b)) {
+      return "pieninė";
+    }
+    return "bendras";
+  }
+
+  function estimateAnimalWeight({ species, breed, sex, ageMonths } = {}) {
+    const sp = String(species || "").toLowerCase();
+    if (sp && !/galvij|karv|verš|vers|buli|telyč|telyc|jaut/.test(sp)) return null;
+    const m = Number(ageMonths);
+    if (!Number.isFinite(m) || m < 0) return null;
+
+    const breedGroup = classifyCattleBreed(breed);
+    const isMale = /patin|buli|jaut|\bv\b|\bm\b/.test(String(sex || "").toLowerCase());
+    const isBeef = breedGroup === "mėsinė";
+
+    const curve = isBeef
+      ? (isMale
+          ? [[0, 46], [1, 75], [3, 130], [6, 230], [9, 330], [12, 430], [18, 600], [24, 740], [36, 850]]
+          : [[0, 44], [1, 70], [3, 120], [6, 210], [9, 290], [12, 370], [18, 500], [24, 600], [36, 680]])
+      : (isMale
+          ? [[0, 42], [1, 65], [3, 115], [6, 200], [9, 285], [12, 370], [18, 510], [24, 640], [36, 750]]
+          : [[0, 40], [1, 60], [3, 105], [6, 180], [9, 250], [12, 320], [18, 440], [24, 540], [36, 600]]);
+
+    const raw = interpolateCurve(curve, m);
+    const weightKg = raw >= 50 ? Math.round(raw / 5) * 5 : Math.round(raw);
+    const groupLabel = breedGroup === "mėsinė" ? "mėsinė veislė" : (breedGroup === "pieninė" ? "pieninė veislė" : "galvijas");
+    const breedPart = breed ? `${breed} (${groupLabel})` : groupLabel;
+    const sexPart = isMale ? ", patinas" : "";
+    return {
+      weightKg,
+      breedGroup,
+      note: `Orientacinis svoris ~${weightKg} kg (${Math.round(m * 10) / 10} mėn., ${breedPart}${sexPart}) — patikrink ir prireikus pataisyk.`
+    };
+  }
+
+  function renderDosageCalculatorPanel(container, { card, species, route, suggestedWeight, defaultAnimalCount, onApply, onClose }) {
     const doc = root.document;
     if (!doc || !container) return;
     container.textContent = "";
@@ -194,8 +249,10 @@
       return inp;
     };
 
-    const weightInp = mkNum("Gyvūno svoris (kg)", "pvz. 600");
-    const countInp = mkNum("Gyvulių skaičius", "1", "1");
+    const initWeight = suggestedWeight?.weightKg ? String(suggestedWeight.weightKg) : "";
+    const initCount = Number.isInteger(defaultAnimalCount) && defaultAnimalCount > 1 ? String(defaultAnimalCount) : "1";
+    const weightInp = mkNum("Gyvūno svoris (kg)", "pvz. 600", initWeight);
+    const countInp = mkNum("Gyvulių skaičius", "1", initCount);
     countInp.step = "1"; countInp.min = "1";
     const doseInp = mkNum("Dozė 1 kg svorio", "pvz. 0.05");
 
@@ -218,6 +275,14 @@
     const maxSiteInp = mkNum("Maks. į 1 vietą (ml)", "neprivaloma");
 
     panel.appendChild(grid);
+
+    if (suggestedWeight?.note) {
+      const hint = doc.createElement("div");
+      hint.className = "mut";
+      hint.style.cssText = "font-size:.82rem;margin:-2px 0 8px;color:#0f766e;";
+      hint.textContent = suggestedWeight.note;
+      panel.appendChild(hint);
+    }
 
     const resultBox = doc.createElement("div");
     resultBox.style.cssText = "background:#fff;border:1px solid #99f6e4;border-radius:6px;padding:8px 10px;margin-bottom:8px;";
@@ -348,6 +413,8 @@
 
   root.vetDosageCalculator = Object.freeze({
     calculateDosage,
+    classifyCattleBreed,
+    estimateAnimalWeight,
     getCardDosingRules,
     parseStrengthMgPerMl,
     renderDosageCalculatorPanel
