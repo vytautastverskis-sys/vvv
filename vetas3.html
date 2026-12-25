@@ -176,7 +176,7 @@
           <div id="med-card-open-hint" class="mut" style="font-size:.82rem;margin-bottom:6px;"></div>
           <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;">
             <select id="med-card-open-mode" style="min-width:220px;">
-              <option value="">Nenustatytas (tik gamintojo galiojimas)</option>
+              <option value="">Nenustatytas (pradarytas likutis blokuojamas)</option>
               <option value="days">Paros (dienos) po atidarymo</option>
               <option value="hours">Valandos po atidarymo</option>
               <option value="immediate">Sunaudoti nedelsiant (likutis nelaikomas)</option>
@@ -278,6 +278,7 @@
         <label><span>Sandėlis *</span><select id="bio-owner"></select></label>
         <label><span>Produkto partija *</span><select id="bio-batch"></select></label>
         <label><span>Panaudojimo data *</span><input type="date" id="bio-date"></label>
+        <label><span>Faktinis panaudojimo laikas</span><input type="time" id="bio-time"></label>
         <label><span>Paskirtis ir vieta *</span><input type="text" id="bio-purpose" placeholder="pvz., tvarto 2 patalpos dezinfekcija"></label>
         <label><span>Darbų apimtis (nebūtina, įrašyk ir matavimo vnt.)</span><input type="text" id="bio-scope" placeholder="pvz., 120 m² arba 45 m³"></label>
         <label><span>Sunaudotas kiekis *</span><input type="number" step="0.001" min="0" id="bio-qty"></label>
@@ -313,6 +314,9 @@
       <p id="t-narc-edit-summary" class="mut"></p>
       <div class="kv">
         <label><span>Vaisto partija *</span><select id="t-narc-edit-batch"></select></label>
+        <label><span>Faktinis panaudojimo laikas *</span><input type="datetime-local" id="t-narc-edit-time"></label>
+        <label><span>Flakonas / pakuotė</span><select id="t-narc-edit-vial"></select></label>
+        <label><span>Naujo flakono faktinis atidarymas (jei skiriasi nuo panaudojimo)</span><input type="datetime-local" id="t-narc-edit-opened-at"></label>
         <label><span>Sunaudotas kiekis *</span><input type="number" min="0.001" step="0.001" id="t-narc-edit-qty"></label>
         <label><span>Dozė</span><input type="text" id="t-narc-edit-dose"></label>
         <label id="t-narc-edit-legacy-course-label"><span>Senas kurso aprašas</span><input type="text" id="t-narc-edit-course"></label>
@@ -427,6 +431,7 @@
         <h3 style="margin-top:0">Korekcinis įrašas (be istorijos trynimo)</h3>
         <div class="kv">
           <label><span>Partija (vaistas ir serija)</span><select id="nc-batch"></select></label>
+          <label><span>Koreguojama pakuotė</span><select id="nc-vial"></select></label>
           <label><span>Data</span><input type="date" id="nc-date"></label>
           <label><span>Kiekio pokytis (pvz. -0.5 jei sudužo, +0.2 jei likučio tikslinimas)</span><input type="number" step="0.001" id="nc-qty"></label>
           <label><span>Priežastis / pagrindas *</span><input type="text" id="nc-reason" placeholder="pvz. Sudužo ampulė / mėnesio likučio patikra"></label>
@@ -610,16 +615,16 @@
 <script src="js/registry-catalog.js"></script>
 <script src="js/vmvt-bundle.js"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261224h"></script>
-<script src="js/opened-vials.js?v=20261224s"></script>
+<script src="js/opened-vials.js?v=20261225a"></script>
 <script src="js/medicine-ledgers.js?v=20261225a"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
-<script src="js/treatments.js?v=20261224s"></script>
-<script src="js/settings-backup.js?v=20261224s"></script>
-<script src="js/narcotics.js?v=20261224s"></script>
+<script src="js/treatments.js?v=20261225a"></script>
+<script src="js/settings-backup.js?v=20261225a"></script>
+<script src="js/narcotics.js?v=20261225a"></script>
 <script src="js/annual-report.js?v=20261225a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/supabase.js?v=20261223b"></script>
+<script src="js/supabase.js?v=20261225a"></script>
 <script src="js/r2-storage-checks.js"></script>
 <script src="js/cloud-backup.js"></script>
 <script src="js/auto-backup.js"></script>

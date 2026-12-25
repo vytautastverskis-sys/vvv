@@ -462,6 +462,12 @@
       const localOnlyMvs = localMvs.filter(m => m && m.batch === bid && m.id && !remoteMvIds.has(m.id));
       const remoteOnlyMvs = remoteMvs.filter(m => m && m.batch === bid && m.id && !localMvIds.has(m.id));
 
+      // Bendro kiekio sujungimas negali suderinti dviejų flakonų istorijų (ar jų galiojimo).
+      const tracked = [lb, rb].some(b=>b && (Array.isArray(b.openedVials) ? b.openedVials.length>0 : b.openedVials!=null));
+      if(tracked && (!lb || !rb || !sameJson(lb,rb) || localOnlyMvs.length || remoteOnlyMvs.length)){
+        return {blockedReason:"Skiriasi pradarytų flakonų duomenys. Atsisiųsk abi versijas ir suderink faktiškus flakonus; bendro likučio sujungimas išjungtas.",affectedBatches:[],mergedPayload:null};
+      }
+
       let proposedQty = Number(baseBatch.qty_left);
       let rawProposedQty = proposedQty;
       if (lb && rb) {
@@ -550,6 +556,7 @@
 
     if (choice === "merge_adjust" && storeKey === "vet_vaistai_v1") {
       const proposal = buildMedicineConflictProposal(conflict);
+      if(proposal.blockedReason) throw new Error(proposal.blockedReason);
       const merged = proposal.mergedPayload;
       const adjustments = (options && options.batchAdjustments && typeof options.batchAdjustments === "object")
         ? options.batchAdjustments
@@ -560,6 +567,7 @@
         if (!Number.isFinite(parsed) || parsed < 0) {
           throw new Error("Neteisingas koreguotas likutis partijai: " + (merged.batches[bid].name || bid));
         }
+        if(Array.isArray(merged.batches[bid].openedVials) && merged.batches[bid].openedVials.length && roundQty(parsed)!==roundQty(merged.batches[bid].qty_left)) throw new Error("Pradarytą flakoną koreguok tik inventorizacijos skiltyje.");
         merged.batches[bid].qty_left = roundQty(parsed);
       }
 
@@ -637,6 +645,12 @@
       if (c.store_key === "vet_vaistai_v1") {
         const proposal = buildMedicineConflictProposal(c);
         const inputs = {};
+        if (proposal.blockedReason) {
+          const warning=document.createElement("div");
+          warning.style.cssText="font-weight:600;color:var(--err,#b00020);margin:8px 0;";
+          warning.textContent=proposal.blockedReason;
+          card.appendChild(warning);
+        }
         if (proposal.affectedBatches.length) {
           const hint = document.createElement("div");
           hint.style.cssText = "font-size:.86rem;margin:8px 0 4px;font-weight:600;";
@@ -699,6 +713,7 @@
         mergeRow.style.cssText = "margin:8px 0;";
         const btnMerge = document.createElement("button");
         btnMerge.type = "button";
+        btnMerge.disabled=Boolean(proposal.blockedReason);
         btnMerge.textContent = "Sujungti judėjimus ir išsaugoti koreguotus likučius";
         btnMerge.onclick = async () => {
           const batchAdjustments = {};

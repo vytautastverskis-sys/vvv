@@ -107,6 +107,8 @@ function validateBackupData(data){
       if(!Array.isArray(b.openedVials) || b.openedVials.some(v => !backupObject(v) || !Number.isFinite(Number(v.qty_left)) || Number(v.qty_left) < 0)){
         throw new Error(`Netinkami pradarytų flakonų duomenys (${id}).`);
       }
+      const error=window.vetOpenedVials?.stockIntegrityError(b);
+      if(error) throw new Error(`Nesuderinti flakonų duomenys (${id}): ${error}`);
     }
   }
   for(const [label,rows] of [["gyvulių",Object.values(a.farms)],["gyvūnų",Object.values(a.animals)],["vaistų judėjimų",m.movements],["gydymų",t.treatments],["laukiančių narkotinių nurašymų",n.pending],["atmestų narkotinių nurašymų",n.rejected],["narkotinių korekcijų",n.corrections]]){

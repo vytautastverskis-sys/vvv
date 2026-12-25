@@ -62,6 +62,10 @@ function getNarcEntries(medKeyFilter){
         qty_in: m.qty, expiry: m.expiry || "–", serial: m.serial || "–",
         use_date: "–", qty_out: 0, animal_reg: "–", vet: ""
       });
+    } else if(m.type === "nuostolis"){
+      rawEvents.push({sortDate:m.received_at||"",at:m.at||"",med_key:mk,name:m.name,unit:m.unit,
+        in_date:"–",supplier:"Nurašytas nuostolis",doc:`${m.vial_code||"–"} | ${m.loss_reason||""}`,qty_in:0,qty_out:0,qty_adjustment:m.qty,
+        expiry:m.expiry||"–",serial:m.serial||"–",use_date:"–",animal_reg:"–",vet:m.vet||""});
     } else if(m.type === "nurašymas"){
       const f = m.farm_id ? farms[m.farm_id] : null;
       const regText = `Gyd. žurn. Nr. ${m.seq_no || "?"} (${m.animal_num || ""}${f ? ", " + f.holder : ""})`;
@@ -235,6 +239,7 @@ function renderN(){
             if(!batch || batch.kind!=="narkotinis"){ alert("Narkotinio vaisto partija nerasta. Nurašymas nepatvirtintas."); return; }
             const linked=findPendingTreatmentMed(td,pending);
             if(!linked){ alert("Nepavyko susieti nurašymo su gydymo įrašu. Nieko neįrašyta."); return; }
+            if((batch.owner||VET_OWNER)!==(pending.owner||VET_OWNER) || ((batch.owner||VET_OWNER)!==VET_OWNER && batch.owner!==linked.treatment.farm_id) || batch.unit!==pending.unit || Math.abs(Number(linked.med.qty)-Number(pending.qty))>0.000001){alert("Gydymo eilutė arba partija pasikeitė. Patikslink narkotinio vaisto eilutę.");return;}
             const qty=Number(pending.qty);
             const otherReserved=pendingNarcQty(batch.id,nd.pending.filter(item=>item.id!==pending.id));
             const free=Math.max(0,batch.qty_left-otherReserved);
@@ -242,12 +247,19 @@ function renderN(){
             const now=new Date().toISOString(), movementId=uid();
             const ov=window.vetOpenedVials;
             let vialAllocations=null;
+            const evalMs=ov?.treatmentTimeMs(pending,linked);
+            if(!ov||!Number.isFinite(evalMs)||evalMs>Date.now()){alert("Trūksta faktinio panaudojimo laiko. Pasirink „Nepatvirtinti“ ir patikslink gydymo eilutę.");return;}
+            if(ov.laterStockMovement([...md.movements,...nd.corrections],batch.id,evalMs,pending.date)){
+              alert("Yra vėlesnis partijos judėjimas. Reikia atsekamos korekcijos; nurašymas nepatvirtintas.");return;
+            }
             if(ov){
-              const evalMs=Date.parse(pending.date?localDateTimeToIso(pending.date,"12:00"):"")||Date.now();
               try{
+                const plan=ov.planVialConsumption(batch,md.catalog[batch.med_key],qty,{choice:pending.vialChoice||"auto",openedAtIso:pending.vialOpenedAt||linked.med.vialOpenedAt||new Date(evalMs).toISOString(),evalTimeMs:evalMs,reservedQty:otherReserved});
+                if(!plan.ok) throw new Error(plan.error);
+                if(typeof pending.vialPlanSummary==="string" && pending.vialPlanSummary!==(plan.summaryText||"")) throw new Error("Flakonų paskirstymas pasikeitė; pasirink „Nepatvirtinti“ ir atnaujink eilutę.");
                 const res=ov.applyVialConsumption(batch,md.catalog[batch.med_key],qty,{
                   choice:pending.vialChoice||"auto",
-                  openedAtIso:pending.vialOpenedAt||now,
+                  openedAtIso:pending.vialOpenedAt||linked.med.vialOpenedAt||new Date(evalMs).toISOString(),
                   evalTimeMs:evalMs,
                   reservedQty:otherReserved,
                   uidFn:uid
@@ -266,7 +278,7 @@ function renderN(){
             delete linked.med.narcoticStatusReason;
             const mv={
               id:movementId,withdrawal_id:pending.id,at:now,type:"nurašymas",owner:pending.owner,
-              received_at:pending.date,batch:batch.id,name:batch.name,kind:"narkotinis",
+              received_at:pending.date,used_at:new Date(evalMs).toISOString(),batch:batch.id,name:batch.name,kind:"narkotinis",
               serial:batch.serial,expiry:batch.expiry,qty:-qty,unit:batch.unit,
               treatment_id:pending.treatment_id,medIndex:pending.medIndex,farm_id:pending.farm_id,animal_num:pending.animal_num,
               seq_no:pending.seq_no,vet:actor,approved_at:now,approved_by:actor
@@ -276,7 +288,7 @@ function renderN(){
             nd.pending=nd.pending.filter(item=>item.id!==pending.id);
             let saved=nd.withdrawals.find(item=>item.id===pending.id);
             if(!saved){ saved={...pending}; nd.withdrawals.push(saved); }
-            Object.assign(saved,pending,{status:"approved",qty,approved_at:now,approved_by:actor,movement_id:movementId});
+            Object.assign(saved,pending,{status:"approved",qty,firstDoseAt:new Date(evalMs).toISOString(),approved_at:now,approved_by:actor,movement_id:movementId});
             try{ persistMany([[STORE_M,md],[STORE_T,td],[STORE_N,nd]]); }
             catch(e){ alert("Nepavyko išsaugoti nurašymo: "+e.message); return; }
             renderM(); renderT(); renderN();
@@ -330,18 +342,12 @@ function renderN(){
             const returned=usage.value==="unused";
             if(returned){
               if(!batch){ alert("Vaisto partija nerasta; likutis negali būti grąžintas."); return; }
-              batch.qty_left=Math.round((Number(batch.qty_left)+qty)*1000)/1000;
-              if(Array.isArray(movement.vialAllocations) && Array.isArray(batch.openedVials)){
-                for(const a of movement.vialAllocations){
-                  if(!a || (a.type!=="open" && a.type!=="new") || !a.vialId) continue;
-                  const vial=batch.openedVials.find(v=>v&&v.id===a.vialId);
-                  if(!vial) continue;
-                  vial.qty_left=Math.round(((Number(vial.qty_left)||0)+(Number(a.take)||0))*1000)/1000;
-                  if(vial.qty_left>0) vial.status="open";
-                }
-              }
+              const ov=window.vetOpenedVials;
+              if(!ov){alert("Flakonų modulis neįkeltas.");return;}
+              try{ov.returnVialConsumption(batch,movement,now);}
+              catch(e){alert(e.message);return;}
               nd.corrections.push({
-                id:uid(),date:now.slice(0,10),at:now,med_key:batch.med_key||current.med_key||key(batch.name),
+                id:uid(),date:todayStr(),at:now,batchId:batch.id,movement_id:movement.id,med_key:batch.med_key||current.med_key||key(batch.name),
                 name:batch.name||current.name,unit:batch.unit||current.unit,qty,expiry:batch.expiry||current.expiry||"",
                 serial:batch.serial||current.serial||"",reason:`Atšauktas nurašymas Nr. ${current.seq_no||"?"}: ${why}`,vet:actor
               });
@@ -405,6 +411,17 @@ $("narc-drug").onchange = renderN;
 $("narc-from").onchange = renderN;
 $("narc-to").onchange = renderN;
 
+function renderNarcCorrectionVials(){
+  const batch=loadM().batches[$("nc-batch").value], sel=$("nc-vial");
+  sel.textContent="";sel.appendChild(el("option","Neatidarytas / nepriskirtas likutis")).value="";
+  if(batch && Array.isArray(batch.openedVials))for(const v of batch.openedVials){
+    if(!v||v.status!=="open")continue;
+    const o=el("option",`${v.code} — ${fmtQ(v.qty_left)} / ${fmtQ(v.capacity)} ${batch.unit}`);o.value=v.id;sel.appendChild(o);
+  }
+  // Jei konkrečiai atidarytos pakuotės yra, gydytojas pats turi pasirinkti koreguojamą pakuotę.
+  sel.value="";
+}
+$("nc-batch").onchange=renderNarcCorrectionVials;
 $("narc-corr-btn").onclick = () => {
   const box = $("narc-corr-box");
   box.classList.toggle("hidden");
@@ -416,6 +433,7 @@ $("narc-corr-btn").onclick = () => {
       o.value = b.id; sel.appendChild(o);
     }
     $("nc-date").value = todayStr();
+    renderNarcCorrectionVials();
   }
 };
 $("nc-cancel").onclick = () => $("narc-corr-box").classList.add("hidden");
@@ -423,14 +441,18 @@ $("nc-save").onclick = () => {
   const bId = $("nc-batch").value, dt = $("nc-date").value, q = num($("nc-qty").value), reason = norm($("nc-reason").value);
   if(!bId || !dt || isNaN(q) || q === 0 || !reason){ alert("Užpildyk visus korekcinio įrašo laukelius (kiekį ir priežastį)."); return; }
   const md = loadM(), nd = loadN(), b = md.batches[bId];
-  if(!b){ alert("Vaisto partija nerasta. Korekcija neįrašyta."); return; }
+  if(!b||b.kind!=="narkotinis"){ alert("Narkotinio vaisto partija nerasta. Korekcija neįrašyta."); return; }
   const reserved = pendingNarcQty(b.id, nd.pending);
-  if(b.qty_left + q < reserved){ alert(`Po korekcijos liktų mažiau nei laukia patvirtinimo (${fmtQ(reserved)} ${b.unit}). Pirmiausia sutvarkyk laukiančius nurašymus.`); return; }
-  b.qty_left = Math.round((b.qty_left + q) * 1000) / 1000;
+  const ov=window.vetOpenedVials, at=new Date().toISOString(), actor=norm(localStorage.getItem(VETSTORE)||"");
+  if(!ov||!actor||dt>todayStr()){alert("Nurodyk gydytoją ir faktinę korekcijos datą; flakonų modulis turi būti įkeltas.");return;}
+  if(reserved>0){alert("Pirmiausia sutvarkyk laukiančius šios partijos nurašymus, kad korekcija nekeistų rezervuotų flakonų.");return;}
+  let vialFields;
+  try{vialFields=ov.correctBatchStock(b,q,{vialId:$("nc-vial").value,reservedQty:reserved,at});}
+  catch(e){alert(e.message);return;}
   nd.corrections.push({
-    id: uid(), at: new Date().toISOString(), batchId: b.id, med_key: b.med_key,
+    id: uid(), at, batchId: b.id, med_key: b.med_key,...vialFields,
     name: b.name, unit: b.unit, serial: b.serial, expiry: b.expiry,
-    date: dt, qty: q, reason, vet: localStorage.getItem(VETSTORE) || ""
+    date: dt, qty: q, reason, vet: actor
   });
   try{
     persistMany([[STORE_M, md], [STORE_N, nd]]);
