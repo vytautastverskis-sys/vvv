@@ -28,8 +28,19 @@
     return "";
   }
 
-  function isAntibioticKind(kind){
-    return norm(kind).toLowerCase() === "antibiotikas";
+  function isAntimicrobialAtc(atc){
+    if(typeof isAntimicrobialAtcvet === "function") return isAntimicrobialAtcvet(atc);
+    return /\bQ(?:J01|J51|A07AA|G01AA|G51AA|P51AG)[A-Z0-9]*/.test(String(atc || "").toUpperCase());
+  }
+
+  function isAntimicrobialEntry(kind, card){
+    if(norm(kind).toLowerCase() === "antibiotikas") return true;
+    if(card && norm(card.pharmaGroup).toLowerCase() === "antimikrobinis") return true;
+    if(card){
+      const reg = extractRegistryFields(card);
+      if(isAntimicrobialAtc(reg.atcvet)) return true;
+    }
+    return false;
   }
 
   function getYearFromDate(d){
@@ -73,27 +84,32 @@
 
   function extractRegistryFields(card){
     const rec = card && card.preparationDescription && card.preparationDescription.record;
+    const leaf = card && card.leafletData && typeof card.leafletData === "object" ? card.leafletData : null;
+    const leafActive = leaf && Array.isArray(leaf.active_substances)
+      ? leaf.active_substances.map(s => [norm(s && s.name), norm(s && s.strength)].filter(Boolean).join(" ")).filter(Boolean).join("; ")
+      : "";
+
     if(!rec || typeof rec !== "object"){
       return {
         regId: "",
-        officialName: "",
-        atcvet: "",
-        regNo: "",
-        form: "",
-        activeSubstance: "",
-        packInfo: ""
+        officialName: norm(leaf && leaf.official_name),
+        atcvet: norm((card && card.atcvet) || (leaf && leaf.atcvet)),
+        regNo: norm(leaf && leaf.reg_number),
+        form: norm(leaf && leaf.pharmaceutical_form),
+        activeSubstance: leafActive,
+        packInfo: norm(leaf && leaf.pack_sizes)
       };
     }
 
     const regId = norm(rec.id);
-    const officialName = norm(rec.name);
-    const regNo = [norm(rec.code), norm(rec.packRange)].filter(Boolean).join(" ");
-    const form = objName(rec.extension);
+    const officialName = norm(rec.name) || norm(leaf && leaf.official_name);
+    const regNo = [norm(rec.code), norm(rec.packRange)].filter(Boolean).join(" ") || norm(leaf && leaf.reg_number);
+    const form = objName(rec.extension) || norm(leaf && leaf.pharmaceutical_form);
 
     const atcList = Array.isArray(rec.classif)
       ? rec.classif.map(c => [norm(c && c.value), norm(c && c.name)].filter(Boolean).join(" ")).filter(Boolean)
       : [];
-    const atcvet = atcList.join(", ");
+    const atcvet = norm(card && card.atcvet) || atcList.join(", ") || norm(leaf && leaf.atcvet);
 
     const ingList = Array.isArray(rec.ingredients)
       ? rec.ingredients.map(i => {
@@ -108,12 +124,12 @@
           ].filter(Boolean).join(" ");
         }).filter(Boolean)
       : [];
-    const activeSubstance = ingList.join("; ");
+    const activeSubstance = ingList.join("; ") || leafActive;
 
     const packList = Array.isArray(rec.packs)
       ? rec.packs.map(p => [norm(p && p.id), norm(p && p.name)].filter(Boolean).join(" • ")).filter(Boolean)
       : [];
-    const packInfo = packList.join("; ");
+    const packInfo = packList.join("; ") || norm(leaf && leaf.pack_sizes);
 
     return { regId, officialName, atcvet, regNo, form, activeSubstance, packInfo };
   }
@@ -212,7 +228,7 @@
       const medKey = resolveMedKey(mv, batch);
       const card = catalog[medKey] || null;
       const kind = mv.kind || (batch && batch.kind) || (card && card.kind) || "";
-      if(!isAntibioticKind(kind)) continue;
+      if(!isAntimicrobialEntry(kind, card)) continue;
 
       const qty = toNum(mv.qty);
       if(qty <= 0) continue;
@@ -244,7 +260,7 @@
         const medKey = resolveMedKey(d, batch);
         const card = catalog[medKey] || null;
         const kind = d.kind || (batch && batch.kind) || (card && card.kind) || "";
-        if(!isAntibioticKind(kind)) continue;
+        if(!isAntimicrobialEntry(kind, card)) continue;
 
         const qty = toNum(d.qty);
         if(qty <= 0) continue;

@@ -59,6 +59,123 @@ function groupTitle(grpId){
   return g ? g.title : "";
 }
 
+const PHARMA_GROUPS = [
+  { id: "antimikrobinis", label: "Antibiotikas / antimikrobinis" },
+  { id: "vakcina", label: "Vakcina / imunologinis" },
+  { id: "antiparazitinis", label: "Antiparazitinis" },
+  { id: "hormoninis", label: "Hormoninis" },
+  { id: "nvnu_analgetikas", label: "Priešuždegiminis / analgetikas (NVNU)" },
+  { id: "anestetikas_sedatyvas", label: "Anestetikas / sedatyvas" },
+  { id: "vitaminai_mineralai", label: "Vitaminai / mineralai / papildas" },
+  { id: "kitas_vaistas", label: "Kitas veterinarinis vaistas" },
+  { id: "biocidas", label: "Biocidas / dezinfekantas / rodenticidas / insekticidas" },
+  { id: "priemone", label: "Ūkio / darbo priemonė, diagnostika, įranga" }
+];
+const RX_STATUSES = [
+  { id: "receptinis", label: "Receptinis" },
+  { id: "nereceptinis", label: "Nereceptinis" },
+  { id: "tik_vet", label: "Tik veterinarijos gydytojui (receptinis)" },
+  { id: "narkotinis", label: "Narkotinis (atskiras žurnalas)" },
+  { id: "psichotropinis", label: "Psichotropinis (receptinis)" },
+  { id: "netaikoma", label: "Netaikoma (biocidas / priemonė / papildas)" }
+];
+const PHARMA_GROUP_MAP = Object.fromEntries(PHARMA_GROUPS.map(x => [x.id, x.label]));
+const RX_STATUS_MAP = Object.fromEntries(RX_STATUSES.map(x => [x.id, x.label]));
+
+function isAntimicrobialAtcvet(atcvet){
+  const s = String(atcvet || "").toUpperCase();
+  if(!s) return false;
+  return /\bQ(?:J01|J51|A07AA|G01AA|G51AA|P51AG)[A-Z0-9]*/.test(s);
+}
+
+function extractCardAtcvet(card){
+  if(!card || typeof card !== "object") return "";
+  if(norm(card.atcvet)) return norm(card.atcvet);
+  if(norm(card.leafletData?.atcvet)) return norm(card.leafletData.atcvet);
+  const cls = card.preparationDescription?.record?.classif;
+  if(Array.isArray(cls) && cls.length){
+    return cls.map(c => norm(c?.value || c?.code || "")).filter(Boolean).join(", ");
+  }
+  return "";
+}
+
+function deriveClassification(itemOrKind, card){
+  const k = typeof itemOrKind === "string"
+    ? norm(itemOrKind)
+    : norm(itemOrKind?.kind || card?.kind || "");
+  const c = card && typeof card === "object" ? card : (typeof itemOrKind === "object" ? itemOrKind : null);
+
+  let pharmaGroup = c && PHARMA_GROUP_MAP[c.pharmaGroup] ? c.pharmaGroup : "";
+  let rxStatus = c && RX_STATUS_MAP[c.rxStatus] ? c.rxStatus : "";
+  const atcvet = extractCardAtcvet(c);
+
+  if(!pharmaGroup){
+    if(k === "antibiotikas" || isAntimicrobialAtcvet(atcvet)) pharmaGroup = "antimikrobinis";
+    else if(k === "vakcina") pharmaGroup = "vakcina";
+    else if(k === "hormoninis") pharmaGroup = "hormoninis";
+    else if(k.startsWith("antiparazitinis")) pharmaGroup = "antiparazitinis";
+    else if(k === "narkotinis" || k === "psichotropinis") pharmaGroup = "anestetikas_sedatyvas";
+    else if(k === "dezinfekcinis / biocidas" || k === "rodenticidas (nuo graužikų)" || k === "insekticidas (nuo vabzdžių)") pharmaGroup = "biocidas";
+    else if(k === "papildas / mineralai") pharmaGroup = "vitaminai_mineralai";
+    else if(k === "receptinis" || k === "nereceptinis") pharmaGroup = "kitas_vaistas";
+    else if(k) pharmaGroup = "priemone";
+  }
+
+  if(!rxStatus){
+    if(k === "narkotinis") rxStatus = "narkotinis";
+    else if(k === "psichotropinis") rxStatus = "psichotropinis";
+    else if(c?.leafletData?.vet_only === true) rxStatus = "tik_vet";
+    else if(k === "antiparazitinis (nereceptinis)" || k === "nereceptinis") rxStatus = "nereceptinis";
+    else if(RX_KINDS.has(k)) rxStatus = "receptinis";
+    else if(pharmaGroup === "biocidas" || pharmaGroup === "priemone" || pharmaGroup === "vitaminai_mineralai") rxStatus = "netaikoma";
+    else {
+      const ls = String(c?.leafletData?.legal_status || "").toLowerCase();
+      if(/nerecept/.test(ls)) rxStatus = "nereceptinis";
+      else if(/tik\s+veterin/.test(ls)) rxStatus = "tik_vet";
+      else if(/recept/.test(ls)) rxStatus = "receptinis";
+    }
+  }
+
+  return {
+    pharmaGroup,
+    pharmaLabel: PHARMA_GROUP_MAP[pharmaGroup] || "",
+    rxStatus,
+    rxLabel: RX_STATUS_MAP[rxStatus] || "",
+    atcvet
+  };
+}
+
+function syncLegacyKindFromClassification(pharmaGroup, rxStatus, fallbackKind){
+  const fb = norm(fallbackKind);
+  if(rxStatus === "narkotinis") return "narkotinis";
+  if(rxStatus === "psichotropinis") return "psichotropinis";
+  if(pharmaGroup === "biocidas"){
+    return ["dezinfekcinis / biocidas", "rodenticidas (nuo graužikų)", "insekticidas (nuo vabzdžių)"].includes(fb) ? fb : "dezinfekcinis / biocidas";
+  }
+  if(pharmaGroup === "priemone"){
+    return ["nagų priežiūra", "reprodukcija / sėklinimas", "diagnostika / testai", "ženklinimas", "priemonė", "įranga / instrumentas"].includes(fb) ? fb : "priemonė";
+  }
+  if(pharmaGroup === "vitaminai_mineralai" && (!rxStatus || rxStatus === "netaikoma")) return "papildas / mineralai";
+  if(pharmaGroup === "antimikrobinis") return "antibiotikas";
+  if(pharmaGroup === "vakcina") return "vakcina";
+  if(pharmaGroup === "hormoninis") return "hormoninis";
+  if(pharmaGroup === "antiparazitinis"){
+    return rxStatus === "nereceptinis" ? "antiparazitinis (nereceptinis)" : "antiparazitinis (receptinis)";
+  }
+  if(rxStatus === "nereceptinis") return "nereceptinis";
+  if(rxStatus === "receptinis" || rxStatus === "tik_vet") return "receptinis";
+  return fb || "receptinis";
+}
+
+function formatClassificationBadge(itemOrKind, card){
+  const cl = deriveClassification(itemOrKind, card);
+  const parts = [];
+  if(cl.pharmaLabel) parts.push(cl.pharmaLabel);
+  if(cl.rxLabel && cl.rxStatus !== "netaikoma") parts.push(cl.rxLabel);
+  if(cl.atcvet) parts.push(`ATCvet: ${cl.atcvet}`);
+  return parts.join(" • ");
+}
+
 let sTab = "all", jTab = "all", jdTab = "all";
 
 const $ = id=>document.getElementById(id);

@@ -368,7 +368,16 @@ $("commit").onclick = ()=>{
       b=db.batches[bk];
     }
     const existingCard=db.catalog[mk]||{};
-    db.catalog[mk]={...existingCard,name:L.name,kind:L.kind,pack_size:L.pack_size,pack_unit:L.pack_unit,code:L.code,withdrawalRules:Array.isArray(existingCard.withdrawalRules)?existingCard.withdrawalRules:[],updated_at:existingCard.updated_at||now};
+    const derivedCl = typeof deriveClassification === "function" ? deriveClassification(L.kind, existingCard) : null;
+    db.catalog[mk]={
+      ...existingCard,
+      name:L.name,kind:L.kind,pack_size:L.pack_size,pack_unit:L.pack_unit,code:L.code,
+      pharmaGroup: existingCard.pharmaGroup || (derivedCl ? derivedCl.pharmaGroup : ""),
+      rxStatus: existingCard.rxStatus || (derivedCl ? derivedCl.rxStatus : ""),
+      atcvet: existingCard.atcvet || (derivedCl ? derivedCl.atcvet : ""),
+      withdrawalRules:Array.isArray(existingCard.withdrawalRules)?existingCard.withdrawalRules:[],
+      updated_at:existingCard.updated_at||now
+    };
     if(b){ if(!b.manufacture_date&&L.manufacture_date)b.manufacture_date=L.manufacture_date; b.qty_left=Math.round((b.qty_left+q)*1000)/1000; b.qty_received=Math.round((b.qty_received+q)*1000)/1000; mb++; }
     else{ db.batches[bk]=b={id:bk,owner,med_key:mk,name:L.name,code:L.code,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",unit:L.unit,pack_size:L.pack_size,pack_unit:L.pack_unit,qty_received:q,qty_left:q,created_at:now}; nb++; }
     db.movements.push({id:uid(),at:now,type:"užpajamavimas",owner,received_at:draft.received_at,batch:bk,name:L.name,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",qty:q,unit:L.unit,

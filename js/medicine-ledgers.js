@@ -396,6 +396,7 @@ function renderMedicineCards(db=loadM()){
   $("med-card-name").textContent=`${card.name}${card.kind?" — "+card.kind:""}`;
   $("med-card-msg").textContent="";
   renderMedicineCardRules();
+  syncMedCardClassificationInputs(card, null);
   syncMedCardOpenShelfInputs(card, null);
   $("med-card-add-rule").disabled=!!card.preparationDescription?.record&&!card.preparationDescription.record.openData;
   $("med-card-save").disabled=!!card.preparationDescription?.record&&!card.preparationDescription.record.openData;
@@ -411,6 +412,45 @@ function renderMedicineCards(db=loadM()){
 
 let activeVialBatchId = "";
 let disposingVialId = "";
+
+function ensureClassificationSelectOptions(){
+  const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status");
+  if(pgEl && !pgEl.options.length && typeof PHARMA_GROUPS !== "undefined"){
+    pgEl.appendChild(el("option", "— pasirink paskirties grupę —")).value = "";
+    PHARMA_GROUPS.forEach(g => { const o = el("option", g.label); o.value = g.id; pgEl.appendChild(o); });
+  }
+  if(rxEl && !rxEl.options.length && typeof RX_STATUSES !== "undefined"){
+    rxEl.appendChild(el("option", "— pasirink statusą —")).value = "";
+    RX_STATUSES.forEach(s => { const o = el("option", s.label); o.value = s.id; rxEl.appendChild(o); });
+  }
+}
+
+function syncMedCardClassificationInputs(card, draftLeaflet){
+  ensureClassificationSelectOptions();
+  const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet"), hintEl = $("med-card-class-hint");
+  if(!pgEl || !rxEl || !atcEl) return;
+  const mergedCard = draftLeaflet ? { ...card, leafletData: draftLeaflet } : card;
+  const cl = typeof deriveClassification === "function" ? deriveClassification(card?.kind || "", mergedCard) : { pharmaGroup: "", rxStatus: "", atcvet: "" };
+  pgEl.value = cl.pharmaGroup || "";
+  rxEl.value = cl.rxStatus || "";
+  atcEl.value = cl.atcvet || "";
+  if(hintEl){
+    const hasExplicit = Boolean(card?.pharmaGroup || card?.rxStatus || card?.atcvet);
+    const antiNote = typeof isAntimicrobialAtcvet === "function" && isAntimicrobialAtcvet(cl.atcvet)
+      ? " • Atpažinta antimikrobinė ATCvet grupė (įtraukiama į metinę ataskaitą)."
+      : "";
+    hintEl.textContent = (hasExplicit
+      ? "Naudojama preparato kortelėje išsaugota klasifikacija."
+      : "Parinkta automatiškai pagal esamą rūšį / lapelį — patikrink ir išsaugok kortelę.") + antiNote;
+  }
+}
+
+["med-card-pharma-group", "med-card-rx-status"].forEach(id => {
+  if($(id)) $(id).onchange = () => { medicineCardDirty = true; };
+});
+if($("med-card-atcvet")){
+  $("med-card-atcvet").oninput = () => { medicineCardDirty = true; };
+}
 
 function updateOpenShelfModeUi(){
   const modeEl = $("med-card-open-mode");
@@ -466,8 +506,10 @@ window.stageCatalogLeafletData = function(leafletData){
   medicineCardLeafletDraft = JSON.parse(JSON.stringify(leafletData));
   medicineCardDirty = true;
   const db = loadM();
-  if(medicineCardKey && db.catalog[medicineCardKey] && !db.catalog[medicineCardKey].openShelfLife){
-    syncMedCardOpenShelfInputs(db.catalog[medicineCardKey], medicineCardLeafletDraft);
+  if(medicineCardKey && db.catalog[medicineCardKey]){
+    const cur = db.catalog[medicineCardKey];
+    if(!cur.openShelfLife) syncMedCardOpenShelfInputs(cur, medicineCardLeafletDraft);
+    if(!cur.pharmaGroup || !cur.rxStatus || !cur.atcvet) syncMedCardClassificationInputs(cur, medicineCardLeafletDraft);
   }
 };
 
@@ -606,6 +648,15 @@ $("med-card-save").onclick=()=>{
     }
     prepared.push({...rule,species,route,production,duration:durationText===""?null:Number(durationText),unit,source:"manual"});
   }
+  const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet");
+  if(pgEl && rxEl && atcEl){
+    card.pharmaGroup = pgEl.value || "";
+    card.rxStatus = rxEl.value || "";
+    card.atcvet = norm(atcEl.value).toUpperCase();
+    if((card.pharmaGroup || card.rxStatus) && typeof syncLegacyKindFromClassification === "function"){
+      card.kind = syncLegacyKindFromClassification(card.pharmaGroup, card.rxStatus, card.kind);
+    }
+  }
   const openModeEl = $("med-card-open-mode"), openValEl = $("med-card-open-val");
   if(openModeEl){
     const mode = openModeEl.value;
@@ -636,6 +687,7 @@ $("med-card-save").onclick=()=>{
   medicineCardLeafletDraft=null;
   medicineCardPdfMetaDraft=null;
   medicineCardDirty=false;
+  syncMedCardClassificationInputs(card, null);
   syncMedCardOpenShelfInputs(card, null);
   msg(box,"ok","Preparato kortelė išsaugota. Ankstesni gydymo įrašai nepakeisti.");
   renderM();
@@ -701,18 +753,22 @@ function renderM(){
   const bsEvals = bs.map(b => ov ? ov.evaluateBatchStock(b, db.catalog[b.med_key], nowMs) : null);
   $("stockcount").textContent=allBatches.length?`(${bs.length} partijų)`:"";
   $("stockempty").classList.toggle("hidden",bs.length>0); $("stock").classList.toggle("hidden",!bs.length);
-  tableOf($("stock"),["Sandėlis","Vaistas","Rūšis","Serija","Pagaminimo data","Galioja iki","Fizinis likutis","Rezervuota","Laisva naudoti","Vnt.","Pakuotė"],
+  tableOf($("stock"),["Sandėlis","Vaistas","Paskirtis / rūšis","Statusas","Serija","Pagaminimo data","Galioja iki","Fizinis likutis","Rezervuota","Laisva naudoti","Vnt.","Pakuotė"],
     bs.map((b, i)=>{
       const ev = bsEvals[i];
+      const card = db.catalog[b.med_key];
+      const cl = typeof deriveClassification === "function" ? deriveClassification(b.kind, card) : null;
+      const groupCell = (cl && cl.pharmaLabel) ? (cl.atcvet ? `${cl.pharmaLabel} (${cl.atcvet})` : cl.pharmaLabel) : (b.kind || "–");
+      const statusCell = (cl && cl.rxLabel) ? cl.rxLabel : "–";
       const physText = ov
-        ? ov.formatBatchStockCell(b, db.catalog[b.med_key], nowMs)
+        ? ov.formatBatchStockCell(b, card, nowMs)
         : (typeof fmtStockWithPacks==="function"?fmtStockWithPacks(b.qty_left,b.unit,b.pack_size,b.pack_unit):fmtQ(b.qty_left));
-      const freeUsable = ov ? ov.usableAvailableQty(b, db.catalog[b.med_key], nPending, nowMs) : availableQty(b);
+      const freeUsable = ov ? ov.usableAvailableQty(b, card, nPending, nowMs) : availableQty(b);
       const freeText = ev && ev.expiredQty > 0
         ? `${fmtQ(freeUsable)} (tvarkyt.: ${fmtQ(ev.expiredQty)})`
         : fmtQ(freeUsable);
       return {
-        cells:[ownerLabel(b.owner,farms),b.name,b.kind,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",physText,fmtQ(pendingNarcQty(b.id, nPending)),freeText,b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:"")],
+        cells:[ownerLabel(b.owner,farms),b.name,groupCell,statusCell,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",physText,fmtQ(pendingNarcQty(b.id, nPending)),freeText,b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:"")],
         exp:b.expiry,
         ev
       };
