@@ -397,3 +397,5 @@ Darbo žurnalas
   - Lentelėje rodoma: esama reikšmė vs oficiali VMVT reikšmė (registracijos būsena su ryškiu įspėjimu sustabdytoms/panaikintoms, registracijos Nr., teisinis statusas, ATCvet kodas, paskirties grupė, forma ir pastabos dėl pakuotės).
   - Biocidai ir ūkio/darbo priemonės atskiriami pagal kategoriją (ne pagal ATCvet trūkumą — vaistai be ATCvet lieka tikrinami).
   - Nieko automatiškai nekeičia; paspaudus „Pritaikyti kortelei“ atnaujinama tik konkreti kortelė (neliečiant likučių, išlaukų ar gydymų istorijos). Atsarginė šaka `backup-main-2026-12-25-pries-vmvt-sutikrinima`. Patikrinta sintaksė ir 24 vietiniai sintetiniai testai.
+
+• 2026-12-25 (užrašyta ateičiai): **Biocidų registras ir tikrinimas (NVSC)** — ateityje sutvarkyti atskirą biocidinių produktų (dezinfekantų, rodenticidų, aplinkos insekticidų) autorizacijos liudijimų ir registracijos būsenos tikrinimą pagal NVSC biocidinių produktų registrą (atskirai nuo VMVT veterinarinių vaistų registro).
