@@ -104,10 +104,11 @@
     <section class="card">
       <details id="registry-catalog-details">
         <summary>Oficialus vaistų katalogas (paieška be interneto)</summary>
-        <p class="mut">Įkelk visą viešą VMVT atvirų duomenų JSON katalogą. Tai informaciniai duomenys, o ne vaistų likučiai ar patvirtinti preparatų aprašai.</p>
+        <p class="mut">Atnaujink viešą VMVT atvirų duomenų katalogą internetu arba įkelk JSON failą rankiniu būdu. Tai informaciniai duomenys, o ne vaistų likučiai ar patvirtinti preparatų aprašai.</p>
         <div class="row">
+          <button type="button" id="registry-catalog-online-refresh">Atnaujinti katalogą internetu</button>
+          <button type="button" class="sec" id="registry-catalog-refresh">Įkelti JSON failą rankiniu būdu</button>
           <a href="https://get.data.gov.lt/datasets/gov/vmvt/medikamentai/Medikamentas/:format/json" target="_blank" rel="noopener noreferrer">Atidaryti oficialų JSON</a>
-          <button type="button" class="sec" id="registry-catalog-refresh">Įkelti / atnaujinti JSON katalogą</button>
           <input type="file" id="registry-catalog-file" accept=".json,application/json" hidden aria-label="Pasirinkti oficialų JSON katalogą">
           <span id="registry-catalog-status" aria-live="polite" class="mut"></span>
         </div>

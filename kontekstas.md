@@ -399,3 +399,9 @@ Darbo žurnalas
   - Nieko automatiškai nekeičia; paspaudus „Pritaikyti kortelei“ atnaujinama tik konkreti kortelė (neliečiant likučių, išlaukų ar gydymų istorijos). Atsarginė šaka `backup-main-2026-12-25-pries-vmvt-sutikrinima`. Patikrinta sintaksė ir 24 vietiniai sintetiniai testai.
 
 • 2026-12-25 (užrašyta ateičiai): **Biocidų registras ir tikrinimas (NVSC)** — ateityje sutvarkyti atskirą biocidinių produktų (dezinfekantų, rodenticidų, aplinkos insekticidų) autorizacijos liudijimų ir registracijos būsenos tikrinimą pagal NVSC biocidinių produktų registrą (atskirai nuo VMVT veterinarinių vaistų registro).
+
+• 2026-12-25: Vieno paspaudimo oficialaus VMVT vaistų katalogo atnaujinimas internetu tiesiai į vietinę IndexedDB (`js/registry-catalog.js`, `vetas3.html`, `supabase/functions/vmvt-open-registry/index.ts`, `tests/registry-catalog-online.test.cjs`):
+  - Skiltyje „Vaistai → Oficialus vaistų katalogas“ pridėtas mygtukas „Atnaujinti katalogą internetu“, o rankinis JSON failo įkėlimas („Įkelti JSON failą rankiniu būdu“) paliktas kaip atsarginis variantas.
+  - Dviejų lygių saugus parsiuntimas (`refreshOnline`): pirmiausia bandoma tiesiogiai iš `data.gov.lt` JSON; jei naršyklę riboja CORS ar tinklas, automatiškai persijungiama į Supabase Edge funkciją `vmvt-open-registry` (`catalog-page`), kuri išplėsta perduoti ir `atcvet`, `ingredients`, `registrationDate`, `holder`.
+  - Nepavykus ryšiui, nutrūkus siuntimui ar katalogui netikėtai sumažėjus (>25 %), ankstesnė IndexedDB kopija niekada neliečiama ir programa toliau sklandžiai naudoja turimą katalogą. Atsarginė šaka `backup-main-2026-12-25-pries-katalogo-atnaujinima`. Patikrinta sintaksė (`node --check js/*.js`) ir visi 25 vietiniai sintetiniai testai.
+
