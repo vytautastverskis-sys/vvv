@@ -88,6 +88,31 @@ function isAntimicrobialAtcvet(atcvet){
   return /\bQ(?:J01|J51|A07AA|G01AA|G51AA|P51AG)[A-Z0-9]*/.test(s);
 }
 
+function pharmaGroupFromAtcvet(atcvet){
+  const s = String(atcvet || "").toUpperCase();
+  if(!s) return "";
+  if(isAntimicrobialAtcvet(s)) return "antimikrobinis";
+  if(/\bQI[A-Z0-9]*/.test(s)) return "vakcina";
+  if(/\bQP[A-Z0-9]*/.test(s)) return "antiparazitinis";
+  if(/\bQ(?:G03|H)[A-Z0-9]*/.test(s)) return "hormoninis";
+  if(/\bQM01[A-Z0-9]*/.test(s)) return "nvnu_analgetikas";
+  if(/\bQN0(?:1|5)[A-Z0-9]*/.test(s)) return "anestetikas_sedatyvas";
+  if(/\bQA1[12][A-Z0-9]*/.test(s)) return "vitaminai_mineralai";
+  if(/\bQ[A-Z][0-9]{2}/.test(s)) return "kitas_vaistas";
+  return "";
+}
+
+function rxStatusFromLegalText(legalText){
+  const ls = String(legalText || "").toLowerCase();
+  if(!ls.trim()) return "";
+  if(/narkotin/.test(ls)) return "narkotinis";
+  if(/psichotrop/.test(ls)) return "psichotropinis";
+  if(/tik\s+veterin/.test(ls)) return "tik_vet";
+  if(/nerecept|be\s+recept/.test(ls)) return "nereceptinis";
+  if(/recept/.test(ls)) return "receptinis";
+  return "";
+}
+
 function extractCardAtcvet(card){
   if(!card || typeof card !== "object") return "";
   if(norm(card.atcvet)) return norm(card.atcvet);
@@ -110,7 +135,9 @@ function deriveClassification(itemOrKind, card){
   const atcvet = extractCardAtcvet(c);
 
   if(!pharmaGroup){
-    if(k === "antibiotikas" || isAntimicrobialAtcvet(atcvet)) pharmaGroup = "antimikrobinis";
+    const fromAtc = pharmaGroupFromAtcvet(atcvet);
+    if(fromAtc) pharmaGroup = fromAtc;
+    else if(k === "antibiotikas") pharmaGroup = "antimikrobinis";
     else if(k === "vakcina") pharmaGroup = "vakcina";
     else if(k === "hormoninis") pharmaGroup = "hormoninis";
     else if(k.startsWith("antiparazitinis")) pharmaGroup = "antiparazitinis";
@@ -129,10 +156,7 @@ function deriveClassification(itemOrKind, card){
     else if(RX_KINDS.has(k)) rxStatus = "receptinis";
     else if(pharmaGroup === "biocidas" || pharmaGroup === "priemone" || pharmaGroup === "vitaminai_mineralai") rxStatus = "netaikoma";
     else {
-      const ls = String(c?.leafletData?.legal_status || "").toLowerCase();
-      if(/nerecept/.test(ls)) rxStatus = "nereceptinis";
-      else if(/tik\s+veterin/.test(ls)) rxStatus = "tik_vet";
-      else if(/recept/.test(ls)) rxStatus = "receptinis";
+      rxStatus = rxStatusFromLegalText(c?.leafletData?.legal_status || c?.preparationDescription?.record?.legal?.name || "");
     }
   }
 

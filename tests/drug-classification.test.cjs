@@ -104,12 +104,32 @@ vm.runInContext(coreSrc.slice(0, cutIdx), ctx);
   assert.equal(m2Row.atcvet, "QJ51RV01");
 }
 
-// 5. HTML wiring check
+// 5. ATCvet -> pharmaGroup and VMVT legal text -> rxStatus mappers
+{
+  assert.equal(ctx.pharmaGroupFromAtcvet("QJ01CE09"), "antimikrobinis");
+  assert.equal(ctx.pharmaGroupFromAtcvet("QJ51RV01"), "antimikrobinis");
+  assert.equal(ctx.pharmaGroupFromAtcvet("QI02AD01"), "vakcina");
+  assert.equal(ctx.pharmaGroupFromAtcvet("QP54AA01"), "antiparazitinis");
+  assert.equal(ctx.pharmaGroupFromAtcvet("QG03GA01"), "hormoninis");
+  assert.equal(ctx.pharmaGroupFromAtcvet("QM01AE03"), "nvnu_analgetikas");
+  assert.equal(ctx.pharmaGroupFromAtcvet("QN01AX03"), "anestetikas_sedatyvas");
+  assert.equal(ctx.pharmaGroupFromAtcvet("QA11HA03"), "vitaminai_mineralai");
+  assert.equal(ctx.rxStatusFromLegalText("Receptinis veterinarinis vaistas"), "receptinis");
+  assert.equal(ctx.rxStatusFromLegalText("Nereceptinis veterinarinis vaistas"), "nereceptinis");
+  assert.equal(ctx.rxStatusFromLegalText("Tik veterinarijos gydytojui"), "tik_vet");
+  assert.equal(ctx.rxStatusFromLegalText("Narkotinis vaistas"), "narkotinis");
+  const fromAtc = ctx.deriveClassification("receptinis", { atcvet: "QM01AE03" });
+  assert.equal(fromAtc.pharmaGroup, "nvnu_analgetikas");
+}
+
+// 6. HTML wiring check
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="med-card-pharma-group"'));
   assert.ok(html.includes('id="med-card-rx-status"'));
   assert.ok(html.includes('id="med-card-atcvet"'));
+  assert.ok(html.includes('id="med-card-fetch-catalog-class"'));
+  assert.ok(html.includes('id="med-card-catalog-class-box"'));
 }
 
-console.log("PASS: separated drug classification (pharmaGroup, rxStatus, ATCvet) preserves 6 filter pills, syncs legacy kinds, and feeds annual antimicrobial report.");
+console.log("PASS: separated drug classification (pharmaGroup, rxStatus, ATCvet) preserves 6 filter pills, maps ATCvet & VMVT legal status, syncs legacy kinds, and feeds annual antimicrobial report.");
