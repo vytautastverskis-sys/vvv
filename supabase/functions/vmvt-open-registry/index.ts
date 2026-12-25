@@ -83,9 +83,9 @@ async function catalogPage(page:number){
   if(!Array.isArray(payload._data)||payload._data.length>CATALOG_PAGE)throw Error("Invalid open data response");
   // Keep the source's flattened packaging fields separate; never guess relationships.
   const data=payload._data.map((r:Row)=>{
-    if(!validRow(r)||!REV.test(txt(r._id)))throw Error("Invalid open data response");
     const field=(k:string)=>typeof r[k]==="number"?String(r[k]):txt(r[k]);
-    return {rowId:r._id,revision:r._revision,id:r.med_id,name:r.medikamento_pavadinimas,code:r.med_registracijos_numeris,status:field("registracijos_statusas"),form:field("vaisto_forma"),legal:field("vaisto_klasifikacija"),packIds:field("pakuociu_id"),packs:field("pakuociu_pavadinimai"),packQuantities:field("pakuociu_kiekiai"),packUnits:field("pakuociu_vienetai"),atcvet:field("atcvet_kodas"),ingredients:field("veiklioji_medziaga"),registrationDate:field("med_registracijos_data"),holder:field("med_registruotojas")};
+    if(!r||!ID.test(field("med_id"))||!REV.test(txt(r._revision))||!REV.test(txt(r._id))||!txt(r.medikamento_pavadinimas).trim())throw Error("Invalid open data response");
+    return {rowId:r._id,revision:r._revision,id:field("med_id"),name:txt(r.medikamento_pavadinimas),code:field("med_registracijos_numeris"),status:field("registracijos_statusas"),form:field("vaisto_forma"),legal:field("vaisto_klasifikacija"),packIds:field("pakuociu_id"),packs:field("pakuociu_pavadinimai"),packQuantities:field("pakuociu_kiekiai"),packUnits:field("pakuociu_vienetai"),atcvet:field("atcvet_kodas"),ingredients:field("veiklioji_medziaga"),registrationDate:field("med_registracijos_data"),holder:field("med_registruotojas")};
   });
   return {version:1,page,data,next:data.length===CATALOG_PAGE,source:"https://data.gov.lt/datasets/5343/",license:"CC BY 4.0"};
 }
