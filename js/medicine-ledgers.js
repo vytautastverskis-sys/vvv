@@ -428,6 +428,7 @@ function ensureClassificationSelectOptions(){
 function syncMedCardClassificationInputs(card, draftLeaflet){
   ensureClassificationSelectOptions();
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet"), hintEl = $("med-card-class-hint");
+  if($("med-card-catalog-class-box")) $("med-card-catalog-class-box").textContent = "";
   if(!pgEl || !rxEl || !atcEl) return;
   const mergedCard = draftLeaflet ? { ...card, leafletData: draftLeaflet } : card;
   const cl = typeof deriveClassification === "function" ? deriveClassification(card?.kind || "", mergedCard) : { pharmaGroup: "", rxStatus: "", atcvet: "" };
@@ -445,11 +446,93 @@ function syncMedCardClassificationInputs(card, draftLeaflet){
   }
 }
 
+function cleanCatalogClassQuery(name){
+  return String(name || "")
+    .replace(/^\*+\s*/, "")
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|l|g|kg|vnt\.?|tabl\.?|kaps\.?|flak\.?|doz\.?)\b/gi, " ")
+    .replace(/\b(?:inj\.?\s*tirp\.?|inj\.?\s*susp\.?|ger\.?\s*tirp\.?|milt\.?|tirp\.?|susp\.?)\b/gi, " ")
+    .replace(/[,;()]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function applyVmvtCatalogRowToClassification(row){
+  ensureClassificationSelectOptions();
+  const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet"), hintEl = $("med-card-class-hint"), outBox = $("med-card-catalog-class-box");
+  if(!pgEl || !rxEl || !atcEl) return;
+  const atc = norm(row.atcvet || "").toUpperCase();
+  const mappedGroup = typeof pharmaGroupFromAtcvet === "function" ? pharmaGroupFromAtcvet(atc) : "";
+  const mappedRx = typeof rxStatusFromLegalText === "function" ? rxStatusFromLegalText(row.legal || "") : "";
+  if(atc) atcEl.value = atc;
+  if(mappedGroup) pgEl.value = mappedGroup;
+  if(mappedRx) rxEl.value = mappedRx;
+  medicineCardDirty = true;
+  if(hintEl){
+    hintEl.textContent = `Paimta iš VMVT katalogo: ${row.name}${row.code ? " (" + row.code + ")" : ""}${row.legal ? " • " + row.legal : ""}${atc ? " • ATCvet: " + atc : ""}. Peržiūrėk ir paspausk „Išsaugoti preparato kortelę“.`;
+  }
+  if(outBox) outBox.textContent = "";
+}
+
 ["med-card-pharma-group", "med-card-rx-status"].forEach(id => {
   if($(id)) $(id).onchange = () => { medicineCardDirty = true; };
 });
 if($("med-card-atcvet")){
-  $("med-card-atcvet").oninput = () => { medicineCardDirty = true; };
+  $("med-card-atcvet").oninput = () => {
+    medicineCardDirty = true;
+    const atc = norm($("med-card-atcvet").value).toUpperCase();
+    const mapped = typeof pharmaGroupFromAtcvet === "function" ? pharmaGroupFromAtcvet(atc) : "";
+    const pgEl = $("med-card-pharma-group");
+    if(mapped && pgEl && (!pgEl.value || pgEl.value === "kitas_vaistas")){
+      pgEl.value = mapped;
+    }
+    const hintEl = $("med-card-class-hint");
+    if(hintEl && mapped && typeof PHARMA_GROUP_MAP !== "undefined"){
+      const antiNote = typeof isAntimicrobialAtcvet === "function" && isAntimicrobialAtcvet(atc)
+        ? " (įtraukiama į metinę antimikrobinių ataskaitą)"
+        : "";
+      hintEl.textContent = `Pagal ATCvet (${atc}) → ${PHARMA_GROUP_MAP[mapped]}${antiNote}. Nepamiršk išsaugoti kortelės.`;
+    }
+  };
+}
+if($("med-card-fetch-catalog-class")){
+  $("med-card-fetch-catalog-class").onclick = async () => {
+    const outBox = $("med-card-catalog-class-box");
+    if(!outBox) return;
+    outBox.textContent = "";
+    const db = loadM(), card = db.catalog[medicineCardKey];
+    if(!card){ msg(outBox, "err", "Pirmiausia pasirink preparato kortelę."); return; }
+    if(!window.vetRegistryCatalog || typeof window.vetRegistryCatalog.lookup !== "function"){
+      msg(outBox, "err", "VMVT katalogo modulis nepasiekiamas."); return;
+    }
+    const q = cleanCatalogClassQuery(card.leafletData?.official_name || card.name || "");
+    const firstWord = q.split(/\s+/)[0] || q;
+    let found = await window.vetRegistryCatalog.lookup(q, 8);
+    if(found && !found.data.length && firstWord.length >= 3 && firstWord !== q){
+      found = await window.vetRegistryCatalog.lookup(firstWord, 8);
+    }
+    if(!found){
+      msg(outBox, "warn", "Oficialus VMVT JSON katalogas dar neįkeltas šiame įrenginyje (skiltis „Oficialus vaistų katalogas“ aukščiau).");
+      return;
+    }
+    if(!found.data.length){
+      msg(outBox, "warn", `VMVT kataloge pagal „${q}“ įrašų nerasta. Gali įvesti ATCvet kodą ranka.`);
+      return;
+    }
+    if(found.data.length === 1){
+      applyVmvtCatalogRowToClassification(found.data[0]);
+      return;
+    }
+    const info = el("div", `Rasta ${found.total} atitikmenų VMVT kataloge — pasirink tikslų preparatą:`, "mut");
+    info.style.cssText = "font-size:.82rem;margin-bottom:4px;";
+    outBox.appendChild(info);
+    for(const row of found.data){
+      const b = el("button", [row.name, row.code, row.legal, row.atcvet ? `ATCvet: ${row.atcvet}` : ""].filter(Boolean).join(" • "), "sec");
+      b.type = "button";
+      b.style.cssText = "display:block;width:100%;text-align:left;padding:6px 8px;margin-bottom:4px;font-size:.83rem;";
+      b.onclick = () => applyVmvtCatalogRowToClassification(row);
+      outBox.appendChild(b);
+    }
+  };
 }
 
 function updateOpenShelfModeUi(){

@@ -163,13 +163,17 @@
           <div id="prep-stored"></div>
         </details>
         <div id="med-card-classification-box" style="margin:10px 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
-          <div style="font-weight:600;margin-bottom:4px;">Klasifikacija (paskirties grupė, receptinis statusas, ATCvet)</div>
+          <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <div style="font-weight:600;">Klasifikacija (paskirties grupė, receptinis statusas, ATCvet)</div>
+            <button type="button" id="med-card-fetch-catalog-class" class="sec" style="padding:4px 10px;font-size:.82rem;">Pasiimti iš VMVT katalogo</button>
+          </div>
           <div id="med-card-class-hint" class="mut" style="font-size:.82rem;margin-bottom:6px;"></div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;">
             <label style="margin:0;"><span>Paskirties / farmakologinė grupė</span><select id="med-card-pharma-group"></select></label>
             <label style="margin:0;"><span>Receptinis / teisinis statusas</span><select id="med-card-rx-status"></select></label>
             <label style="margin:0;"><span>ATCvet kodas</span><input type="text" id="med-card-atcvet" placeholder="pvz. QJ01CE09"></label>
           </div>
+          <div id="med-card-catalog-class-box" style="margin-top:6px;"></div>
         </div>
         <div id="med-card-open-shelf-box" style="margin:10px 0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
           <div style="font-weight:600;margin-bottom:4px;">Tinkamumas po pirmo atidarymo / paruošimo</div>
@@ -606,7 +610,7 @@
 
 <div id="print-sheet"></div>
 
-<script src="js/app-core.js?v=20261225a"></script>
+<script src="js/app-core.js?v=20261225b"></script>
 <script src="js/animals.js?v=20261224q"></script>
 <script src="js/invoices.js?v=20261225a"></script>
 <script src="js/preparation-documents.js"></script>
@@ -616,7 +620,7 @@
 <script src="js/vmvt-bundle.js"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261224h"></script>
 <script src="js/opened-vials.js?v=20261225a"></script>
-<script src="js/medicine-ledgers.js?v=20261225a"></script>
+<script src="js/medicine-ledgers.js?v=20261225b"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
 <script src="js/treatments.js?v=20261225a"></script>
