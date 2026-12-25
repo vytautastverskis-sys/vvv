@@ -390,3 +390,10 @@ Darbo žurnalas
   - Likučių lentelėje vietoj vieno `Rūšis` stulpelio rodomi du atskiri stulpeliai: `Paskirtis / rūšis` ir `Statusas`.
   - Išsaugoti visi 6 esami filtrai ir visi istoriniai įrašai (`syncLegacyKindFromClassification` palaiko suderinamumą).
   - Atnaujinta metinė antimikrobinių ataskaita (`js/annual-report.js`): atpažįsta antimikrobinius preparatus pagal `pharmaGroup === "antimikrobinis"`, `kind === "antibiotikas"` ir oficialius antimikrobinius ATCvet kodus (`QJ01`, `QJ51`, `QA07AA`, `QG01AA`, `QG51AA`, `QP51AG`), taip pat skaito `card.atcvet` ir `card.leafletData`. Atsarginė šaka `backup-main-2026-12-25-pries-klasifikacija`. Patikrinta sintaksė ir 23 vietiniai sintetiniai testai.
+
+• 2026-12-25: Visų vaistų kortelių sutikrinimas su vietiniu oficialiu VMVT JSON katalogu (`js/registry-reconcile.js`, `js/registry-catalog.js`, `vetas3.html`, `tests/registry-reconcile.test.cjs`):
+  - Skiltyje „Oficialus vaistų katalogas“ pridėtas mygtukas „Sutikrinti visus vaistus su VMVT katalogu“ ir filtras „Rodyti tik neatitikimus ir neaiškumus“.
+  - Saugus siejimas: pirma pagal stabilų VMVT registro ID, tada pagal registracijos Nr., ir tik tada siūlomi kandidatai pagal pavadinimą + stiprumą / formą (keli stiprumai ar neaiškūs atitikmenys niekada nesiejami automatiškai).
+  - Lentelėje rodoma: esama reikšmė vs oficiali VMVT reikšmė (registracijos būsena su ryškiu įspėjimu sustabdytoms/panaikintoms, registracijos Nr., teisinis statusas, ATCvet kodas, paskirties grupė, forma ir pastabos dėl pakuotės).
+  - Biocidai ir ūkio/darbo priemonės atskiriami pagal kategoriją (ne pagal ATCvet trūkumą — vaistai be ATCvet lieka tikrinami).
+  - Nieko automatiškai nekeičia; paspaudus „Pritaikyti kortelei“ atnaujinama tik konkreti kortelė (neliečiant likučių, išlaukų ar gydymų istorijos). Atsarginė šaka `backup-main-2026-12-25-pries-vmvt-sutikrinima`. Patikrinta sintaksė ir 24 vietiniai sintetiniai testai.

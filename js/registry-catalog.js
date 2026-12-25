@@ -121,7 +121,12 @@
     if(!snapshot?.records)return null;
     return {...search(snapshot.records,query,limit),fetchedAt:snapshot.fetchedAt};
   }
-  root.vetRegistryCatalog=Object.freeze({lookup,refresh,collect,search,parsePublicJson,importFile});
+  async function getSnapshot(){
+    const snapshot=await read();
+    if(!snapshot?.records)return null;
+    return {fetchedAt:snapshot.fetchedAt,source:snapshot.source||SOURCE,records:snapshot.records};
+  }
+  root.vetRegistryCatalog=Object.freeze({lookup,getSnapshot,refresh,collect,search,parsePublicJson,importFile});
   const doc=root.document;
   if(!doc)return;
   const byId=id=>doc.getElementById(id);
@@ -145,6 +150,9 @@
       const meta=await importFile(file);
       note(meta.count+" įrašų · įkelta "+new Date(meta.fetchedAt).toLocaleString("lt-LT")+(meta.missingCode?" · "+meta.missingCode+" be registracijos numerio":""));
       results.textContent="";
+      if(typeof root.dispatchEvent==="function"&&typeof root.Event==="function"){
+        root.dispatchEvent(new root.Event("vet-registry-catalog-updated"));
+      }
     }catch{note("Katalogo įkelti nepavyko. Ankstesnė kopija, jei buvo, palikta. Pasirink pilną oficialų JSON failą.");}
     finally{button.disabled=fileInput.disabled=false;fileInput.value="";}
   };

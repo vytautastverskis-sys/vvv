@@ -117,6 +117,17 @@
         </form>
         <div id="registry-catalog-results" aria-live="polite"></div>
         <hr style="margin:12px 0;border:none;border-top:1px solid var(--bd)">
+        <div id="registry-reconcile-section">
+          <b>Visų vaistų sutikrinimas su VMVT katalogu</b>
+          <p class="mut" style="margin:4px 0">Palygina tavo vaistų korteles su įkeltu oficialiu VMVT katalogu (registracijos būsena, statusas, ATCvet, forma, pakuotė). Nieko automatiškai nekeičia; biocidai ir ūkio priemonės atskiriami pagal kategoriją.</p>
+          <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;">
+            <button type="button" id="registry-reconcile-btn">Sutikrinti visus vaistus su VMVT katalogu</button>
+            <label class="mut" style="margin:0;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="registry-reconcile-only-diffs" checked style="width:auto;"> Rodyti tik neatitikimus ir neaiškumus</label>
+          </div>
+          <div id="registry-reconcile-summary" aria-live="polite"></div>
+          <div id="registry-reconcile-results" style="margin-top:8px;" aria-live="polite"></div>
+        </div>
+        <hr style="margin:12px 0;border:none;border-top:1px solid var(--bd)">
         <div>
           <b>VMVT kortelių ir PDF paketas (.zip)</b>
           <p class="mut" style="margin:4px 0">Kompiuteryje įkelk <code>vmvt_paketas_...zip</code> — programa pati išsaugos korteles bei PDF ir sukels į tavo R2 debesį. Telefone paspausk „Atsisiųsti iš debesies“.</p>
@@ -621,6 +632,7 @@
 <script src="js/catalog-withdrawal-assist.js?v=20261224h"></script>
 <script src="js/opened-vials.js?v=20261225a"></script>
 <script src="js/medicine-ledgers.js?v=20261225b"></script>
+<script src="js/registry-reconcile.js?v=20261225c"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
 <script src="js/treatments.js?v=20261225a"></script>
