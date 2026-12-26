@@ -77,7 +77,7 @@ async function indexSearch(q:string,page:number){
 // A separate, read-only catalogue for local matching. Fetch bounded pages only
 // when explicitly requested; do not extend the existing search index or R2 state.
 const CATALOG_PAGE=500;
-const CATALOG_FIELDS="_id,_revision,med_id,medikamento_pavadinimas,med_registracijos_numeris,registracijos_statusas,vaisto_forma,vaisto_klasifikacija,pakuociu_id,pakuociu_pavadinimai,pakuociu_kiekiai,pakuociu_vienetai,atcvet_kodas,veiklioji_medziaga,med_registracijos_data,med_registruotojas";
+const CATALOG_FIELDS="_id,_revision,med_id,medikamento_pavadinimas,med_registracijos_numeris,registracijos_statusas,vaisto_forma,vaisto_klasifikacija,pakuociu_id,pakuociu_pavadinimai,pakuociu_kiekiai,pakuociu_vienetai,atcvet_kodas,veiklioji_medziaga,med_registracijos_data,med_registruotojas,gyvunu_rusys,indikacijos,naudojimo_budas,islauka,med_reg_salis,med_reg_salies_kodas";
 async function catalogPage(page:number){
   const payload=await publicJson(SOURCE+"?select("+CATALOG_FIELDS+")&sort(_id)&limit("+CATALOG_PAGE+")&offset("+((page-1)*CATALOG_PAGE)+")&format(json)");
   if(!Array.isArray(payload._data)||payload._data.length>CATALOG_PAGE)throw Error("Invalid open data response");
@@ -85,7 +85,7 @@ async function catalogPage(page:number){
   const data=payload._data.map((r:Row)=>{
     const field=(k:string)=>typeof r[k]==="number"?String(r[k]):txt(r[k]);
     if(!r||!ID.test(field("med_id"))||!REV.test(txt(r._revision))||!REV.test(txt(r._id))||!txt(r.medikamento_pavadinimas).trim())throw Error("Invalid open data response");
-    return {rowId:r._id,revision:r._revision,id:field("med_id"),name:txt(r.medikamento_pavadinimas),code:field("med_registracijos_numeris"),status:field("registracijos_statusas"),form:field("vaisto_forma"),legal:field("vaisto_klasifikacija"),packIds:field("pakuociu_id"),packs:field("pakuociu_pavadinimai"),packQuantities:field("pakuociu_kiekiai"),packUnits:field("pakuociu_vienetai"),atcvet:field("atcvet_kodas"),ingredients:field("veiklioji_medziaga"),registrationDate:field("med_registracijos_data"),holder:field("med_registruotojas")};
+    return {rowId:r._id,revision:r._revision,id:field("med_id"),name:txt(r.medikamento_pavadinimas),code:field("med_registracijos_numeris"),status:field("registracijos_statusas"),form:field("vaisto_forma"),legal:field("vaisto_klasifikacija"),packIds:field("pakuociu_id"),packs:field("pakuociu_pavadinimai"),packQuantities:field("pakuociu_kiekiai"),packUnits:field("pakuociu_vienetai"),atcvet:field("atcvet_kodas"),ingredients:field("veiklioji_medziaga"),registrationDate:field("med_registracijos_data"),holder:field("med_registruotojas"),species:field("gyvunu_rusys"),indications:field("indikacijos"),routes:field("naudojimo_budas"),withdrawalText:field("islauka"),country:field("med_reg_salis"),countryCode:field("med_reg_salies_kodas")};
   });
   return {version:1,page,data,next:data.length===CATALOG_PAGE,source:"https://data.gov.lt/datasets/5343/",license:"CC BY 4.0"};
 }
