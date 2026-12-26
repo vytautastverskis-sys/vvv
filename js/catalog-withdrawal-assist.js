@@ -170,7 +170,7 @@ Griežtos saugumo taisyklės:
     if (milkNum && !seenProd.has("pienas")) {
       const val = Number(milkNum[1].replace(",", "."));
       if (Number.isFinite(val) && val >= 0) {
-        addRule("Pienas", val, parseUnit(milkNum[2]), "Siūloma iš PDF teksto – patikrink");
+        addRule("Pienas", val===999?null:val, parseUnit(milkNum[2]), val===999?"Draudimas / nežinoma – patikrink oficialų aprašą":"Siūloma iš PDF teksto – patikrink");
       }
     } else if (/pien\p{L}*[^0-9.;\n]{0,40}\d+\s*melžim/iu.test(src) && !seenProd.has("pienas")) {
       addRule("Pienas", null, "hours", "Nurodyta melžimais – įrašyk tikslias valandas/paras");
@@ -180,7 +180,7 @@ Griežtos saugumo taisyklės:
     if (meatNum) {
       const val = Number(meatNum[1].replace(",", "."));
       if (Number.isFinite(val) && val >= 0) {
-        addRule("Mėsa", val, parseUnit(meatNum[2]), "Siūloma iš PDF teksto – patikrink");
+        addRule("Mėsa", val===999?null:val, parseUnit(meatNum[2]), val===999?"Draudimas / nežinoma – patikrink oficialų aprašą":"Siūloma iš PDF teksto – patikrink");
       }
     }
 
@@ -273,7 +273,7 @@ Griežtos saugumo taisyklės:
       registration_number: regM ? regM[0] : "",
       atcvet: atcM ? atcM[0] : "",
       pharmaceutical_form: "",
-      legal_status: /receptinis/i.test(text) ? "Receptinis" : /nereceptinis/i.test(text) ? "Nereceptinis" : "",
+      legal_status: /nereceptinis/i.test(text) ? "Nereceptinis" : /receptinis/i.test(text) ? "Receptinis" : "",
       vet_only: vetOnly,
       holder: "",
       pack_sizes: "",
@@ -343,7 +343,7 @@ Griežtos saugumo taisyklės:
       const production = normSpaces(item.production || "");
       if (!production) continue;
       const noteText = normSpaces(item.note || "");
-      const prohibited = item.prohibited === true
+      const prohibited = item.prohibited === true || Number(item.duration)===999
         || /draudžiam|nenaudot|negalim|neskirt|do not use/i.test(noteText);
       const rawNum = item.duration === null || item.duration === undefined || item.duration === ""
         ? null
@@ -646,27 +646,35 @@ Griežtos saugumo taisyklės:
   }
 
   // Randa jau uzpildytas kitu pakuociu (taruociu) korteles tam paciam vaistui
-  function findReusableCardMatches(catalog, currentKey, currentCard) {
-    if (!catalog || typeof catalog !== "object" || !currentCard?.name) return [];
-    const targetBrand = cleanSearchTermForVmvt(currentCard.name).toLowerCase().replace(/[^a-ząčęėįšųūž0-9]+/g, "");
-    if (targetBrand.length < 3) return [];
-    const out = [];
-    for (const [k, other] of Object.entries(catalog)) {
-      if (k === currentKey || !other || !other.name) continue;
-      const hasInfo = Boolean(other.leafletData || (Array.isArray(other.withdrawalRules) && other.withdrawalRules.length));
-      if (!hasInfo) continue;
-      const otherBrand = cleanSearchTermForVmvt(other.name).toLowerCase().replace(/[^a-ząčęėįšųūž0-9]+/g, "");
-      if (!otherBrand) continue;
-      if (otherBrand === targetBrand || otherBrand.startsWith(targetBrand) || targetBrand.startsWith(otherBrand)) {
-        out.push({ key: k, card: other });
-      }
-    }
-    return out;
+  // Reuse only a confirmed regulatory identity; brand similarity is not evidence.
+  function confirmedCatalogIdentity(card){
+    const reg=root.vetEmaDocuments?.reg||((v)=>String(v||"").trim().toUpperCase().match(/^(LT|EU)\/\d+\/\d+\/\d+/)?.[0]||"");
+    const linked=card?.preparationDescription?.record;
+    const id=String(card?.registryId||linked?.id||"");
+    const code=String(card?.regNumber||linked?.code||"");
+    if(!/^\d{6,15}$/.test(id)||!reg(code))return null;
+    if(linked&&(String(linked.id)!==id||reg(linked.code)!==reg(code)))return null;
+    if(card?.leafletData?.registration_number&&reg(card.leafletData.registration_number)!==reg(code))return null;
+    return {id,code,base:reg(code),name:card.registryOfficialName||linked?.name||card.name};
+  }
+  function findReusableCardMatches(catalog,currentKey,currentCard){
+    const target=confirmedCatalogIdentity(currentCard);
+    if(!target||!catalog)return [];
+    return Object.entries(catalog).filter(([k,c])=>{
+      const other=confirmedCatalogIdentity(c);
+      if(k===currentKey||!other||target.id!==other.id||target.base!==other.base)return false;
+      const form=(x)=>normSpaces(x?.registryForm||x?.leafletData?.pharmaceutical_form).toLowerCase();
+      if(form(c)&&form(currentCard)&&form(c)!==form(currentCard))return false;
+      const strengths=(x)=>normSpaces(x?.registryInvoiceStrength||"").toLowerCase();
+      if(strengths(c)&&strengths(currentCard)&&strengths(c)!==strengths(currentCard))return false;
+      return !!(c.leafletData||(Array.isArray(c.withdrawalRules)&&c.withdrawalRules.length));
+    }).map(([key,card])=>({key,card}));
   }
 
   function leafletRecordId(card, matchedRow) {
-    if (card?.leafletData?.sharedPdfRecordId) return String(card.leafletData.sharedPdfRecordId);
-    const id = matchedRow?.id || card?.preparationDescription?.record?.id || "";
+    const identity=confirmedCatalogIdentity(card);
+    if(identity)return identity.id;
+    const id = matchedRow?.id || "";
     if (/^\d{6,15}$/.test(String(id))) return String(id);
     const keyPart = (typeof root.medicineCardKey === "string" && root.medicineCardKey) || normSpaces(card?.name || "vaistas").toLowerCase();
     return "card:" + keyPart;
@@ -961,30 +969,26 @@ Griežtos saugumo taisyklės:
     if (!card || !card.name) return;
 
     const cardRow = rowFromPreparationDescription(card);
-    let localRes = { catalogLoaded: false, data: [], total: 0 };
-    try {
-      localRes = await lookupLocalForCard(card);
-    } catch {
-      localRes = { catalogLoaded: false, data: [], total: 0 };
-    }
-    if (token !== renderSeq) return;
+    // Do not use a name-only result to choose a PDF. The registry identity below is required.
 
     // A saved leaflet can already contain the official registration number.
     // Use the entire local catalogue to require a unique exact authorisation match.
     let emaExactRow = null;
-    const savedRegistration = String(card.leafletData?.registration_number || "");
+    const identity=confirmedCatalogIdentity(card);
+    const savedRegistration = String(identity?.code||card.leafletData?.registration_number || "");
     const normalizeEmaReg = root.vetEmaDocuments?.reg;
-    if (!card.preparationDescription?.record && normalizeEmaReg && normalizeEmaReg(savedRegistration) && root.vetRegistryCatalog?.getSnapshot) {
+    if (normalizeEmaReg && normalizeEmaReg(savedRegistration) && root.vetRegistryCatalog?.getSnapshot) {
       try {
         const snapshot = await root.vetRegistryCatalog.getSnapshot();
-        const matches = (snapshot?.records || []).filter(r => normalizeEmaReg(r.code) === normalizeEmaReg(savedRegistration));
+        const matches = (snapshot?.records || []).filter(r => normalizeEmaReg(r.code) === normalizeEmaReg(savedRegistration) && (!identity || String(r.id)===identity.id) && normSpaces(r.status).toLowerCase()==="galioja");
         if (matches.length === 1 && /^\d{6,15}$/.test(String(matches[0].id))) emaExactRow = matches[0];
       } catch {}
     }
     if (token !== renderSeq) return;
-    const matchedRow = cardRow || emaExactRow || (localRes.data && localRes.data[0]) || null;
+    const matchedRow = emaExactRow || (identity&&cardRow&&String(cardRow.id)===identity.id?cardRow:null);
+    const identityConflict=Boolean((card.registryId||card.preparationDescription?.record)&&!identity);
     const recId = leafletRecordId(card, matchedRow);
-    const savedLeaflet = await getSavedLeaflet(recId);
+    const savedLeaflet = identityConflict?null:await getSavedLeaflet(recId);
     if (token !== renderSeq) return;
 
     const vmvt = buildVmvtUrl(card, matchedRow);
@@ -997,6 +1001,7 @@ Griežtos saugumo taisyklės:
     titleB.textContent = "VMVT lapelis (PDF) ir vaisto kortelės užpildymas";
     head.appendChild(titleB);
     panel.appendChild(head);
+    if(identityConflict){const warning=doc.createElement("p");warning.textContent="Registro ir PDF tapatybės nesutampa. Pirmiausia sutikrink registracijos numerį ir ID.";warning.className="msg err";panel.appendChild(warning);}
 
     // Jei si pakuote dar tuscia, patikrinam ar jau turim kita uzpildyta to paties vaisto pakuote
     if (!card.leafletData && (!Array.isArray(card.withdrawalRules) || !card.withdrawalRules.length) && typeof root.loadM === "function") {
@@ -1186,6 +1191,7 @@ Griežtos saugumo taisyklės:
     }
 
     const runAiExtraction = async (blob, fileName, mediaType) => {
+      if(identityConflict||token!==renderSeq){setStatus("Kortelės tapatybė nepatvirtinta arba pasikeitė.","#b91c1c");return;}
       const hasGemini = Boolean(root.localStorage?.getItem(root.GEMINI_KEYSTORE || "vet_gemini_key_v1")) && typeof root.callGemini === "function";
       const hasClaude = Boolean(root.localStorage?.getItem(root.KEYSTORE || "vet_claude_key_v1")) && typeof root.callClaude === "function";
       if (!hasGemini && !hasClaude) {
@@ -1213,6 +1219,8 @@ Griežtos saugumo taisyklės:
           fileName,
           sourceMethod: hasGemini ? "gemini" : "claude"
         });
+        if(token!==renderSeq)return;
+        if(identity&&leafletData?.registration_number&&root.vetEmaDocuments?.reg(leafletData.registration_number)!==identity.base){setStatus("PDF registracijos numeris nesutampa — informacija nepriskirta.","#b91c1c");return;}
         if (leafletData) {
           renderLeafletDataSummary(doc, summaryBox, leafletData, true);
           if (typeof root.stageCatalogLeafletData === "function") root.stageCatalogLeafletData(leafletData);
@@ -1242,7 +1250,7 @@ Griežtos saugumo taisyklės:
 
     fileInput.onchange = async () => {
       const file = fileInput.files && fileInput.files[0];
-      if (!file) return;
+      if (!file||token!==renderSeq||identityConflict) return;
       uploadBtn.disabled = true;
       try {
         if (file.size > 10 * 1024 * 1024) throw new Error("Failas per didelis (maks. 10 MB).");
@@ -1254,14 +1262,24 @@ Griežtos saugumo taisyklės:
           return;
         }
 
+        let verifiedLocalText=null;
+        if(identity&&typeof root.prepExtractPdf==="function"){
+          try{verifiedLocalText=await root.prepExtractPdf(file);}catch{}
+          if(token!==renderSeq)return;
+          const parsedReg=verifiedLocalText?.match(/\b(?:LT|EU)\/\d+\/\d+\/\d+(?:\/\d+(?:-\d+)?)?/i)?.[0];
+          if(parsedReg&&root.vetEmaDocuments?.reg(parsedReg)!==identity.base){setStatus("PDF registracijos numeris nesutampa — failas nepriskirtas.","#b91c1c");return;}
+          if(!parsedReg&&!root.confirm("PDF tekste nerastas registracijos numeris. Ar patikrinai, kad dokumentas skirtas būtent "+identity.name+" ("+identity.code+")?"))return;
+        }
         setStatus("Išsaugomas PDF lapelis įrenginyje…");
         const savedEntry = await saveLeafletPdf(recId, file);
+        if(token!==renderSeq)return;
         let cloudMeta = currentCloudMeta;
         let r2Note = "";
 
         try {
           setStatus("Įkeliama PDF kopija į tavo privačią R2 saugyklą (kitiems įrenginiams)…");
           const uploaded = await uploadLeafletToR2(file);
+          if(token!==renderSeq)return;
           if (uploaded) {
             cloudMeta = uploaded;
             if (typeof root.stageCatalogPdfMeta === "function") root.stageCatalogPdfMeta(uploaded);
@@ -1276,8 +1294,10 @@ Griežtos saugumo taisyklės:
         if (typeof root.prepExtractPdf === "function") {
           setStatus(`PDF išsaugotas${r2Note}. Nemokamai nuskaitomas tekstas vietoje…`);
           try {
-            const pdfText = await root.prepExtractPdf(file);
+            const pdfText = verifiedLocalText??await root.prepExtractPdf(file);
             const { leafletData, withdrawalDraft } = parseLocalLeafletText(pdfText, { fileName: file.name });
+            if(token!==renderSeq)return;
+            if(identity&&leafletData?.registration_number&&root.vetEmaDocuments?.reg(leafletData.registration_number)!==identity.base){setStatus("PDF teksto registracijos numeris nesutampa — klinikiniai duomenys nepriskirti.","#b91c1c");return;}
             if (leafletData) {
               renderLeafletDataSummary(doc, summaryBox, leafletData, true);
               if (typeof root.stageCatalogLeafletData === "function") root.stageCatalogLeafletData(leafletData);
@@ -1304,19 +1324,17 @@ Griežtos saugumo taisyklės:
     };
 
     // EMA documents are only retrieved for a previously confirmed official product.
-    const linkedRecord = card.preparationDescription?.record;
-    const emaRecord = linkedRecord || (emaExactRow ? {id: emaExactRow.id, code: emaExactRow.code, name: emaExactRow.name} : null);
+    const emaRecord = !identityConflict&&emaExactRow ? {id: emaExactRow.id, code: emaExactRow.code, name: emaExactRow.name} : null;
     const emaKey = typeof medicineCardKey === "string" ? medicineCardKey : "";
-    const emaCurrent = () => token === renderSeq && emaKey && medicineCardKey === emaKey &&
-      typeof prepEligible === "function" && prepEligible(root.loadM(), emaKey) &&
-      (linkedRecord ?
-        String(root.loadM().catalog[emaKey]?.preparationDescription?.record?.id || "") === String(linkedRecord.id || "") &&
-        String(root.loadM().catalog[emaKey]?.preparationDescription?.record?.code || "") === String(linkedRecord.code || "") :
-        !root.loadM().catalog[emaKey]?.preparationDescription?.record &&
-        String(root.loadM().catalog[emaKey]?.leafletData?.registration_number || "") === savedRegistration);
+    const emaCurrent = () => {
+      if(token!==renderSeq||!emaKey||medicineCardKey!==emaKey||typeof prepEligible!=="function"||!prepEligible(root.loadM(),emaKey)||!emaRecord)return false;
+      const live=root.loadM().catalog[emaKey], liveId=confirmedCatalogIdentity(live);
+      return identity ? !!liveId&&liveId.id===identity.id&&liveId.base===identity.base :
+        !live?.registryId&&!live?.preparationDescription?.record&&String(live?.leafletData?.registration_number||"")===savedRegistration;
+    };
     if (root.vetEmaDocuments && emaCurrent()) {
       root.vetEmaDocuments.mount(panel, {
-        record: emaRecord, isCurrent: emaCurrent,
+        record: emaRecord, isCurrent: emaCurrent, autoList:true,
         onImport: async (file, source) => {
           if (!emaCurrent() || String(recId) !== source.productId) throw Error("Kortelės tapatybė pasikeitė arba naudojamas bendras PDF. Nieko neįrašyta.");
           if (uploadBtn.disabled || aiFillBtn.disabled) throw Error("Palauk, kol baigsis kitas PDF veiksmas.");
@@ -1334,6 +1352,18 @@ Griežtos saugumo taisyklės:
           const meta = {...uploaded, ...source};
           root.stageCatalogPdfMeta(meta);
           drawSavedLeaflet(entry, meta);
+          if(typeof root.prepExtractPdf==="function"){
+            try{
+              setStatus("EMA PDF išsaugotas. Nemokamai skaitomas tekstas vietoje…");
+              const pdfText=await root.prepExtractPdf(file);
+              if(!emaCurrent())throw Error("Kortelė pasikeitė.");
+              const {leafletData,withdrawalDraft}=parseLocalLeafletText(pdfText,{fileName:file.name});
+              if(leafletData?.registration_number&&root.vetEmaDocuments.reg(leafletData.registration_number)!==root.vetEmaDocuments.reg(emaRecord.code))throw Error("PDF teksto registracijos numeris nesutampa.");
+              if(leafletData){renderLeafletDataSummary(doc,summaryBox,leafletData,true);root.stageCatalogLeafletData?.(leafletData);}
+              if(withdrawalDraft.length)root.applyCatalogWithdrawalDraft?.(withdrawalDraft,"EMA PDF vietinis nuskaitymas");
+              if(leafletData||withdrawalDraft.length){setStatus("EMA PDF nuskaitytas. Patikrink siūlomus laukus ir išsaugok kortelę; trūkstamus laukus galima pildyti su DI.","#1b6e32");return;}
+            }catch(err){if(!emaCurrent())throw err;setStatus("PDF išsaugotas, bet vietinis nuskaitymas nepatvirtintas: "+(err?.message||"klaida"),"#975a16");return;}
+          }
           setStatus("EMA PDF paruoštas. Spausk „Užpildyti viską su DI“ arba išsaugok kortelę.", "#1b6e32");
           } finally { uploadBtn.disabled = aiFillBtn.disabled = false; }
         }
@@ -1359,6 +1389,7 @@ Griežtos saugumo taisyklės:
     parseLocalLeafletText,
     parseAiWithdrawalJson,
     parseAiFullLeafletJson,
+    confirmedCatalogIdentity,
     findReusableCardMatches,
     buildCatalogWithdrawalDraft,
     buildUpdWithdrawalDraft,

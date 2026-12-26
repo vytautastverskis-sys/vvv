@@ -19,7 +19,7 @@
     }
     return data;
   }
-  function mount(container,{record,isCurrent,onImport}){
+  function mount(container,{record,isCurrent,onImport,autoList=false}){
     const doc=container.ownerDocument;
     const node=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
     const panel=node("details");panel.style.margin="8px 0";
@@ -79,6 +79,7 @@
       }catch(e){if(active())status.textContent=e.message||"EMA jungties klaida.";}
       finally{if(active())search.disabled=false;}
     };
+    if(autoList){let started=false;panel.addEventListener("toggle",()=>{if(panel.open&&!started&&isCurrent()){started=true;search.click();}});}
   }
   root.vetEmaDocuments=Object.freeze({mount,reg});
 })(globalThis);

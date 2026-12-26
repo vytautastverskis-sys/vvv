@@ -127,7 +127,7 @@ function renderMedicineCardDescription(card){
   $("prep-next").disabled=!prepMissing(db).length;
   if(prepViewKey!==medicineCardKey){
     prepViewKey=medicineCardKey;prepClearSearch();
-    $("prep-query").value=card.preparationDescription?.record?.openData?card.name:(card.preparationDescription?.record?.code||card.name);
+    $("prep-query").value=card.regNumber||card.preparationDescription?.record?.code||card.name;
     $("prep-search").disabled=!eligible;
   }
   const desc=card.preparationDescription, target=$("prep-stored");
