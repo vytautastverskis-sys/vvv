@@ -215,7 +215,17 @@ function invoiceRegIssue(line,db){
   if(nk(row.status)!=="galioja")return "registracijos būsena nepatvirtinta";
   if(!fields.rxStatus)return "nežinomas receptinis statusas";
   if(!fields.pharmaGroup)return "nežinoma farmakologinė grupė";
+  if(isPieceUnit(line.unit)&&!(Number(line.pack_size)>0))return "nurodyk pakuotės dydį (nepaversime nežinomo tūrio į kiekį)";
   return invoiceRegTarget(db,row,line).error||"";
+}
+function invoiceNormalizePackage(line){
+  if(isPieceUnit(line.unit)&&isMeasureUnit(line.pack_unit)&&Number(line.pack_size)>0){
+    const n=Number(line.pack_size),q=num(line.qty),p=num(line.unit_price);
+    if(!Number.isFinite(q)||q<=0)return;
+    line.qty=Number((q*n).toFixed(3));line.unit=line.pack_unit.toLowerCase();
+    if(Number.isFinite(p))line.unit_price=Number((p/n).toFixed(4));
+    const inputs=line._tr?.querySelectorAll("input");if(inputs?.length>=11){inputs[5].value=line.qty;inputs[6].value=line.unit;inputs[9].value=line.unit_price??"";}
+  }
 }
 function invoiceRegSelect(line,row,snapshot,manual=false){
   const target=invoiceRegTarget(loadM(),row,line);
@@ -226,7 +236,7 @@ function invoiceRegSelect(line,row,snapshot,manual=false){
   const protectedKind=[line.kind,target.card?.kind].find(k=>k==="narkotinis"||k==="psichotropinis");
   const kind=protectedKind||syncLegacyKindFromClassification(f.pharmaGroup,f.rxStatus,line.kind);
   line._registry={row,alias:invoiceRegAlias(line,draft.supplier_id),signature:invoiceRegSignature(row),checkedAt:snapshot.fetchedAt,source:snapshot.source};
-  line._regManual=null;line.kind=kind;line.kind_src="VMVT";
+  line._regManual=null;line.kind=kind;line.kind_src="VMVT";invoiceNormalizePackage(line);
   if(line._sel)line._sel.value=kind;
   return "";
 }
@@ -312,8 +322,8 @@ function startReview(d){
       else if(!norm(l.serial)){kind="priemonė";src="spėjimas";}
       const exp=/^3\d{3}-/.test(l.expiry||"")?"":(l.expiry||"");
       const rawUnit=l.unit||"vnt";
-      const pack_size=c&&c.pack_size!==undefined&&c.pack_size!==""?c.pack_size:pk.size;
-      const pack_unit=c&&c.pack_unit?c.pack_unit:pk.unit;
+      const pack_size=pk.size!==""?pk.size:(!c?.registryId&&c?.pack_size!==undefined?c.pack_size:"");
+      const pack_unit=pk.unit||(!c?.registryId?c?.pack_unit||"":"");
       let qty=l.qty, unit=rawUnit, unit_price=l.unit_price??"";
       const psNum=Number(pack_size), qNum=Number(qty);
       if(typeof isPieceUnit==="function" && isPieceUnit(rawUnit) && Number.isFinite(psNum) && psNum>0 && isMeasureUnit(pack_unit) && Number.isFinite(qNum) && qNum>0){
@@ -490,7 +500,7 @@ $("ok").onchange = ()=>{ if(draft) checks(); };
 $("cancel").onclick = ()=>{ draft=null; $("review").classList.add("hidden"); };
 $("commit").onclick = ()=>{
   if(!draft||checks()) return;
-  const db=loadM(), now=new Date().toISOString(); let nb=0,mb=0;
+  const db=loadM(), now=new Date().toISOString(); let nb=0,mb=0; const touched=new Set();
   const owner = draft.owner || VET_OWNER;
   if(!norm(draft.number)){
     msg($("invchecks"),"err","Įrašyk sąskaitos numerį – be jo sąskaitos patvirtinti negalima.");
@@ -511,6 +521,7 @@ $("commit").onclick = ()=>{
       bk=bk+"|"+L.manufacture_date;
       b=db.batches[bk];
     }
+    touched.add(mk);
     const existingCard=db.catalog[mk]||{};
     const derivedCl = typeof deriveClassification === "function" ? deriveClassification(L.kind, existingCard) : null;
     db.catalog[mk]={
@@ -531,6 +542,14 @@ $("commit").onclick = ()=>{
   try{ persist(STORE_M,db); }catch(e){ msg($("invmsgs"),"err","Nepavyko išsaugoti: "+e.message); return; }
   const n=draft.lines.length; draft=null; $("review").classList.add("hidden");
   msg($("invmsgs"),"ok",`Įrašyta ${n} eilučių į „${ownerLabel(owner)}“: naujos partijos ${nb}, papildytos esamos ${mb}.`); renderM();renderBio();
+  const emaPending=[...touched].filter(k=>db.catalog[k]?.registryId&&(!db.catalog[k].leafletData||!db.catalog[k].leafletPdf));
+  if(emaPending.length&&typeof renderMedicineCards==="function"){
+    const button=el("button","Papildyti EMA PDF ("+emaPending.length+")","sec");button.type="button";
+    button.onclick=()=>{const live=loadM();const next=emaPending.find(k=>live.catalog[k]&&(!live.catalog[k].leafletData||!live.catalog[k].leafletPdf));if(!next){button.disabled=true;return;}
+      if(medicineCardDirty&&!confirm("Atmesti neišsaugotus kortelės pakeitimus?"))return;
+      medicineCardKey=next;medicineCardDirty=false;renderMedicineCards(live);$("medicine-card-section")?.scrollIntoView({block:"start"});};
+    $("invmsgs").appendChild(button);
+  }
   if(typeof prepMissing==="function"&&prepMissing(db).length){
     const button=el("button","Papildyti trūkstamus vaistų aprašus","sec");button.type="button";
     button.onclick=()=>{
