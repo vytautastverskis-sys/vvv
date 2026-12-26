@@ -29,8 +29,10 @@ addEventListener("message",async e=>{
     async function ocr(image){
       if(!worker){
         send("invoice-progress",{text:"Kraunamas vietinis OCR modelis…"});
-        const lib=await import(base+"tesseract.js@5.1.1/dist/tesseract.esm.min.js");
-        worker=await lib.createWorker(["lit","eng"],1,{workerPath:base+"tesseract.js@5.1.1/dist/worker.min.js",corePath:base+"tesseract.js-core@5.1.1",langPath:"https://tessdata.projectnaptha.com/4.0.0",cacheMethod:"none"});
+        if(!globalThis.Tesseract)await new Promise((resolve,reject)=>{
+          const script=document.createElement("script");script.src=base+"tesseract.js@5.1.1/dist/tesseract.min.js";script.onload=resolve;script.onerror=()=>reject(Error("Nepavyko įkelti OCR bibliotekos."));document.head.appendChild(script);
+        });
+        worker=await globalThis.Tesseract.createWorker(["lit","eng"],1,{workerPath:base+"tesseract.js@5.1.1/dist/worker.min.js",corePath:base+"tesseract.js-core@5.1.1",langPath:"https://tessdata.projectnaptha.com/4.0.0",cacheMethod:"none"});
       }
       return (await worker.recognize(image)).data.text;
     }
