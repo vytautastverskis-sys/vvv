@@ -470,4 +470,53 @@ EMA UPD – po tikro ryšio bandymo: išbandyti lietuviškų dokumentų ir ofici
 EMA – kiti etapai (dar neįgyvendinti): automatinė trūkstamų LT PDF eilė tik užpajamuotiems preparatams. Po vieną užklausą, aiškus atitikmuo, be dublikatų, stabdymas/pratęsimas, klaidų būsena, atnaujinimų atskiras patvirtinimas. Kortelių būsenos: trūksta PDF / laukia užpildymo / patvirtinta. Masinis DI užpildymas pasirenkamas naudotojo, viena užklausa vienam preparatui, tik juodraščiai, limito/rate-limit sustabdymas; kiekvieną patvirtinti ranka, ypač išlaukas, dozavimą ir atidarymo terminą. Individualus Gemini/Claude bei vietinis skaitytuvas lieka. Darbus vykdyti mažais etapais.
 
 
+2026-12-26 – Su Vytu sutartas narkotinių ir psichotropinių vaistų apskaitos pataisymų planas
+Būsena: suplanuota, dar neįgyvendinta. Esamas bendras sandėlis ir narkotinių
+skirtukas lieka; nereikia naujo sandėlio ar antro rankinio gydymo įvedimo.
+- Išlaikyti dabartinį atskirą narkotinio nurašymo patvirtinimą, rezervavimą,
+  partijų likučius, atsekamas korekcijas ir mėnesines / ketvirtines suvestines.
+  Patikrinti, kad faktinis gavimas ir panaudojimas į žurnalą įtraukiami
+  nedelsiant, o gydymo bei sandėlio įrašai nesidubliuoja.
+- Pagal SAM įsakymą Nr. V-753 ir 2026-12-01 pakeitimą Nr. V-1099
+  (TAR 2026-19036; TAR nurodyta įsigaliojimo data 2027-01-01) patikrinti
+  galiojančią redakciją prieš diegiant. Oficialus šaltinis:
+  https://www.e-tar.lt/portal/lt/legalAct/f358f2b1ed5211f1a00ce3714d8fe201
+- Preparato kortelėje patikimai atskirti veterinarinį vaistą nuo žmonėms
+  skirto vaistinio preparato; neaiškų atvejį palikti patvirtinti ranka.
+  II sąrašo medžiagos – narkotinių apskaita, III sąrašo – psichotropinių.
+  Nekeisti jau patvirtinto kontroliuojamo statuso automatiškai.
+  „VET“ žyma reiškia veterinarinį vaistą, ne „tik veterinarijos gydytojui“.
+- Narkotinių žurnalo ir ketvirtinės apyvartos ataskaitos juodraščius
+  pritaikyti oficialiems V-753 1 ir 2 priedams, įtraukti „VET“ žymą ten,
+  kur taikoma, atskirti preparato pavadinimą, stiprumą, farmacinę formą,
+  pakuotę ir reikalaujamus matavimo vienetus. Patikrinti puslapių numeraciją,
+  privalomus duomenis, parašo vietą, atsekamumą ir faktinių likučių sutikrinimą.
+  Kol forma ir testai nepatvirtinti, žymėti kaip juodraštį, ne oficialią formą.
+- III sąrašo psichotropiniams palikti žymą ir bendrą vaistų bei gydymų
+  žurnalą, atskiro žurnalo nekurti. Patikrinti registravimo tą pačią dieną
+  ir laikymo/atsargų reikalavimus (fizinio laikymo atitikties programa
+  savaime neužtikrina).
+- Bandymai tik su sintetiniais duomenimis: veterinarinis ir žmonėms skirtas
+  II sąrašo preparatas, III sąrašo preparatas, dalinis sunaudojimas,
+  korekcija, ketvirčio sandūra, ataskaitos PDF ir nedubliuojamas nurašymas.
+  Esamų apskaitos duomenų nekeisti; įdiegti atskiru etapu.
+
 2026-12-26 – sąskaitų importo VMVT pasiūlymai: į peržiūros eilutę iškart parenkamas preliminarus vietinio katalogo atitikmuo pagal registracijos numerį arba pavadinimą, reitinguojant koncentraciją ir pavadinimą. Rodoma farmakologinė grupė, receptinis statusas, ATCvet, registracija, forma ir pakuotės; keli variantai aiškiai pažymimi. Nepatvirtintas pasiūlymas nesukuria kortelės ir nekeičia likučio; išlieka rankinė paieška bei patvirtinimas. Kiekių, kainų skaičiavimas ir teisės aktų taisyklės nepakeisti; šio sąsajos pakeitimo metu nauja teisės aktų redakcija netikrinta. Vietoje praėjo keturi Node regresijos testai, pridėta pirmojo pasiūlymo peržiūros ir nepatvirtinimo patikra; naršyklės patikra per GitHub Actions.
+
+
+2026-12-26 – Likusių darbų eilė po pokalbio su Vytu
+1. Paskelbti jau paruoštą automatinį VMVT atitikmens ir klasifikavimo
+   pasiūlymą (PR #6, automatinis regresijos testas praėjo). Patikrinti
+   tikroje sąskaitoje; neaiškūs atitikmenys turi likti rankinei peržiūrai.
+2. Vykdyti anksčiau įrašytą VVAIS paraiškų importo planą etapais.
+   Pirma vietinio PDF struktūros bandymas su anonimizuotu VVAIS pavyzdžiu,
+   tada patikimas kelių sąskaitų/paraiškų sutikrinimas ir dokumentų archyvas.
+3. Įdiegti šiame faile aprašytus narkotinių apskaitos formų ir VET žymos
+   atnaujinimus bei patikrinti atskirą III sąrašo psichotropinių apskaitą.
+   Palikti esamą šešių statusų pasirinkimą, nebent vėliau sutarsime kitaip.
+   Biocidų žurnalas jau yra; produktų rūšis, ne vien „Netaikoma“ statusas,
+   lemia patekimą į jį. Papildų nepriskirti biocidams. Šią logiką išsaugoti.
+4. Praktiniai sąskaitų PDF/OCR, pakuočių, galutinio kiekio, savikainos
+   slėpimo ir žurnalų bandymai (telefono ir kompiuterio, su bandomais
+   duomenimis). Ataskaitose ir oficialiuose žurnaluose kainų nerodyti.
+   Paskelbti tik išbandytus pakeitimus, nežymėti nebaigtų etapų atliktais.
