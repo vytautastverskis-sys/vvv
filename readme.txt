@@ -456,3 +456,9 @@ Darbo perdavimas kitam DI
 - Oficialaus failo ir portalo atsisiuntimo adresai iš GitHub Actions serverio grąžino HTTP 500 (run 51924235590). Tai nėra importo ar apskaitos klaida.
 - Dabar prisijungus prie Supabase `catalog-full` užklausa siunčia tą patį originalų JSON vienu kartu (iki 8 MiB), ne katalogo puslapius. Naršyklė tikrina visus laukus, dublikatus bei įrašų sumažėjimą. Nepavykus išsaugoma ankstesnė kopija, rankinis importas išlieka. PDF ir apskaita nepakeisti.
 - Vietiniai septyni testai praėjo. Tikras atsisiuntimas iš Supabase dar turi būti patikrintas prisijungus; jo sėkmė nepatvirtinta.
+
+
+2026-12-26 – Pradinė viešo VMVT katalogo kopija
+- Įtraukta turėta 2026-12-24 oficialaus viešo katalogo kopija `data/vmvt-catalog-2026-12-24.json.gz` (2361 įrašas, 3 518 151 baitas išskleidus, 568 789 baitai suspaudus; SHA-256 nesuspausto JSON caed479757e11877caf78965259e866c73a1248c2a11de169c193aecd054c092). Šaltinis VMVT, https://data.gov.lt/datasets/5343/, CC BY 4.0; duomenys nekeisti, tik gzip.
+- Programa vieną kartą parsisiunčia šią kopiją iš savo GitHub Pages tik jei nėra vietinio katalogo. Tikrinamas išskleistas dydis, SHA-256, schema ir įrašų skaičius. Atominis IndexedDB add neperrašo esamo katalogo net tuo pat metu importuojant kitame skirtuke. Rodoma originali kopijos data, ne šiandienos atnaujinimas. Internetinė pilno katalogo atnaujinimo ir rankinio importo funkcijos išlieka. Senesnėse naršyklėse be gzip išskleidimo palaikymo lieka rankinis importas.
+- Apskaitos, preparatų kortelių ir PDF duomenys nepakeisti; šaltinio sutrikimo sprendimo dar laukiama.

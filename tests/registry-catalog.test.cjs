@@ -48,7 +48,7 @@ const page=(page,data)=>({version:1,source:"https://data.gov.lt/datasets/5343/",
  assert.equal((await api.lookup("shotapen")).total,1);
  const html=fs.readFileSync(path.join(root,"vetas3.html"),"utf8");
  for(const id of ["registry-catalog-details","registry-catalog-refresh","registry-catalog-status","registry-catalog-form","registry-catalog-query","registry-catalog-results"])assert.equal(html.split('id="'+id+'"').length,2);
- assert.ok(html.indexOf('src="js/preparation-open-registry.js"')<html.indexOf('src="js/registry-catalog.js?v=20261226b"'));
+ assert.ok(html.indexOf('src="js/preparation-open-registry.js"')<html.indexOf('src="js/registry-catalog.js?v=20261226c"'));
  assert.doesNotMatch(code.replace(/\/\*[\s\S]*?\*\//g,""),/localStorage\.|persist\(|loadM\(/);
  console.log("PASS: bounded complete catalogue, case/accent-insensitive search, pagination, duplicate/invalid/empty/interrupted data rejected, isolated UI");
 })().catch(e=>{console.error(e);process.exit(1)});

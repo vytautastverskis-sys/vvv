@@ -4,6 +4,9 @@
 (function(root){
   const SOURCE="https://data.gov.lt/datasets/5343/";
   const PUBLIC_JSON_URL="https://get.data.gov.lt/datasets/gov/vmvt/medikamentai/Medikamentas/:format/json";
+  const BUNDLED_URL="data/vmvt-catalog-2026-12-24.json.gz";
+  const BUNDLED_DATE="2026-12-24";
+  const BUNDLED_HASH="caed479757e11877caf78965259e866c73a1248c2a11de169c193aecd054c092";
   const RAW_TYPE="datasets/gov/vmvt/medikamentai/Medikamentas";
   const RAW_FIELDS={rowId:"_id",revision:"_revision",id:"med_id",name:"medikamento_pavadinimas",code:"med_registracijos_numeris",status:"registracijos_statusas",form:"vaisto_forma",legal:"vaisto_klasifikacija",packIds:"pakuociu_id",packs:"pakuociu_pavadinimai",packQuantities:"pakuociu_kiekiai",packUnits:"pakuociu_vienetai",atcvet:"atcvet_kodas",ingredients:"veiklioji_medziaga",species:"gyvunu_rusys",indications:"indikacijos",routes:"naudojimo_budas",withdrawalText:"islauka",registrationDate:"med_registracijos_data",holder:"med_registruotojas",country:"med_reg_salis",countryCode:"med_reg_salies_kodas"};
   const SOURCE_FIELDS=Object.keys(RAW_FIELDS);
@@ -103,6 +106,52 @@
   const read=()=>transaction("readonly",s=>s.get("current"));
   // Commit only a fully downloaded, validated snapshot, in one transaction.
   const write=snapshot=>transaction("readwrite",s=>s.put(snapshot,"current"));
+  // Initial public snapshot only: atomic add, never put/replace a catalogue
+  // that already exists, including an import from another tab during download.
+  let seedPending=null;
+  function ensureBundled(fetchFn=root.fetch?.bind(root)){
+    if(seedPending)return seedPending;
+    seedPending=(async()=>{
+      const saved=await read();
+      if(saved!=null)return saved;
+      if(typeof fetchFn!=="function"||typeof root.DecompressionStream!=="function"||!root.crypto?.subtle)return null;
+      const ctrl=typeof root.AbortController==="function"?new root.AbortController():null;
+      const timer=ctrl&&root.setTimeout?.(()=>ctrl.abort(),20000);
+      try{
+        const res=await fetchFn(BUNDLED_URL,ctrl?{signal:ctrl.signal}:{});
+        if(!res?.ok||!res.body)throw Error("Pradinė katalogo kopija nepasiekiama");
+        const reader=res.body.pipeThrough(new root.DecompressionStream("gzip")).getReader();
+        const chunks=[];let total=0;
+        try{
+          while(true){
+            const {done,value}=await reader.read();
+            if(done)break;
+            total+=value.length;
+            if(total>MAX_BYTES){await reader.cancel();throw Error("Katalogas per didelis");}
+            chunks.push(value);
+          }
+        }finally{reader.releaseLock();}
+        if(total!==3518151)throw Error("Nepilna pradinė kopija");
+        const bytes=new Uint8Array(total);let offset=0;
+        for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+        const digest=Array.from(new Uint8Array(await root.crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+        if(digest!==BUNDLED_HASH)throw Error("Pradinės kopijos kontrolinė suma nesutampa");
+        const snapshot=parsePublicJson(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+        if(snapshot.records.length!==2361)throw Error("Nepilna pradinė kopija");
+        snapshot.fetchedAt=BUNDLED_DATE+"T00:00:00+02:00";
+        snapshot.catalogDate=BUNDLED_DATE;snapshot.origin="bundled";
+        try{await transaction("readwrite",s=>s.add(snapshot,"current"));}
+        catch(err){const current=await read();if(current!=null)return current;throw err;}
+        return snapshot;
+      }finally{if(timer)root.clearTimeout?.(timer);}
+    })().finally(()=>{seedPending=null;});
+    return seedPending;
+  }
+  async function readOrSeed(){
+    const saved=await read();
+    if(saved!=null)return saved;
+    try{return await ensureBundled();}catch{return null;}
+  }
   let refreshing=null;
   async function storeSnapshot(snapshot){
     const old=await read();
@@ -167,16 +216,16 @@
     return !snapshot?.records?.length||!Number.isFinite(updated)||updated>now||now-updated>=DAY;
   }
   async function lookup(query,limit){
-    const snapshot=await read();
+    const snapshot=await readOrSeed();
     if(!snapshot?.records)return null;
     return {...search(snapshot.records,query,limit),fetchedAt:snapshot.fetchedAt};
   }
   async function getSnapshot(){
-    const snapshot=await read();
+    const snapshot=await readOrSeed();
     if(!snapshot?.records)return null;
-    return {fetchedAt:snapshot.fetchedAt,source:snapshot.source||SOURCE,records:snapshot.records};
+    return {fetchedAt:snapshot.fetchedAt,source:snapshot.source||SOURCE,records:snapshot.records,...(snapshot.catalogDate?{catalogDate:snapshot.catalogDate,origin:snapshot.origin}:{})};
   }
-  root.vetRegistryCatalog=Object.freeze({lookup,getSnapshot,refresh,refreshOnline,collect,search,parsePublicJson,importFile,shouldAutoRefresh});
+  root.vetRegistryCatalog=Object.freeze({lookup,getSnapshot,refresh,refreshOnline,collect,search,parsePublicJson,importFile,shouldAutoRefresh,ensureBundled});
   const doc=root.document;
   if(!doc)return;
   const byId=id=>doc.getElementById(id);
@@ -184,12 +233,12 @@
   if(!details||!button||!fileInput||!form||!status||!results)return;
   const note=s=>status.textContent=s;
   function showInfo(s){
-    note(s?.records?.length?s.records.length+" įrašų · įkelta "+new Date(s.fetchedAt).toLocaleString("lt-LT"):"Katalogas dar neatsiųstas.");
+    note(s?.records?.length?s.records.length+" įrašų · "+(s.origin==="bundled"?"pradinė kopija, duomenys "+s.catalogDate:new Date(s.fetchedAt).toLocaleString("lt-LT")):"Katalogas dar neatsiųstas.");
   }
   details.addEventListener("toggle",async()=>{
     if(!details.open){results.textContent="";return;}
     if(button.disabled)return;
-    try{showInfo(await read());}catch{note("Vietinė katalogo saugykla neprieinama.");}
+    try{showInfo(await readOrSeed());}catch{note("Vietinė katalogo saugykla neprieinama.");}
   });
   button.onclick=()=>fileInput.click();
   fileInput.onchange=async()=>{
@@ -259,7 +308,7 @@
         let saved=null;
         try{saved=await read();}catch{}
         if(saved?.records?.length){
-          note("Nepavyko atnaujinti internetu"+why+" — toliau naudojamas anksčiau išsaugotas katalogas ("+saved.records.length+" įrašų · "+new Date(saved.fetchedAt).toLocaleString("lt-LT")+").");
+          note("Nepavyko atnaujinti internetu"+why+" — toliau naudojamas anksčiau išsaugotas katalogas ("+saved.records.length+" įrašų · "+(saved.origin==="bundled"?"pradinė kopija "+saved.catalogDate:new Date(saved.fetchedAt).toLocaleString("lt-LT"))+").");
         }else{
           note("Nepavyko atsiųsti katalogo internetu"+why+". Galite įkelti oficialų JSON failą rankiniu būdu.");
         }
@@ -272,7 +321,8 @@
       if(checking||refreshing||onlineBtn.disabled||button.disabled||root.navigator?.onLine===false||doc.visibilityState==="hidden")return;
       checking=true;
       try{
-        const saved=await read();
+        const saved=await readOrSeed();
+        if(saved?.origin==="bundled")showInfo(saved);
         if(shouldAutoRefresh(saved,Date.now(),lastAttempt,root.navigator?.onLine!==false,doc.visibilityState!=="hidden"))await runOnline();
       }catch{ /* manual import remains available */ }
       finally{checking=false;}
