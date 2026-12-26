@@ -786,6 +786,7 @@ $("med-card-save").onclick=()=>{
 
 function renderM(){
   const db=loadM(), farms=loadA().farms;
+  wirePrivateCostToggle("stock-cost-toggle",renderM);
   renderMedicineCards(db);
   const q=norm($("sq").value).toLowerCase(), kd=$("skind").value, zero=$("szero").checked, today=todayStr();
   const sOwn=$("sowner").value, jOwn=$("jowner").value, jdOwn=$("jdowner").value;
@@ -844,7 +845,7 @@ function renderM(){
   const bsEvals = bs.map(b => ov ? ov.evaluateBatchStock(b, db.catalog[b.med_key], nowMs) : null);
   $("stockcount").textContent=allBatches.length?`(${bs.length} partijų)`:"";
   $("stockempty").classList.toggle("hidden",bs.length>0); $("stock").classList.toggle("hidden",!bs.length);
-  tableOf($("stock"),["Sandėlis","Vaistas","Paskirtis / rūšis","Statusas","Serija","Pagaminimo data","Galioja iki","Fizinis likutis","Rezervuota","Laisva naudoti","Vnt.","Pakuotė"],
+  tableOf($("stock"),["Sandėlis","Vaistas","Paskirtis / rūšis","Statusas","Serija","Pagaminimo data","Galioja iki","Fizinis likutis","Rezervuota","Laisva naudoti","Vnt.","Pakuotė",...(privateCostsVisible?["Savikaina / vnt. (be PVM)","Pakuotės savikaina","Likučio vertė"]:[])],
     bs.map((b, i)=>{
       const ev = bsEvals[i];
       const card = db.catalog[b.med_key];
@@ -858,14 +859,19 @@ function renderM(){
       const freeText = ev && ev.unavailableQty > 0
         ? `${fmtQ(freeUsable)} (tvarkyt.: ${fmtQ(ev.unavailableQty)})`
         : fmtQ(freeUsable);
+      const cost=privateCostsVisible?privateBatchUnitCost(db,b):null;
+      const costCells=privateCostsVisible?[privateCostFmt(cost,true),privateCostFmt(cost===null||!(Number(b.pack_size)>0)||b.pack_unit!==b.unit?NaN:cost*Number(b.pack_size)),privateCostFmt(cost===null?NaN:cost*Number(b.qty_left))]:[];
       return {
-        cells:[ownerLabel(b.owner,farms),b.name,groupCell,statusCell,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",physText,fmtQ(pendingNarcQty(b.id, nPending)),freeText,b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:"")],
+        cells:[ownerLabel(b.owner,farms),b.name,groupCell,statusCell,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",physText,fmtQ(pendingNarcQty(b.id, nPending)),freeText,b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:""),...costCells],
         exp:b.expiry,
         ev
       };
     }),
     r=>({cls:(r.ev?.mfgExpired||r.ev?.unavailableQty>0||r.ev?.integrityError||(r.exp&&r.exp<today))?"bad":((r.ev?.openUsableVials?.some(v=>v.expiringSoon)||(r.exp&&r.exp<soon))?"warn":"")}));
 
+  if(privateCostsVisible){
+    for(const row of $("stock").querySelectorAll("tr")){for(const cell of Array.from(row.children).slice(-3))cell.classList.add("private-cost");}
+  }
   if($("m-convert-units-btn") && !$("m-convert-units-btn")._wired){
     $("m-convert-units-btn")._wired=true;
     $("m-convert-units-btn").onclick=()=>{
@@ -908,7 +914,7 @@ function renderM(){
       };
       row.cells[1].appendChild(button);
     }
-    if(ov && batch && (batch.qty_left > 0 || (Array.isArray(batch.openedVials) && batch.openedVials.length > 0))){
+    if(ov && batch && batch.stock_pack_mode!=="individual" && (batch.qty_left > 0 || (Array.isArray(batch.openedVials) && batch.openedVials.length > 0))){
       const expCount = ev ? ev.openExpiredVials.length + ev.openBlockedVials.length : 0;
       const openCount = ev ? (ev.openUsableVials.length + expCount) : 0;
       const label = expCount > 0 ? `Flakonai (${expCount} tvarkyt.!)` : (openCount > 0 ? `Flakonai (${openCount})` : "Flakonai");
@@ -1614,4 +1620,5 @@ $("jprint").onclick = () => {
   $("print-sheet").innerHTML = html;
   window.print();
 };
+
 

@@ -405,6 +405,15 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
 
 function renderTreatMedRows(){
   const box = $("t-meds-list"); box.textContent = "";
+  wirePrivateCostToggle("t-cost-toggle",renderTreatMedRows);
+  const costSummary=$("t-private-cost");
+  const refreshCost=()=>{
+    if(!costSummary)return;costSummary.textContent="";
+    if(!privateCostsVisible)return;
+    const val=privateTreatmentCost(loadM(),tMedRows);
+    if(val.selected)costSummary.textContent="Preliminari vaistų savikaina be PVM: "+(val.unknown?"žinoma dalis "+privateCostFmt(val.total)+" (ne visos kainos / kiekiai žinomi)":privateCostFmt(val.total));
+  };
+  refreshCost();
   const farmId = $("t-farm").value;
   const species = norm($("t-withhold-species").value);
   const farms = loadA().farms;
@@ -448,7 +457,7 @@ function renderTreatMedRows(){
     const qWrap = el("div"); qWrap.className = "row"; qWrap.style.cssText = "gap:4px;align-items:center;";
     const iq = el("input"); iq.type = "number"; iq.step = "0.001"; iq.min = "0"; iq.placeholder = "pvz. 15"; iq.value = row.qty || "";
     iq.style.flex = "1";
-    iq.oninput = () => { row.qty = iq.value; updateVialPreview(); };
+    iq.oninput = () => { row.qty = iq.value; updateVialPreview();refreshCost(); };
     qWrap.appendChild(iq);
     const calcBox = el("div"); calcBox.style.gridColumn = "1 / -1";
     if(window.vetDosageCalculator && row.batchId){
@@ -1309,4 +1318,5 @@ $("tprint").onclick = () => {
   $("print-sheet").innerHTML = html;
   window.print();
 };
+
 

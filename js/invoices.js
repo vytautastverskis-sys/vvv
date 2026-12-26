@@ -26,7 +26,7 @@ function redraw(extra){
 $("inv").onchange = async e=>{
   const f=e.target.files[0]; if(!f) return;
   $("invname").textContent=f.name; $("invmsgs").textContent=""; $("review").classList.add("hidden");
-  $("redwrap").classList.add("hidden"); $("pdfwrap").classList.add("hidden");
+  $("redwrap").classList.add("hidden"); $("pdfwrap").classList.add("hidden"); $("plain-reader")?.classList.add("hidden");
   inv={file:f,bitmap:null,rects:[],isPdf:/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name),mime:f.type};
   if(inv.isPdf){ $("pdfwrap").classList.remove("hidden"); return; }
   try{
@@ -43,31 +43,10 @@ cv.onpointerup = e=>{ if(!drag) return; const p=pt(e); const r={x:Math.min(drag.
 $("undo").onclick = ()=>{ inv.rects.pop(); redraw(); };
 
 /* --- 2. skaitymas per DI --- */
-const PROMPT = `Tai Lietuvos stambių gyvulių (galvijų) veterinarinių vaistų tiekėjo pardavimo sąskaita faktūra. Perskaityk ją ir grąžink TIK vieną JSON objektą, be jokio kito teksto ir be žymėjimo \`\`\`. Nieko nespėliok: jei reikšmės nematai arba nesi tikras dėl rūšies, palik "" arba null.
+const PROMPT = `Tai Lietuvos stambių gyvulių (galvijų) veterinarinių vaistų tiekėjo pardavimo sąskaita faktūra. Perskaityk ją ir grąžink TIK vieną JSON objektą, be jokio kito teksto ir be žymėjimo \`\`\`. Nieko nespėliok: jei reikšmės nematai, palik "" arba null.
 Schema:
 {"supplier":"pardavėjo pavadinimas (jei užtamsintas, \\"\\")","supplier_company_code":"pardavėjo įmonės kodas, jei aiškiai matomas, kitu atveju \\"\\"","invoice_number":"sąskaitos numeris (jei nematyti, \\"\\")","invoice_date":"YYYY-MM-DD","totals":{"net":skaičius arba null,"vat":skaičius arba null,"gross":skaičius arba null},
-"lines":[{"code":"tiekėjo prekės kodas","registry_number":"oficialus registracijos numeris tik jei aiškiai matomas, kitaip tuščias","name":"tik prekės pavadinimas BE serijos","serial":"serija arba partijos numeris, jei nėra \\"\\"","manufacture_date":"pagaminimo data YYYY-MM-DD arba null, jei nenurodyta","expiry":"YYYY-MM-DD arba null (jei data yra 3999 ar panaši užpildo data, null)","qty":skaičius,"unit":"matavimo vnt. kaip parašyta","unit_price":skaičius arba null,"line_net":"suma be PVM skaičius arba null","kind_guess":"viena iš tikslių rūšių arba \\"\\""}]}
-
-Leidžiamos reikšmės laukui kind_guess (rašyk tiksliai taip, kaip nurodyta, arba palik ""):
-- "antibiotikas": antimikrobiniai vaistai (pvz., amoksicilinas, penicilinas, ceftiofuras, enrofloksacinas, oksitetraciklinas, florfenikolis, tilozinas, linkomicinas, intramaminiai švirkštai su antibiotikais).
-- "vakcina": vakcinos ir imuniniai serumai (pvz., Bovilis, Rispoval, Hiprabovis, Trichoben ir kt.).
-- "psichotropinis": psichotropiniai vaistai (pvz., diazepamas, midazolamas, fenobarbitalis).
-- "narkotinis": narkotiniai vaistai, kuriems reikalingas atskiras žurnalas (pvz., ketaminas, butorfanolis, fentanilis, metadonas).
-- "hormoninis": reprodukcijos hormonai (pvz., prostaglandinas, dinoprostas, kloprostenolis, oksitocinas, gonadorelinas / GnRH, progesteronas, CIDR, PRID).
-- "antiparazitinis (receptinis)": maistiniams galvijams skirti receptiniai vaistai nuo vidaus ir išorės parazitų (pvz., ivermektinas, doramektinas, eprinomektinas, moksidektinas, albendazolas, fenbendazolas, levamizolas, deltametrinas ir kt. su serija ir galiojimu).
-- "receptinis": kiti receptiniai vaistai (pvz., ksilazinas / Xylazin / Sedaxylan, detomidinas; nesteroidiniai vaistai nuo uždegimo: meloksikamas, fluniksinas, ketoprofenas, karprofenas; kortikosteroidai: deksametazonas; kalcio, magnio, gliukozės infuziniai tirpalai, spasmolitikai).
-- "antiparazitinis (nereceptinis)": nereceptiniai antiparazitiniai preparatai.
-- "nereceptinis": nereceptiniai vaistai (paprasti tepalai tešmeniui, kamparo tepalas, purškalai žaizdoms be antibiotikų).
-- "dezinfekcinis / biocidas": tvartų, įrangos dezinfekantai, tešmens mirkymo / plovimo priemonės prieš ir po melžimo (pvz., Virkon, Ecocid, jodo, chloro, pieno rūgšties tirpalai).
-- "rodenticidas (nuo graužikų)": nuodai žiurkėms ir pelėms (jaukai, granulės, blokeliai, pastos).
-- "insekticidas (nuo vabzdžių)": priemonės nuo musių, mašalų, uodų (masalai, purškalai tvartams).
-- "papildas / mineralai": vitaminai, mikroelementai, selenas, kalcio boliusai, elektrolitai, mielių kultūros, pašarų papildai.
-- "nagų priežiūra": nagų vonių tirpalai (vario sulfatas, cinko sulfatas, formalinas), nagų klijai, mediniai ar guminiai blokeliai, nagų tvarsčiai.
-- "reprodukcija / sėklinimas": ilgosios rektalinės pirštinės, lubrikantai / geliai, sėklinimo pipetės, makšties aplikatoriai.
-- "diagnostika / testai": mastito testai (CMT), ketonų ar šlapimo juostelės, greitieji veršelių viduriavimo testai, pieno inhibitorių testai, kraujo mėgintuvėliai.
-- "ženklinimas": ausų įsagai, žymekliai, kreidelės, purškalai gyvuliams žymėti.
-- "priemonė": vienkartinės ir darbo priemonės (švirkštai, adatos, vienkartinės pirštinės, tvarsčiai, vata, chirurginiai siūlai, skalpelio ašmenys).
-- "įranga / instrumentas": daugkartiniai įrankiai (švirkštai-automatai, žnyplės, termometrai, zonduokliai, veršiavimosi virvės).
+"lines":[{"code":"tiekėjo prekės kodas","registry_number":"oficialus registracijos numeris tik jei aiškiai matomas, kitaip tuščias","name":"tik prekės pavadinimas BE serijos","serial":"serija arba partijos numeris, jei nėra \\"\\"","manufacture_date":"pagaminimo data YYYY-MM-DD arba null, jei nenurodyta","expiry":"YYYY-MM-DD arba null (jei data yra 3999 ar panaši užpildo data, null)","qty":skaičius,"unit":"matavimo vnt. kaip parašyta","unit_price":skaičius arba null,"line_net":"suma be PVM skaičius arba null"}]}
 
 Taisyklės: qty, unit ir unit_price perrašyk tiksliai kaip sąskaitoje; jokių pakuočių, tūrio ar kainos perskaičiavimų nedaryk. Pavadinime išsaugok N24, N270 ir talpos žymas. Kai pavadinimas ir serija parašyti vienoje eilutėje (pvz. "NEATOX inj.tirp. 500ml || 012043"), atskirk juos. Pagaminimo datą nurodyk tik jei ji aiškiai parašyta dokumente; nesupainiok jos su galiojimo data. Skaičius rašyk su tašku. Kiekvieną sąskaitos eilutę išvardink atskirai, jokių eilučių nesujunk. Datas pakeisk į YYYY-MM-DD.`;
 
@@ -99,8 +78,10 @@ async function callGemini(parts,max){
   return (j?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
 }
 async function readInvoice(){
+  if(!inv.file)return;
+  const current=inv;
   $("invmsgs").textContent=""; const info=inv.isPdf?$("readinfo2"):$("readinfo"); info.textContent="Skaitoma… tai gali užtrukti iki minutės.";
-  $("read").disabled=$("readpdf").disabled=true;
+  const readButtons=["read","readpdf","read-plain","readpdf-plain"].map($).filter(Boolean);for(const b of readButtons)b.disabled=true;
   const provider=($("inv-ai-provider")&&$("inv-ai-provider").value)==="gemini"?"gemini":"claude";
   try{
     let text;
@@ -132,7 +113,6 @@ async function readInvoice(){
             else if(c==="}"){ depth--; if(depth===0){ candidates.push(cleaned.slice(i,j+1)); break; } }
           }
         }
-        if(narcMigrationWarning) box.appendChild(el("div",narcMigrationWarning,"msg warn"));
       }
       candidates.push(cleaned);
       for(const candidate of candidates){
@@ -153,12 +133,82 @@ async function readInvoice(){
     }
     if(!data) throw new Error("DI atsakymas nebuvo suprantamo JSON formato. Pabandyk dar kartą arba naudok aiškesnę PDF kopiją.");
     if(!Array.isArray(data.lines)||!data.lines.length) throw new Error("Sąskaitoje nerasta eilučių su vaistais.");
-    startReview(data); info.textContent="";
+    if(inv===current)startReview(data); info.textContent="";
   }catch(err){ info.textContent=""; msg($("invmsgs"),"err","Nepavyko perskaityti: "+err.message); }
-  finally{ $("read").disabled=$("readpdf").disabled=false; }
+  finally{ for(const b of readButtons)b.disabled=false; }
 }
 $("read").onclick = readInvoice; $("readpdf").onclick = readInvoice;
 
+/* --- Paprastas PDF / OCR skaitymas izoliuotame naršyklės lange. --- */
+function invoicePlainDate(text){
+  const m=String(text||"").match(/^(20\d{2})[-./](\d{2})[-./](\d{2})$/);
+  return m?isoDate(m.slice(1).join("-")):"";
+}
+function invoiceParsePlainText(text){
+  const data={supplier:"",supplier_company_code:"",invoice_number:"",invoice_date:"",totals:{net:null},lines:[]};
+  const skipped=[];
+  const amount="[+-]?\\d+(?:[.,]\\d+)?";
+  const tail=new RegExp("^(.+?)\\s+("+amount+")\\s+(vnt\\.?|pak\\.?|dėž\\.?|but\\.?|flak\\.?|ml|l|g|kg)\\s+("+amount+")\\s+("+amount+")\\s*(?:EUR|€)?$","i");
+  for(const raw of String(text||"").split(/\n/)){
+    const line=raw.trim();if(!line)continue;
+    let m=line.match(/^(?:Sąskaitos\s*(?:faktūros\s*)?(?:Nr\.?|numeris)|PVM sąskaita faktūra Nr\.?)\s*[: ]+(.+)$/i);
+    if(m){data.invoice_number=m[1].trim();continue;}
+    m=line.match(/^(?:Sąskaitos data|Data)\s*[: ]+(.+)$/i);if(m){data.invoice_date=invoicePlainDate(m[1].trim());continue;}
+    m=line.match(/^(?:Tiekėjas|Pardavėjas)\s*[: ]+(.+)$/i);if(m){data.supplier=m[1].trim();continue;}
+    m=line.match(/^(?:Suma be PVM|Iš viso be PVM)\s*[: ]+([\d.,]+)\s*(?:EUR|€)?$/i);
+    if(m){data.totals.net=num(m[1]);continue;}
+    m=line.match(tail);
+    if(!m){skipped.push(line);continue;}
+    let name=m[1].trim(),code="",serial="",expiry="";
+    // Only extract code/serial where the document provides clear separators.
+    const cols=name.split(/\t+|\s*\|\|\s*/).map(v=>v.trim()).filter(Boolean);
+    if(cols.length>=2&&invoicePlainDate(cols.at(-1))){expiry=invoicePlainDate(cols.pop());if(cols.length>=2)serial=cols.pop();}
+    if(cols.length===2&&/^[A-Z0-9._/-]+$/i.test(cols[0]))code=cols.shift();
+    name=cols.join(" ");
+    if(!/[\p{L}]/u.test(name)){skipped.push(line);continue;}
+    data.lines.push({code,name,serial,expiry,qty:num(m[2]),unit:m[3],unit_price:num(m[4]),line_net:num(m[5])});
+  }
+  return {data,skipped};
+}
+function invoiceReadInSandbox(pdf,data,progress){
+  return new Promise((resolve,reject)=>{
+    const frame=document.createElement("iframe");frame.hidden=true;frame.setAttribute("sandbox","allow-scripts");frame.title="Vietinis sąskaitos skaitytuvas";
+    const id=uid();let sent=false;
+    const cleanup=()=>{clearTimeout(timer);window.removeEventListener("message",receive);frame.remove();};
+    const receive=e=>{
+      if(e.source!==frame.contentWindow)return;
+      const m=e.data;if(m?.type==="invoice-reader-ready"&&!sent){sent=true;frame.contentWindow.postMessage({type:"invoice-read",id,pdf,data},"*");return;}
+      if(m?.id!==id)return;
+      if(m.type==="invoice-progress")progress(String(m.text||""));
+      else if(m.type==="invoice-result"){cleanup();resolve(String(m.text||""));}
+      else if(m.type==="invoice-error"){cleanup();reject(Error(String(m.text||"Nežinoma klaida")));}
+    };
+    const timer=setTimeout(()=>{cleanup();reject(Error("Skaitymas užtruko per ilgai."));},180000);
+    window.addEventListener("message",receive);frame.src="invoice-reader.html";document.body.appendChild(frame);
+  });
+}
+async function invoiceReadPlain(){
+  if(!inv.file)return;
+  const current=inv,info=$("plain-read-status");
+  const buttons=["read","readpdf","read-plain","readpdf-plain"].map($).filter(Boolean);
+  for(const b of buttons)b.disabled=true;
+  $("plain-reader").classList.remove("hidden");$("plain-text").value="";
+  info.textContent="Skaitoma naršyklėje; DI paslauga nenaudojama.";
+  try{
+    const data=inv.isPdf?await inv.file.arrayBuffer():cv.toDataURL("image/png");
+    const text=await invoiceReadInSandbox(inv.isPdf,data,t=>{if(inv===current)info.textContent=t;});
+    if(inv!==current)return;
+    $("plain-text").value=text;info.textContent="Patikrink tekstą ir pasirink „Perkelti atpažintas eilutes“. Neatpažintus laukus galėsi įrašyti ranka.";
+  }catch(e){if(inv===current)info.textContent="Nepavyko nuskaityti: "+e.message+". Gali įklijuoti tekstą arba rinktis DI.";}
+  finally{for(const b of buttons)b.disabled=false;}
+}
+if($("read-plain"))$("read-plain").onclick=invoiceReadPlain;
+if($("readpdf-plain"))$("readpdf-plain").onclick=invoiceReadPlain;
+if($("plain-import"))$("plain-import").onclick=()=>{
+  const parsed=invoiceParsePlainText($("plain-text").value);
+  if(!parsed.data.lines.length)parsed.data.lines.push({name:"",qty:"",unit:"",unit_price:"",line_net:""});
+  startReview(parsed.data);msg($("invmsgs"),"warn","Paprastas skaitymas: patikrink VISAS eilutes su dokumentu; neinterpretuotų teksto eilučių: "+parsed.skipped.length+". Originalus tekstas liko aukščiau.");
+};
 /* --- 3. peržiūra --- */
 let draft=null;
 /* Local VMVT invoice identity. No network, DI, or inventory writes during review. */
@@ -208,7 +258,7 @@ function invoiceRegFields(row){
   return {atcvet,rxStatus,pharmaGroup:pharmaGroupFromAtcvet(atcvet)||""};
 }
 function invoiceRegIssue(line,db){
-  if(line._regManual===invoiceRegAlias(line,draft.supplier_id))return "";
+  if(line._regManual===invoiceRegAlias(line,draft.supplier_id)&&line._manualFields?.pharmaGroup&&line._manualFields?.rxStatus)return "";
   const selection=line._registry;
   if(!selection||selection.alias!==invoiceRegAlias(line,draft.supplier_id))return "patvirtink VMVT atitikmenį arba rankinę klasifikaciją";
   const row=selection.row,fields=invoiceRegFields(row);
@@ -261,11 +311,11 @@ function invoiceRegSelect(line,row,snapshot,manual=false){
   const f=invoiceRegFields(row);
   if(nk(row.status)!=="galioja"||!f.rxStatus||!f.pharmaGroup)return "Registracija, grupė arba receptinis statusas nepatvirtintas."
   // Preserve controlled drug categories until separately reconciled.
-  const protectedKind=[line.kind,target.card?.kind].find(k=>k==="narkotinis"||k==="psichotropinis");
+  const protectedKind=[target.card?.rxStatus,target.card?.kind].find(k=>k==="narkotinis"||k==="psichotropinis");
   const kind=protectedKind||syncLegacyKindFromClassification(f.pharmaGroup,f.rxStatus,line.kind);
   line._registry={row,alias:invoiceRegAlias(line,draft.supplier_id),signature:invoiceRegSignature(row),checkedAt:snapshot.fetchedAt,source:snapshot.source};
-  line._regManual=null;line.kind=kind;line.kind_src="VMVT";invoiceNormalizePackage(line);
-  if(line._sel)line._sel.value=kind;
+  line._regManual=null;line._manualFields=null;line.kind=kind;line.kind_src="VMVT";invoiceNormalizePackage(line);
+  
   return "";
 }
 let invoiceRegistrySnapshot=null,invoiceRegistryRequest=0;
@@ -296,9 +346,19 @@ function invoiceRegistryDraw(line){
     const r=line._registry.row,f=invoiceRegFields(r);
     box.appendChild(el("div",[r.name,r.code,r.atcvet,r.legal,r.status].filter(Boolean).join(" • "),"hint"));
     box.appendChild(el("div","VMVT patvirtinta • klinikinius duomenis tikrinti oficialiame PDF","hint"));
+    box.appendChild(el("div",formatClassificationBadge(line.kind,{pharmaGroup:f.pharmaGroup,rxStatus:["narkotinis","psichotropinis"].includes(line.kind)?line.kind:f.rxStatus,atcvet:f.atcvet}),"hint"));
+    if(!["narkotinis","psichotropinis"].includes(line.kind)){
+      const special=el("button","Patikslinti kontroliuojamą statusą","sec");special.type="button";special.onclick=()=>{
+        const panel=el("div"),select=el("select");
+        select.appendChild(el("option","— pasirink statusą —")).value="";
+        for(const v of RX_STATUSES.filter(v=>["narkotinis","psichotropinis"].includes(v.id)))select.appendChild(el("option",v.label)).value=v.id;
+        const apply=el("button","Patvirtinti statusą","sec");apply.type="button";apply.onclick=()=>{if(!select.value||!confirm("Patvirtink pagal oficialų preparato aprašą."))return;line.kind=select.value;invoiceRegistryDraw(line);checks();};
+        panel.appendChild(select);panel.appendChild(apply);box.appendChild(panel);special.disabled=true;
+      };box.appendChild(special);
+    }
     const edit=el("button","Keisti atitikmenį","sec");edit.type="button";edit.onclick=()=>{line._registry=null;line._regNoAuto=true;invoiceRegistryDraw(line);checks();};box.appendChild(edit);return;
   }
-  if(line._regManual){box.appendChild(el("div","Rankinė klasifikacija patvirtinta","hint"));const edit=el("button","Ieškoti VMVT","sec");edit.type="button";edit.onclick=()=>{line._regManual=null;invoiceRegistryDraw(line);checks();};box.appendChild(edit);return;}
+  if(line._regManual){box.appendChild(el("div","Rankinė klasifikacija patvirtinta: "+formatClassificationBadge(line.kind,line._manualFields),"hint"));const edit=el("button","Ieškoti VMVT","sec");edit.type="button";edit.onclick=()=>{line._regManual=null;invoiceRegistryDraw(line);checks();};box.appendChild(edit);return;}
   if(!snapshot)box.appendChild(el("div","Vietinis katalogas kraunamas arba nepasiekiamas","hint"));
   else {
     const select=el("select");select.appendChild(el("option","— pasirink VMVT preparatą —")).value="";
@@ -317,10 +377,24 @@ function invoiceRegistryDraw(line){
       const err=invoiceRegSelect(line,row,snapshot,true);if(err){alert(err);return;}invoiceRegistryDraw(line);checks();
     };box.appendChild(use);
   }
-  const manual=el("button","Patvirtinti ranka (be VMVT)","sec");manual.type="button";manual.onclick=()=>{
-    if(!line.kind||line.kind_src==="spėjimas"){alert("Pirmiausia ranka pasirink ir patvirtink rūšį.");return;}
-    if(!confirm("VMVT tapatybė nepatvirtinta. Išsaugoti su rankine klasifikacija?"))return;
-    line._regManual=alias;line._registry=null;invoiceRegistryDraw(line);checks();
+  const manual=el("button","Klasifikuoti ranka (be VMVT)","sec");manual.type="button";manual.onclick=()=>{
+    manual.disabled=true;
+    const panel=el("div"),prior=db.catalog[nk(line.name)],initial=prior?deriveClassification(prior.kind,prior):{};
+    const makeSelect=(title,choices,value)=>{const label=el("label",title),sel=el("select");sel.appendChild(el("option","— pasirink —")).value="";for(const v of choices)sel.appendChild(el("option",v.label)).value=v.id;sel.value=value||"";label.appendChild(sel);panel.appendChild(label);return sel;};
+    const group=makeSelect("Farmakologinė grupė / paskirtis",PHARMA_GROUPS,initial.pharmaGroup);
+    const status=makeSelect("Receptinis / specialus statusas",RX_STATUSES,initial.rxStatus);
+    const extras=["dezinfekcinis / biocidas","rodenticidas (nuo graužikų)","insekticidas (nuo vabzdžių)","nagų priežiūra","reprodukcija / sėklinimas","diagnostika / testai","ženklinimas","priemonė","įranga / instrumentas"];
+    const subtype=makeSelect("Priemonės potipis (jei taikoma)",extras.map(k=>({id:k,label:k})),extras.includes(prior?.kind)?prior.kind:"");
+    const apply=el("button","Patvirtinti rankinę klasifikaciją","sec");apply.type="button";apply.onclick=()=>{
+      if(!group.value||!status.value){alert("Pasirink grupę ir statusą.");return;}
+      if(["narkotinis","psichotropinis"].includes(initial.rxStatus)&&status.value!==initial.rxStatus){alert("Esamo kontroliuojamo statuso čia keisti negalima.");return;}
+      const nonMed=["biocidas","priemone"].includes(group.value);
+      if((nonMed&&status.value!=="netaikoma")||(!nonMed&&group.value!=="vitaminai_mineralai"&&status.value==="netaikoma")){alert("Grupė ir statusas nesuderinami.");return;}
+      if(!confirm("VMVT tapatybė nepatvirtinta. Išsaugoti su rankine klasifikacija?"))return;
+      line._manualFields={pharmaGroup:group.value,rxStatus:status.value};
+      line.kind=syncLegacyKindFromClassification(group.value,status.value,subtype.value||prior?.kind||"");line.kind_src="patvirtinta";
+      line._regManual=alias;line._registry=null;invoiceRegistryDraw(line);checks();
+    };panel.appendChild(apply);box.appendChild(panel);
   };box.appendChild(manual);
 }
 async function invoiceRegistryLoad(){
@@ -346,8 +420,6 @@ function startReview(d){
       const name=norm(l.name), c=cat[nk(name)];
       let kind="",src="";
       if(c&&c.kind){kind=c.kind;src="atsiminta";}
-      else if(KINDS.includes(l.kind_guess)){kind=l.kind_guess;src="spėjimas";}
-      else if(!norm(l.serial)){kind="priemonė";src="spėjimas";}
       const exp=/^3\d{3}-/.test(l.expiry||"")?"":(l.expiry||"");
       const rawUnit=l.unit||"";
        const line={code:norm(l.code),registry_number:norm(l.registry_number||""),name,serial:norm(l.serial),manufacture_date:isoDate(l.manufacture_date),expiry:exp,
@@ -442,7 +514,7 @@ function renderReview(){
   });
   { const lab=el("label"); lab.appendChild(el("span","Suma be PVM pagal sąskaitą (palik tuščią, jei nematyti)")); const i=el("input"); i.value=(draft.totals&&draft.totals.net)??""; i.oninput = ()=>{draft.totals=draft.totals||{}; draft.totals.net=i.value===""?null:num(i.value); checks();}; lab.appendChild(i); h.appendChild(lab); }
   const t=$("rtable"); t.textContent="";
-  const hr=el("tr"); ["Kodas","Pavadinimas","Serija","Pagaminimo data","Galioja iki","Sąsk. kiekis","Sąsk. vnt.","Pak. dydis","Sandėlio vnt.","Sąsk. vnt. kaina (be PVM)","Suma (be PVM)","Sandėlio vnt. už sąsk. vnt.","Vieneto talpa","Talpos vnt.","Užpajamuojamas kiekis","Rūšis","VMVT susiejimas",""].forEach(x=>hr.appendChild(el("th",x)));
+  const hr=el("tr"); ["Kodas","Pavadinimas","Serija","Pagaminimo data","Galioja iki","Sąsk. kiekis","Sąsk. vnt.","Pak. dydis","Sandėlio vnt.","Sąsk. vnt. kaina (be PVM)","Suma (be PVM)","Sandėlio vnt. už sąsk. vnt.","Vieneto talpa","Talpos vnt.","Užpajamuojamas kiekis","VMVT susiejimas ir klasifikacija","Pastabos",""].forEach(x=>hr.appendChild(el("th",x)));
   const th=el("thead"); th.appendChild(hr); t.appendChild(th);
   const tb=el("tbody"); t.appendChild(tb);
   draft.lines.forEach((L,idx)=>{
@@ -452,11 +524,9 @@ function renderReview(){
      inputCell(tr,L,"invoice_unit_price","w-num"); inputCell(tr,L,"line_net","w-num");
      L._factorInput=inputCell(tr,L,"stock_factor","w-num");inputCell(tr,L,"container_size","w-num");inputCell(tr,L,"container_unit");
      L._stockResult=el("td","","hint");tr.appendChild(L._stockResult);invoiceNormalizePackage(L);
-    const td=el("td"), s=el("select"); s.appendChild(el("option","— pasirink —")).value="";
-    KINDS.forEach(k=>{const o=el("option",k); o.value=k; s.appendChild(o);}); s.value=L.kind;
-    s.onchange = ()=>{L.kind=s.value;L.kind_src="patvirtinta";L._registry=null;L._regManual=null;L._regNoAuto=true;invoiceRegistryDraw(L);checks();}; td.appendChild(s); tr.appendChild(td); L._sel=s;
     const regTd=el("td");L._regBox=regTd;tr.appendChild(regTd);invoiceRegistryDraw(L);
     const tdh=el("td","", "hint"); tr.appendChild(tdh); L._hint=tdh;
+    const tdRemove=el("td"),remove=el("button","Pašalinti","sec");remove.type="button";remove.onclick=()=>{draft.lines.splice(idx,1);renderReview();};tdRemove.appendChild(remove);tr.appendChild(tdRemove);
     tb.appendChild(tr);
   });
   checks();
@@ -479,17 +549,18 @@ function invoiceAlreadyRecorded(db, supplierId, supplierName, number){
 function checks(){
   const box=$("invchecks"); box.textContent=""; let blockers=0;
   let sum=0, mismatch=[], hasNarc=false; const reviewDb=loadM();
+  if(!draft.lines.length){msg(box,"err","Pridėk bent vieną sąskaitos eilutę.");blockers++;}
   draft.lines.forEach((L,i)=>{
     invoiceNormalizePackage(L);
      const q=num(L.qty), p=num(L.invoice_unit_price), iq=num(L.invoice_qty), n=num(L.line_net); let cls="", hint=[];
      if(!norm(L.invoice_unit)||!["ml","g","vnt"].includes(L.unit)||!(num(L.pack_size)>0)||!(q>0)|| (L.unit==="vnt"&&(!Number.isInteger(q)||!Number.isInteger(num(L.pack_size))))){hint.push("patikslink sąskaitos ir sandėlio vienetus bei pakuotę");cls="bad";blockers++;}
     const regIssue=invoiceRegIssue(L,reviewDb);if(regIssue){hint.push(regIssue);cls="bad";blockers++;}
     if(!(q>0)){hint.push("kiekis");cls="bad";blockers++;}
+    if((norm(String(L.invoice_unit_price??""))&&(!Number.isFinite(p)||p<0))||(norm(String(L.line_net??""))&&(!Number.isFinite(n)||n<0))){hint.push("neteisinga kaina arba suma");cls="bad";blockers++;}
     if(!norm(L.name)){hint.push("pavadinimas");cls="bad";blockers++;}
-    if(!L.kind){hint.push("pasirink rūšį");cls="bad";blockers++;}
+    if(!L.kind){hint.push("patvirtink klasifikaciją per VMVT arba ranka");cls="bad";blockers++;}
     else if(STRICT_KINDS.has(L.kind)&&(!norm(L.serial)||!L.expiry)){hint.push("trūksta serijos ar galiojimo");cls="bad";blockers++;}
     if(L.kind==="narkotinis"){ hasNarc=true; hint.push("VMVT: atskiras narkotinių preparatų žurnalas (1 priedas)"); if(!cls)cls="warn"; }
-    if(L.kind_src==="spėjimas"&&L.kind&&!cls){cls="warn";hint.push("rūšis spėjama");}
     if(Number.isFinite(iq)&&Number.isFinite(p)&&Number.isFinite(n)&&Math.abs(iq*p-n)>0.020000001){mismatch.push(`${i+1}. ${L.name}`);cls="bad";blockers++;hint.push("sąskaitos kiekis × sąskaitos kaina ≠ suma");}
     if(L.expiry&&L.expiry<todayStr()){ hint.push("galiojimas pasibaigęs"); if(!cls)cls="warn"; }
     if(!isNaN(n)) sum+=n;
@@ -503,8 +574,6 @@ function checks(){
   } else msg(box,"warn","Sąskaitos pabaigos sumos nepavyko perskaityti, bendros sumos palyginti negaliu.");
   if(mismatch.length) msg(box,"err","Neatitinka kiekis × kaina = suma: "+mismatch.join("; "));
   if(hasNarc) msg(box,"warn","Dėmesio: sąskaitoje yra narkotinis preparatas. Jam privaloma vesti visiškai atskirą Narkotinių vaistinių preparatų apskaitos žurnalą (sunumeruotą, antspauduotą ir patvirtintą parašu).");
-  const nG=draft.lines.filter(l=>l.kind_src==="spėjimas").length;
-  if(nG) msg(box,"warn",`${nG} eilutėse rūšis tik spėjama (geltona). Patikrink ir pakeisk, jei reikia.`);
   const d=loadM();
   if(!draft.supplier_id||!loadSuppliers().some(s=>s.id===draft.supplier_id)){
     msg(box,"err","Pasirink tiekėją iš katalogo arba sukurk jo kortelę iš sąskaitos.");
@@ -521,6 +590,9 @@ function checks(){
   draft._blockers=blockers; $("commit").disabled=!($("ok").checked&&blockers===0);
   return blockers;
 }
+if($("invoice-add-row"))$("invoice-add-row").onclick=()=>{
+  if(!draft)return;draft.lines.push({name:"",code:"",serial:"",expiry:"",invoice_qty:"",invoice_unit:"",invoice_unit_price:"",line_net:"",pack_size:"",pack_unit:"",stock_factor:"",kind:"",kind_src:"",invoice_original:null});renderReview();
+};
 $("ok").onchange = ()=>{ if(draft) checks(); };
 $("cancel").onclick = ()=>{ draft=null; $("review").classList.add("hidden"); };
 $("commit").onclick = ()=>{
@@ -539,9 +611,10 @@ $("commit").onclick = ()=>{
     const target=L._registry?invoiceRegTarget(db,L._registry.row,L):{key:nk(L.name)};
     if(target.error){msg($("invchecks"),"err",target.error);return;}
     const mk=target.key,q=num(L.qty),pkSignature=[String(L.pack_size||""),norm(L.pack_unit).toLowerCase(),norm(L.unit).toLowerCase()].join("|"),baseBk=[owner,mk,key(L.serial),L.expiry||""].join("|");
-    let bk=L._registry?baseBk+"|pack|"+pkSignature:baseBk;
+    const individual=L.unit==="vnt";
+    let bk=baseBk+"|pack|"+pkSignature+(individual?"|individual":"");
     let b=db.batches[bk];
-    if(L._registry&&!b){ const legacy=db.batches[baseBk]; if(legacy&&String(legacy.pack_size||"")===String(L.pack_size||"")&&norm(legacy.pack_unit).toLowerCase()===norm(L.pack_unit).toLowerCase()&&norm(legacy.unit).toLowerCase()===norm(L.unit).toLowerCase()){bk=baseBk;b=legacy;} }
+    if(!individual&&!b){ const legacy=db.batches[baseBk]; if(legacy&&String(legacy.pack_size||"")===String(L.pack_size||"")&&norm(legacy.pack_unit).toLowerCase()===norm(L.pack_unit).toLowerCase()&&norm(legacy.unit).toLowerCase()===norm(L.unit).toLowerCase()){bk=baseBk;b=legacy;} }
     if(b && L.manufacture_date && b.manufacture_date && b.manufacture_date!==L.manufacture_date){
       bk=bk+"|"+L.manufacture_date;
       b=db.batches[bk];
@@ -556,11 +629,12 @@ $("commit").onclick = ()=>{
       rxStatus: existingCard.rxStatus || (derivedCl ? derivedCl.rxStatus : ""),
       atcvet: existingCard.atcvet || (derivedCl ? derivedCl.atcvet : ""),
       withdrawalRules:Array.isArray(existingCard.withdrawalRules)?existingCard.withdrawalRules:[],
+      ...(L._regManual?L._manualFields:{}),
       ...invoiceRegistryCard(existingCard,L),
       updated_at:existingCard.updated_at||now
     };
     if(b){ if(!b.manufacture_date&&L.manufacture_date)b.manufacture_date=L.manufacture_date; b.qty_left=Math.round((b.qty_left+q)*1000)/1000; b.qty_received=Math.round((b.qty_received+q)*1000)/1000; mb++; }
-    else{ db.batches[bk]=b={id:bk,owner,med_key:mk,name:db.catalog[mk].name,code:L.code,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",unit:L.unit,pack_size:L.pack_size,pack_unit:L.pack_unit,qty_received:q,qty_left:q,created_at:now}; nb++; }
+    else{ db.batches[bk]=b={id:bk,owner,med_key:mk,name:db.catalog[mk].name,code:L.code,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",unit:L.unit,pack_size:L.pack_size,pack_unit:L.pack_unit,stock_pack_mode:individual?"individual":"measured",container_size:L.container_size||null,container_unit:L.container_unit||"",qty_received:q,qty_left:q,created_at:now}; nb++; }
     db.movements.push({id:uid(),at:now,type:"užpajamavimas",owner,received_at:draft.received_at,batch:bk,med_key:mk,name:db.catalog[mk].name,invoice_name:L.name,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",qty:q,unit:L.unit,
       unit_price:Number.isFinite(num(L.unit_price))?num(L.unit_price):null,line_net:Number.isFinite(num(L.line_net))?num(L.line_net):null,
        invoice_original:L.invoice_original,invoice_qty:num(L.invoice_qty),invoice_unit:L.invoice_unit,invoice_unit_price:Number.isFinite(num(L.invoice_unit_price))?num(L.invoice_unit_price):null,stock_factor:num(L.stock_factor),container_size:L.container_size||null,container_unit:L.container_unit||"",invoice:{supplier:draft.supplier,supplier_id:draft.supplier_id,supplier_code:draft.supplier_code,number:draft.number,date:draft.invoice_date},source:"sąskaita: "+draft.fileName});
@@ -586,5 +660,6 @@ $("commit").onclick = ()=>{
     $("invmsgs").appendChild(button);
   }
 };
+
 
 

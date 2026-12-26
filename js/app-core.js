@@ -231,6 +231,52 @@ function fmtStockWithPacks(qty, unit, packSize, packUnit){
   return `${base} (praimt.)`;
 }
 const num=v=>{ if(v===null||v===undefined||v==="") return NaN; return +String(v).replace(",","."); };
+// Private, session-only informational cost display. Never use these helpers in official reports.
+let privateCostsVisible=false;
+function privateCostNumber(v){return v===null||v===undefined||v===""?NaN:Number(v);}
+function privateBatchUnitCost(db,batch){
+  if(!batch)return null;
+  const incoming=(db.movements||[]).filter(m=>m.type==="užpajamavimas"&&m.batch===batch.id);
+  if(!incoming.length)return null;
+  let quantity=0,total=0;
+  for(const m of incoming){
+    const q=privateCostNumber(m.qty),net=privateCostNumber(m.line_net),price=privateCostNumber(m.unit_price);
+    if(!(q>0)||String(m.unit||"").toLowerCase()!==String(batch.unit||"").toLowerCase())return null;
+    // Older prices were rounded after conversion; reject contradictory historic quantities.
+    if(!m.invoice_original&&Number.isFinite(net)&&Number.isFinite(price)&&Math.abs(q*price-net)>Math.max(.02,q*.00005+.005))return null;
+    const value=Number.isFinite(net)?net:Number.isFinite(price)?q*price:NaN;
+    if(!Number.isFinite(value)||value<0)return null;
+    quantity+=q;total+=value;
+  }
+  if(!Number.isFinite(Number(batch.qty_received))||Math.abs(quantity-Number(batch.qty_received))>.001)return null;
+  return total/quantity;
+}
+function privateCostFmt(n,unit=false){
+  return Number.isFinite(n)?n.toLocaleString("lt-LT",{minimumFractionDigits:2,maximumFractionDigits:unit?6:2})+" €":"Nežinoma";
+}
+function privateTreatmentCost(db,rows){
+  let total=0,unknown=false,selected=0;
+  for(const row of rows){
+    if(!row.batchId&&!row.qty)continue;
+    const q=privateCostNumber(row.qty),price=privateBatchUnitCost(db,db.batches[row.batchId]);
+    selected++;
+    if(!(q>0)||price===null){unknown=true;continue;}
+    total+=q*price;
+  }
+  return {total,unknown,selected};
+}
+function wirePrivateCostToggle(id,refresh){
+  const button=$(id);if(!button)return;
+  button.textContent=privateCostsVisible?"◉ Slėpti kainas":"◉ Rodyti kainas";
+  button.setAttribute("aria-pressed",String(privateCostsVisible));
+  button.onclick=()=>{
+    privateCostsVisible=!privateCostsVisible;
+    refresh();
+    // Refresh both private views immediately, without changing any persisted data.
+    if(id!=="stock-cost-toggle"&&typeof renderM==="function")renderM();
+    if(id!=="t-cost-toggle"&&typeof renderTreatMedRows==="function")renderTreatMedRows();
+  };
+}
 const todayStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());};
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
@@ -535,4 +581,5 @@ $("addfarm").onclick = () => {
   msg(fmsg, "ok", `Ūkis „${holder}“ pridėtas.`);
   syncFarmSelectors();
 };
+
 

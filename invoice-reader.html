@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="lt"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; connect-src https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src blob: https://cdn.jsdelivr.net; img-src blob: data:; style-src 'unsafe-inline'">
+<title>Sąskaitos teksto skaitytuvas</title></head><body>
+<script type="module">
+const base="https://cdn.jsdelivr.net/npm/";
+let running=false;
+function rows(items){
+  const groups=[];
+  for(const item of items){
+    if(!item.str?.trim()||!item.transform)continue;
+    const x=item.transform[4],y=item.transform[5];
+    let row=groups.find(g=>Math.abs(g.y-y)<3);
+    if(!row){row={y,items:[]};groups.push(row);}
+    row.items.push({x,w:item.width||0,t:item.str});
+  }
+  return groups.sort((a,b)=>b.y-a.y).map(g=>{
+    let end=null,out="";
+    for(const i of g.items.sort((a,b)=>a.x-b.x)){out+=(end===null?"":i.x-end>9?"\t":" ")+i.t;end=i.x+i.w;}
+    return out;
+  }).join("\n");
+}
+addEventListener("message",async e=>{
+  if(e.source!==parent||e.data?.type!=="invoice-read"||running)return;
+  running=true;const {id,pdf,data}=e.data;
+  const send=(type,more)=>parent.postMessage({type,id,...more},"*");
+  let worker=null,doc=null;
+  try{
+    async function ocr(image){
+      if(!worker){
+        send("invoice-progress",{text:"Kraunamas vietinis OCR modelis…"});
+        const lib=await import(base+"tesseract.js@5.1.1/dist/tesseract.esm.min.js");
+        worker=await lib.createWorker(["lit","eng"],1,{workerPath:base+"tesseract.js@5.1.1/dist/worker.min.js",corePath:base+"tesseract.js-core@5.1.1",langPath:"https://tessdata.projectnaptha.com/4.0.0",cacheMethod:"none"});
+      }
+      return (await worker.recognize(image)).data.text;
+    }
+    let text="";
+    if(pdf){
+      const lib=await import(base+"pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs");
+      lib.GlobalWorkerOptions.workerSrc=base+"pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs";
+      doc=await lib.getDocument({data:new Uint8Array(data),isEvalSupported:false,useSystemFonts:true}).promise;
+      if(doc.numPages>30)throw Error("Daugiau nei 30 puslapių – padalink failą.");
+      for(let i=1;i<=doc.numPages;i++){
+        send("invoice-progress",{text:"Skaitomas PDF puslapis "+i+" iš "+doc.numPages});
+        const p=await doc.getPage(i);let t=rows((await p.getTextContent()).items);
+        if(t.replace(/\s/g,"").length<25){
+          const v=p.getViewport({scale:2});const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
+          if(c.width*c.height>18000000)throw Error("Per didelis PDF puslapis OCR skaitymui.");
+          await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise;t=await ocr(c);
+        }
+        text+=t+"\n";p.cleanup();
+      }
+    }else{text=await ocr(data);}
+    send("invoice-result",{text});
+  }catch(err){send("invoice-error",{text:String(err?.message||err)});}
+  finally{try{await worker?.terminate();}catch{}try{await doc?.destroy();}catch{}running=false;}
+});
+parent.postMessage({type:"invoice-reader-ready"},"*");
+</script></body></html>

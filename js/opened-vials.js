@@ -141,6 +141,7 @@
   }
 
   function hasTrackablePack(batch) {
+    if(batch?.stock_pack_mode==="individual")return false;
     const ps = Number(batch && batch.pack_size);
     const u = String((batch && batch.unit) || "").trim().toLowerCase();
     const pu = String((batch && batch.pack_unit) || "").trim().toLowerCase();
@@ -303,6 +304,7 @@
       return { ok: false, error: "Įvesk teigiamą sunaudotą kiekį." };
     }
 
+    if(batch?.stock_pack_mode==="individual"&&!Number.isInteger(q))return {ok:false,error:"Šiam preparatui įrašyk sveiką švirkštų / vienetų skaičių."};
     const ev = evaluateBatchStock(batch, card, evalTimeMs);
     if (ev.integrityError || ev.invalidExpiry) return {ok:false,error:ev.integrityError || "Neteisinga gamintojo galiojimo data."};
     if (ev.mfgExpired) {
@@ -697,6 +699,10 @@
       const extras = [unp, ...openParts].filter(Boolean).join(" + ");
       return extras ? `${base} (${extras})` : base;
     }
+    if(batch?.stock_pack_mode==="individual"&&Number(batch.pack_size)>0){
+      const ps=Number(batch.pack_size),full=Math.floor(ev.totalPhysical/ps),rem=round3(ev.totalPhysical-full*ps);
+      return base+" ("+full+" piln. pak."+ (rem>0?" + "+fmtNum(rem)+" "+u+" pradėtoje pakuotėje":"")+")";
+    }
     if (ev.trackable) {
       const parts = [`${ev.unopenedFullPacks} piln.`];
       if (ev.untrackedRemainder > 0) parts.push(`${fmtNum(ev.untrackedRemainder)} ${u} neprisk.`);
@@ -736,3 +742,4 @@
     formatVialDateTime
   });
 })(globalThis);
+

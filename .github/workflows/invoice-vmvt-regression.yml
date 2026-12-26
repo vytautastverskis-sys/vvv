@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'js/invoices.js'
+      - 'js/app-core.js'
+      - 'js/medicine-ledgers.js'
+      - 'js/treatments.js'
+      - 'js/opened-vials.js'
+      - 'vetas3.html'
+      - 'invoice-reader.html'
+      - 'tests/invoice-*.test.cjs'
       - 'js/catalog-withdrawal-assist.js'
       - 'js/upd-api-documents.js'
       - 'tests/invoice-vmvt-*.test.cjs'
@@ -24,6 +31,11 @@ jobs:
           node --check js/upd-api-documents.js
           node tests/invoice-vmvt-identity.test.cjs
           node tests/invoice-vmvt-flow.test.cjs
+          node tests/invoice-stock-review.test.cjs
+          node tests/invoice-private-import.test.cjs
+          node tests/opened-vials.test.cjs
+          node tests/drug-classification.test.cjs
       - run: npm install --no-save --ignore-scripts playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/invoice-vmvt-browser.test.cjs
+
