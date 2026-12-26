@@ -249,7 +249,9 @@ function invoiceRegistryDraw(line){
     const ids=[...new Set(remembered.map(a=>a.id))];
     if(ids.length===1){
       const row=snapshot.records.find(r=>r.id===ids[0]&&remembered.some(a=>a.id===r.id&&a.signature===invoiceRegSignature(r)));
-      if(row)invoiceRegSelect(line,row,snapshot);
+      if(row){const target=invoiceRegTarget(db,row,line),f=invoiceRegFields(row),c=target.card;
+        if(!target.error&&c&&extractCardAtcvet(c)===f.atcvet&&c.pharmaGroup===f.pharmaGroup&&(c.rxStatus===f.rxStatus||["narkotinis","psichotropinis"].includes(c.rxStatus)))invoiceRegSelect(line,row,snapshot);
+      }
     }
   }
   if(line._registry){
