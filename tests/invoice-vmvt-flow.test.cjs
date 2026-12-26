@@ -24,7 +24,16 @@ const run=code=>vm.runInContext(code,ctx);
     draft.supplier_id="s1";await invoiceRegistryLoad();
   }
   function commit(){ $("ok").checked=true;expect(checks()===0,$("invchecks").textContent);$("commit").onclick(); }
-  await prepare("A",100,5);expect(invoiceRegSelect(draft.lines[0],row,snapshot)==="","first match");commit();
+  await prepare("A",100,5);
+  let pending=draft.lines[0];
+  expect(pending._regBox.querySelectorAll("select")[0].value===row.id,"candidate is prefilled");
+  expect(pending._regBox.textContent.includes("Siūlomas VMVT atitikmuo"),"candidate preview visible");
+  expect(pending._regBox.textContent.includes("Antibiotikas / antimikrobinis")&&pending._regBox.textContent.includes("Receptinis"),"classification visible before approval");
+  expect(!pending._registry&&checks()>0,"candidate remains unconfirmed");
+  const alternatives=[{...row,id:"wrong",name:"Stenorol 2 mg/ml"},{...row,id:"right",name:"Stenorol CRYPTO 0,5 mg/ml"}];
+  expect(invoiceRegistryCandidates({name:"STENOROL CRYPTO 0,5mg/ml 500ml"},alternatives)[0].id==="right","matching brand and strength ranked first");
+  expect(invoiceRegistryCandidates({name:"ALBIOTÍC 10ml"},[{...row,name:"ALBIOTIC, intramaminis tirpalas"}]).length===1,"accent insensitive");
+  expect(invoiceRegSelect(draft.lines[0],row,snapshot)==="","first match");commit();
   let db=loadM();expect(Object.keys(db.catalog).length===1,"one card");expect(Object.values(db.batches)[0].qty_left===500,"500ml");
   await prepare("B",250);expect(invoiceRegSelect(draft.lines[0],row,snapshot)==="","second match");commit();
   db=loadM();expect(Object.keys(db.catalog).length===1,"same card");expect(Object.keys(db.batches).length===2,"two packs");
@@ -38,3 +47,4 @@ const run=code=>vm.runInContext(code,ctx);
  })()`);
  console.log("Invoice commit and EMA identity logic: passed (simulated DOM; no real browser or service).");
 })().catch(err=>{console.error(err);process.exit(1)});
+

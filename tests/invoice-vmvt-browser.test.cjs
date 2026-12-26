@@ -19,7 +19,7 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),path=require("n
  }
  async function confirmNew(){
   const td=page.locator("#rtable tbody tr td").filter({has:page.getByRole("button",{name:"Patvirtinti VMVT",exact:true})});
-  await td.locator("select").selectOption("600000096472");await td.getByRole("button",{name:"Patvirtinti VMVT",exact:true}).click();
+  assert.equal(await td.locator("select").inputValue(),"600000096472");assert.match(await td.innerText(),/Siūlomas VMVT atitikmuo/);assert.match(await td.innerText(),/Antibiotikas \/ antimikrobinis/);await td.locator("select").selectOption("600000096472");await td.getByRole("button",{name:"Patvirtinti VMVT",exact:true}).click();
  }
  async function commit(){await page.locator("#ok").check();assert.equal(await page.locator("#commit").isEnabled(),true,await page.locator("#invchecks").innerText());await page.locator("#commit").click();}
  await prepare("A",100,5);await confirmNew();await commit();

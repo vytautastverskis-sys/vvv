@@ -319,13 +319,29 @@ function invoiceRegSelect(line,row,snapshot,manual=false){
   return "";
 }
 let invoiceRegistrySnapshot=null,invoiceRegistryRequest=0;
+function invoiceRegFold(value){
+  return nk(String(value||"").normalize("NFKD").replace(/\p{M}/gu,""));
+}
+function invoiceRegCandidateScore(line,row){
+  const reg=invoiceRegBase(line.registry_number),name=invoiceRegFold(line.name),official=invoiceRegFold(row.name);
+  const a=name.split(" "),b=official.split(" ");
+  let prefix=0;while(prefix<a.length&&prefix<b.length&&a[prefix]===b[prefix])prefix++;
+  const strength=invoiceStrengths(line.name),other=invoiceStrengths(row.name);
+  const conflict=invoiceStrengthConflict(line.name,row.name);
+  return (reg&&invoiceRegBase(row.code)===reg?1000:0)+(name===official?300:0)+prefix*20+
+    (strength.length&&other.length&&!conflict?60:0)+(nk(row.status)==="galioja"?5:0)-(conflict?10000:0);
+}
 function invoiceRegistryCandidates(line,records){
-  const reg=invoiceRegBase(line.registry_number);
-  if(reg)return records.filter(r=>invoiceRegBase(r.code)===reg);
-  const name=nk(line.name), first=name.split(" ")[0];
-  if(!first||first.length<2)return [];
-  return records.filter(r=>{const n=nk(r.name);return n===name||n.startsWith(first+" ")||n===first;})
-    .sort((a,b)=>Number(invoiceStrengthConflict(line.name,a.name))-Number(invoiceStrengthConflict(line.name,b.name))).slice(0,40);
+  const reg=invoiceRegBase(line.registry_number),name=invoiceRegFold(line.name),first=name.split(" ")[0];
+  if(!reg&&(!first||first.length<2))return [];
+  return records.filter(r=>reg?invoiceRegBase(r.code)===reg:invoiceRegFold(r.name).split(" ")[0]===first)
+    .sort((a,b)=>invoiceRegCandidateScore(line,b)-invoiceRegCandidateScore(line,a)).slice(0,40);
+}
+function invoiceRegistryPreview(line,row,db){
+  const f=invoiceRegFields(row),target=invoiceRegTarget(db,row,line);
+  const protectedStatus=[target.card?.rxStatus,target.card?.kind].find(k=>["narkotinis","psichotropinis"].includes(k));
+  return {row,fields:{...f,rxStatus:protectedStatus||f.rxStatus},error:target.error||
+    (nk(row.status)!=="galioja"?"Registracija negalioja":!f.rxStatus?"Nežinomas receptinis statusas":!f.pharmaGroup?"Nežinoma farmakologinė grupė":"")};
 }
 function invoiceRegistryDraw(line){
   const box=line._regBox;if(!box)return;box.textContent="";
@@ -359,14 +375,47 @@ function invoiceRegistryDraw(line){
     const edit=el("button","Keisti atitikmenį","sec");edit.type="button";edit.onclick=()=>{line._registry=null;line._regNoAuto=true;invoiceRegistryDraw(line);checks();};box.appendChild(edit);return;
   }
   if(line._regManual){box.appendChild(el("div","Rankinė klasifikacija patvirtinta: "+formatClassificationBadge(line.kind,line._manualFields),"hint"));const edit=el("button","Ieškoti VMVT","sec");edit.type="button";edit.onclick=()=>{line._regManual=null;invoiceRegistryDraw(line);checks();};box.appendChild(edit);return;}
-  if(!snapshot)box.appendChild(el("div","Vietinis katalogas kraunamas arba nepasiekiamas","hint"));
+  if(!snapshot){
+    box.appendChild(el("div","Vietinis katalogas kraunamas arba nepasiekiamas","hint"));
+    const retry=el("button","Pakartoti katalogo paiešką","sec");retry.type="button";retry.onclick=()=>invoiceRegistryLoad();box.appendChild(retry);
+  }
   else {
-    const select=el("select");select.appendChild(el("option","— pasirink VMVT preparatą —")).value="";
-    const candidates=invoiceRegistryCandidates(line,snapshot.records);
-    for(const r of candidates){const o=el("option",[r.name,r.code,r.form,r.legal,r.status].filter(Boolean).join(" • "));o.value=r.id;select.appendChild(o);}
-    box.appendChild(select);
+    const select=el("select");
+    const preview=el("div","","msg warn");
+    let available=[];
+    const showPreview=()=>{
+      const selected=available.find(r=>r.id===select.value);
+      preview.textContent="";
+      if(!selected){
+        preview.appendChild(el("div",available.length?"Automatinio pasiūlymo nėra — pasirink atitikmenį ranka.":"VMVT kataloge pagal pavadinimą nerasta. Ieškok kitu pavadinimu arba klasifikuok ranka."));
+        const prior=db.catalog[nk(line.name)];
+        if(prior?.kind)preview.appendChild(el("div","Esamos kortelės informacija (dar nepatvirtinta): "+formatClassificationBadge(prior.kind,prior)));
+        return;
+      }
+      const result=invoiceRegistryPreview(line,selected,db), f=result.fields;
+      preview.appendChild(el("div",available.length>1?"Siūlomas VMVT atitikmuo • keli variantai, patikrink": "Siūlomas VMVT atitikmuo • patvirtink"));
+      preview.appendChild(el("b",selected.name));
+      preview.appendChild(el("div","Registracija: "+(selected.code||"—")+" • "+(selected.status||"nežinoma")));
+      preview.appendChild(el("div","Paskirtis: "+(PHARMA_GROUP_MAP[f.pharmaGroup]||"nežinoma")+" • Statusas: "+(RX_STATUS_MAP[f.rxStatus]||"nežinomas")));
+      preview.appendChild(el("div","ATCvet: "+(f.atcvet||"—")+" • Forma: "+(selected.form||"—")));
+      if(selected.packs)preview.appendChild(el("div","Registruotos pakuotės: "+selected.packs));
+      if(result.error)preview.appendChild(el("div",result.error,"msg err"));
+    };
+    const fill=(rows,auto)=>{
+      available=[...rows];
+      select.textContent="";select.appendChild(el("option","— pasirink VMVT preparatą —")).value="";
+      // Prefer confirmable rows, but never silently approve a new match.
+      const good=available.filter(r=>!invoiceRegistryPreview(line,r,db).error);
+      for(const r of available){const o=el("option",[r.name,r.code,r.form,r.legal,r.status].filter(Boolean).join(" • "));o.value=r.id;select.appendChild(o);}
+      const suggested=good[0]||available.find(r=>!invoiceRegTarget(db,r,line).error);
+      select.value=auto&&suggested?suggested.id:"";
+      showPreview();
+    };
+    select.onchange=showPreview;
+    box.appendChild(preview);box.appendChild(select);
+    fill(invoiceRegistryCandidates(line,snapshot.records),true);
     const query=el("input");query.placeholder="Kitas pavadinimas / registracijos Nr.";box.appendChild(query);
-    const search=el("button","Ieškoti","sec");search.type="button";search.onclick=()=>{const result=window.vetRegistryCatalog.search(snapshot.records,query.value,40);select.textContent="";select.appendChild(el("option","— pasirink VMVT preparatą —")).value="";for(const r of result.data){const o=el("option",[r.name,r.code,r.form,r.legal,r.status].filter(Boolean).join(" • "));o.value=r.id;select.appendChild(o);}};box.appendChild(search);
+    const search=el("button","Ieškoti","sec");search.type="button";search.onclick=()=>{const result=window.vetRegistryCatalog.search(snapshot.records,query.value,40);fill(result.data,true);};box.appendChild(search);
     const use=el("button","Patvirtinti VMVT","sec");use.type="button";use.onclick=()=>{
       const row=snapshot.records.find(r=>r.id===select.value);if(!row)return;
       const target=invoiceRegTarget(loadM(),row,line),f=invoiceRegFields(row);
@@ -660,6 +709,7 @@ $("commit").onclick = ()=>{
     $("invmsgs").appendChild(button);
   }
 };
+
 
 
 
