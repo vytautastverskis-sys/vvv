@@ -117,6 +117,11 @@
           <button type="submit" class="sec">Ieškoti kataloge</button>
         </form>
         <div id="registry-catalog-results" aria-live="polite"></div>
+        <div style="margin-top:12px">
+          <button type="button" class="sec" id="upd-api-probe">Patikrinti EMA UPD API</button>
+          <p class="mut" style="margin:4px 0">Vieno preparato lietuviško PDF ryšio bandymas. Nieko neišsaugo.</p>
+          <div id="upd-api-probe-status" role="status" aria-live="polite"></div>
+        </div>
         <hr style="margin:12px 0;border:none;border-top:1px solid var(--bd)">
         <div id="registry-reconcile-section">
           <b>Visų vaistų sutikrinimas su VMVT katalogu</b>
@@ -629,6 +634,7 @@
 <script src="js/preparation-descriptions.js"></script>
 <script src="js/preparation-open-registry.js"></script>
 <script src="js/registry-catalog.js?v=20261226c"></script>
+<script src="js/upd-api-probe.js?v=20261226a"></script>
 <script src="js/vmvt-bundle.js"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261224h"></script>
 <script src="js/opened-vials.js?v=20261225a"></script>
