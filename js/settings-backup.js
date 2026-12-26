@@ -197,3 +197,38 @@ $("wipeT").onclick = ()=>{
   if(confirm("Tikrai ištrinti visus gydymo įrašus? (Vaistų likučiai nebus atstatyti.)")){ localStorage.removeItem(STORE_T); renderT(); }
 };
 
+
+// Coordinated reset of explicitly test-only accounting. Official catalogue and PDF storage untouched.
+if ($("wipe-test-accounting")) {
+  $("wipe-test-accounting").onclick = async () => {
+    const btn=$("wipe-test-accounting"), out=$("wipe-test-accounting-msg");
+    btn.disabled=true;
+    let changed=false;
+    try {
+      if (typeof window.vetVerifyAccountingSync !== "function" || typeof window.vetSyncNow !== "function") throw new Error("Debesies modulis nepasiekiamas.");
+      out.textContent="Tikrinama sinchronizacija…";
+      await window.vetSyncNow();
+      await window.vetVerifyAccountingSync();
+      const backup=createBackupData();
+      const n=backup.narkotiniai, m=backup.vaistai;
+      if (n.pending.length || n.rejected.length || n.corrections.length || n.withdrawals.length ||
+          m.movements.some(x=>x.kind==="narkotinis")) throw new Error("Rasta narkotinių vaistų apskaitos įrašų. Automatinis valymas blokuotas.");
+      const before=JSON.stringify(backup);
+      const counts="Vaistų kortelių: "+Object.keys(m.catalog).length+"; partijų: "+Object.keys(m.batches).length+"; judėjimų (įskaitant sąskaitas): "+m.movements.length+"; gydymų: "+backup.gydymai.treatments.length+".";
+      if (!confirm("Valymas skirtas TIK bandomiesiems įrašams. "+counts+" Ūkiai, gyvuliai, tiekėjai, oficialus katalogas ir PDF saugykla lieka. Atsisiųsti kopiją prieš valymą?")) { out.textContent="Atšaukta."; return; }
+      downloadBackup();
+      if (prompt("Įsitikinkite, kad JSON kopija atsisiųsta. Uždarykite programą kituose įrenginiuose. Jei visi šie įrašai tik bandomieji, įrašykite IŠVALYTI.") !== "IŠVALYTI") { out.textContent="Atšaukta; duomenys nepakeisti."; return; }
+      await window.vetVerifyAccountingSync();
+      if (JSON.stringify(createBackupData())!==before) throw new Error("Duomenys pasikeitė. Pakartokite patikrą ir atsarginę kopiją.");
+      persistMany([[STORE_M,{catalog:{},batches:{},movements:[]}],[STORE_T,{treatments:[]}]]);
+      changed=true;
+      renderM(); renderT(); renderN();
+      await window.vetSyncNow();
+      await window.vetVerifyAccountingSync();
+      if (Object.keys(loadM().catalog).length || Object.keys(loadM().batches).length || loadM().movements.length || loadT().treatments.length) throw new Error("Po sinchronizacijos rasta įrašų; patikrinkite konfliktus.");
+      out.textContent="Bandomieji vaistai, sąskaitos ir gydymai išvalyti. Tuščios apskaitos versijos patvirtintos debesyje.";
+    } catch (e) {
+      out.textContent=(changed?"Vietinis valymas atliktas, tačiau debesies rezultatas nepatvirtintas. Neimportuokite naujų sąskaitų, kol sinchronizacija nepatikrinta. ":"Valymas neatliktas. ")+e.message;
+    } finally { btn.disabled=false; }
+  };
+}
