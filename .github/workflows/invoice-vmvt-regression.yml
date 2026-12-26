@@ -10,6 +10,7 @@ on:
       - 'vetas3.html'
       - 'invoice-reader.html'
       - 'tests/invoice-*.test.cjs'
+      - 'tests/control-classification.test.cjs'
       - 'js/catalog-withdrawal-assist.js'
       - 'js/upd-api-documents.js'
       - 'tests/invoice-vmvt-*.test.cjs'
@@ -35,6 +36,7 @@ jobs:
           node tests/invoice-private-import.test.cjs
           node tests/opened-vials.test.cjs
           node tests/drug-classification.test.cjs
+          node tests/control-classification.test.cjs
       - run: npm install --no-save --ignore-scripts playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/invoice-vmvt-browser.test.cjs
