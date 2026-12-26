@@ -1,0 +1,84 @@
+"use strict";
+(function(root){
+  function reg(v){
+    const s=String(v||"").trim().toUpperCase().replace(/\s*\/\s*/g,"/");
+    const lt=s.match(/^(LT\/\d+\/\d+\/\d+)(?:\s+\d{3}(?:\s*[-–]\s*\d{3})?)?$/);
+    return lt?lt[1]:/^EU\/\d+\/\d+\/\d+(?:\/\d+)?$/.test(s)?s:"";
+  }
+  async function invoke(body){
+    if(!root.vetSupabase)throw Error("Prisijunk prie debesies.");
+    const {data:session}=await root.vetSupabase.auth.getSession();
+    if(!session?.session?.user)throw Error("Prisijunk prie debesies.");
+    const {data,error}=await root.vetSupabase.functions.invoke("upd-api-documents",{body});
+    if(error){
+      let payload;
+      try{payload=await error.context?.clone().json();}catch{}
+      const reason=payload?.error;
+      const labels={"registration not verified":"EMA nepatvirtino tikslaus registracijos numerio. Dokumentas neimportuojamas.","document changed":"Dokumento versija pasikeitė. Atnaujink sąrašą.","owner":"Prieiga skirta savininko paskyrai.","configuration":"Patikrink EMA nustatymus.","signin":"Prisijunk prie debesies.","no valid PDF":"Tinkamo lietuviško PDF nerasta."};
+      throw Error(labels[reason]||(/^(?:EMA|OAuth) HTTP \d{3}$/.test(reason||"")?reason:"EMA dokumentų gavimas nepavyko (HTTP "+(error.context?.status||"ryšio klaida")+")"));
+    }
+    return data;
+  }
+  function mount(container,{record,isCurrent,onImport}){
+    const doc=container.ownerDocument;
+    const node=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
+    const panel=node("details");panel.style.margin="8px 0";
+    panel.appendChild(node("summary","EMA UPD – oficialūs lietuviški PDF"));
+    container.appendChild(panel);
+    const status=node("p");status.className="mut";status.setAttribute("role","status");panel.appendChild(status);
+    const id=String(record?.id||""), registration=String(record?.code||"");
+    if(!/^\d{6,15}$/.test(id)||!reg(registration)){
+      status.textContent="Pirmiausia patvirtink tikslų oficialų preparato aprašą (registracijos numerį ir ID).";return;
+    }
+    const label=node("p",record.name+" • "+registration);label.className="mut";panel.appendChild(label);
+    const list=node("div");const search=node("button","Gauti EMA dokumentų sąrašą");search.type="button";search.className="sec";panel.appendChild(search);panel.appendChild(list);
+    let seq=0;
+    search.onclick=async()=>{
+      if(!isCurrent())return;
+      const request=++seq;const active=()=>request===seq&&isCurrent();
+      search.disabled=true;list.textContent="";status.textContent="Tikrinamas registracijos numeris ir dokumentai…";
+      try{
+        const result=await invoke({type:"list",id,registration});
+        if(!active())return;
+        if(!result?.ok||result.product?.id!==id||reg(result.product.registration)!==reg(registration)||!Array.isArray(result.documents))throw Error("Netinkamas EMA atsakymas.");
+        status.textContent="EMA patvirtino: "+(result.product.name||record.name)+" • "+result.product.registration+(result.partial?" • rodoma dalis dokumentų":"");
+        if(!result.documents.length){list.appendChild(node("p","Galiojančio lietuviško dokumento šiame atsakyme nėra."));return;}
+        for(const d of result.documents){
+          if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(d.id))continue;
+          const row=node("div");row.style.margin="8px 0";row.appendChild(node("div",[d.title,d.type,d.date].filter(Boolean).join(" • ")));
+          const open=node("button","Gauti PDF peržiūrai");open.type="button";open.className="sec";row.appendChild(open);list.appendChild(row);
+          const preview=node("div");row.appendChild(preview);
+          open.onclick=async()=>{
+            if(!active())return;
+            open.disabled=true;search.disabled=true;preview.textContent="Atsiunčiama…";
+            try{
+              const blob=await invoke({type:"pdf",id,registration,doc:d.id,version:d.version,date:d.date});
+              if(!active())return;
+              if(!(blob instanceof root.Blob)||blob.size<5||blob.size>10*1024*1024||await blob.slice(0,5).text()!=="%PDF-")throw Error("Netinkamas PDF.");
+              if(!active())return;
+              preview.textContent="";
+              const show=node("button","Atidaryti PDF ("+Math.round(blob.size/1024)+" KB)");show.type="button";show.className="sec";
+              show.onclick=()=>{const url=root.URL.createObjectURL(blob);const a=node("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.click();setTimeout(()=>root.URL.revokeObjectURL(url),120000);};
+              preview.appendChild(show);
+              const save=node("button","Patvirtinti ir įkelti į kortelę");save.type="button";save.className="sec";preview.appendChild(save);
+              const info=node("p","Šaltinis: European Medicines Agency (EMA), Union Product Database. Patikrink originalų PDF ir preparato formą bei stiprumą.");info.className="mut";preview.appendChild(info);
+              save.onclick=async()=>{
+                if(!active()||!root.confirm("Patvirtini, kad peržiūrėtas EMA lietuviškas PDF tiksliai atitinka „"+record.name+"“ ("+registration+")? PDF bus įrašytas privačiame R2; kortelės duomenis išsaugosi po peržiūros."))return;
+                save.disabled=true;search.disabled=true;
+                try{
+                  const file=new root.File([blob],"EMA-"+id+"-"+d.id+".pdf",{type:"application/pdf"});
+                  await onImport(file,{source:"EMA UPD",productId:id,documentId:d.id,registration:result.product.registration,documentDate:d.date||"",documentVersion:d.version||""});
+                  if(active())info.textContent="PDF perduotas į kortelės užpildymą. Peržiūrėk ir išsaugok kortelę.";
+                }catch(e){if(active()){info.textContent=e.message||"Nepavyko išsaugoti PDF.";save.disabled=false;}}
+                finally{if(active())search.disabled=false;}
+              };
+            }catch(e){if(active())preview.textContent=e.message||"PDF negautas.";}
+            finally{if(active()){open.disabled=false;search.disabled=false;}}
+          };
+        }
+      }catch(e){if(active())status.textContent=e.message||"EMA jungties klaida.";}
+      finally{if(active())search.disabled=false;}
+    };
+  }
+  root.vetEmaDocuments=Object.freeze({mount,reg});
+})(globalThis);

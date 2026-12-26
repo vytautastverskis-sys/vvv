@@ -1290,6 +1290,38 @@ Griežtos saugumo taisyklės:
       }
     };
 
+    // EMA documents are only retrieved for a previously confirmed official product.
+    const emaRecord = card.preparationDescription?.record;
+    const emaKey = typeof medicineCardKey === "string" ? medicineCardKey : "";
+    const emaCurrent = () => token === renderSeq && emaKey && medicineCardKey === emaKey &&
+      typeof prepEligible === "function" && prepEligible(root.loadM(), emaKey) &&
+      String(root.loadM().catalog[emaKey]?.preparationDescription?.record?.id || "") === String(emaRecord?.id || "") &&
+      String(root.loadM().catalog[emaKey]?.preparationDescription?.record?.code || "") === String(emaRecord?.code || "");
+    if (root.vetEmaDocuments && emaCurrent()) {
+      root.vetEmaDocuments.mount(panel, {
+        record: emaRecord, isCurrent: emaCurrent,
+        onImport: async (file, source) => {
+          if (!emaCurrent() || String(recId) !== source.productId) throw Error("Kortelės tapatybė pasikeitė arba naudojamas bendras PDF. Nieko neįrašyta.");
+          if (uploadBtn.disabled || aiFillBtn.disabled) throw Error("Palauk, kol baigsis kitas PDF veiksmas.");
+          uploadBtn.disabled = aiFillBtn.disabled = true;
+          try {
+          setStatus("Įkeliamas patvirtintas EMA PDF į R2…");
+          const uploaded = await uploadLeafletToR2(file);
+          if (!uploaded?.hash) throw Error("R2 kopijos nepavyko išsaugoti. Kortelė nepakeista.");
+          if (!emaCurrent()) throw Error("Kortelė pasikeitė; PDF jai nepriskirtas.");
+          const expected = Array.from(new Uint8Array(await root.crypto.subtle.digest("SHA-256", await file.arrayBuffer())), b=>b.toString(16).padStart(2,"0")).join("");
+          if (uploaded.hash !== expected) throw Error("R2 PDF kontrolinė suma nesutampa.");
+          if (!emaCurrent()) throw Error("Kortelė pasikeitė; PDF jai nepriskirtas.");
+          const entry = await saveLeafletPdf(recId, file);
+          if (!entry || entry.hash !== expected || !emaCurrent()) throw Error("Nepavyko paruošti vietinės PDF kopijos šiai kortelei.");
+          const meta = {...uploaded, ...source};
+          root.stageCatalogPdfMeta(meta);
+          drawSavedLeaflet(entry, meta);
+          setStatus("EMA PDF paruoštas. Spausk „Užpildyti viską su DI“ arba išsaugok kortelę.", "#1b6e32");
+          } finally { uploadBtn.disabled = aiFillBtn.disabled = false; }
+        }
+      });
+    }
     box.appendChild(panel);
   }
 

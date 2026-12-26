@@ -602,7 +602,12 @@ window.stageCatalogPdfMeta = function(pdfMeta){
     hash: String(pdfMeta.hash),
     name: String(pdfMeta.name || "lapelis.pdf"),
     size: Number(pdfMeta.size || 0),
-    storedAt: String(pdfMeta.storedAt || new Date().toISOString())
+    storedAt: String(pdfMeta.storedAt || new Date().toISOString()),
+    ...(pdfMeta.source === "EMA UPD" && /^\d{6,15}$/.test(String(pdfMeta.productId)) && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(pdfMeta.documentId)) ? {
+      source: "EMA UPD", productId: String(pdfMeta.productId), documentId: String(pdfMeta.documentId),
+      registration: String(pdfMeta.registration || "").slice(0,120), documentDate: String(pdfMeta.documentDate || "").slice(0,32),
+      documentVersion: String(pdfMeta.documentVersion || "").slice(0,80)
+    } : {})
   };
   medicineCardDirty = true;
 };

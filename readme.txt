@@ -465,3 +465,6 @@ Darbo perdavimas kitam DI
 
 
 EMA UPD – po tikro ryšio bandymo: išbandyti lietuviškų dokumentų ir oficialių metaduomenų importą tik anksčiau arba dabar užpajamuotiems preparatams. Pirma sutikrinti registraciją, šalį, dokumento tipą, kalbą ir versiją, nieko automatiškai neperrašyti. EMA šaltinio nuoroda ir teisių sąlygos privalomos; API duomenis laikyti atskirai nuo apskaitos. Prieš išsaugant dokumentus į privatų R2 patikrinti EMA naudojimo sąlygas ir savininko leidimą. Kasdienio visos ES DB siuntimo nedaryti. Tikras EMA bandymas dar nepatvirtintas.
+
+
+EMA – kiti etapai (dar neįgyvendinti): automatinė trūkstamų LT PDF eilė tik užpajamuotiems preparatams. Po vieną užklausą, aiškus atitikmuo, be dublikatų, stabdymas/pratęsimas, klaidų būsena, atnaujinimų atskiras patvirtinimas. Kortelių būsenos: trūksta PDF / laukia užpildymo / patvirtinta. Masinis DI užpildymas pasirenkamas naudotojo, viena užklausa vienam preparatui, tik juodraščiai, limito/rate-limit sustabdymas; kiekvieną patvirtinti ranka, ypač išlaukas, dozavimą ir atidarymo terminą. Individualus Gemini/Claude bei vietinis skaitytuvas lieka. Darbus vykdyti mažais etapais.
