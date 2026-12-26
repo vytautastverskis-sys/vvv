@@ -500,3 +500,23 @@ skirtukas lieka; nereikia naujo sandėlio ar antro rankinio gydymo įvedimo.
   II sąrašo preparatas, III sąrašo preparatas, dalinis sunaudojimas,
   korekcija, ketvirčio sandūra, ataskaitos PDF ir nedubliuojamas nurašymas.
   Esamų apskaitos duomenų nekeisti; įdiegti atskiru etapu.
+
+2026-12-26 – sąskaitų importo VMVT pasiūlymai: į peržiūros eilutę iškart parenkamas preliminarus vietinio katalogo atitikmuo pagal registracijos numerį arba pavadinimą, reitinguojant koncentraciją ir pavadinimą. Rodoma farmakologinė grupė, receptinis statusas, ATCvet, registracija, forma ir pakuotės; keli variantai aiškiai pažymimi. Nepatvirtintas pasiūlymas nesukuria kortelės ir nekeičia likučio; išlieka rankinė paieška bei patvirtinimas. Kiekių, kainų skaičiavimas ir teisės aktų taisyklės nepakeisti; šio sąsajos pakeitimo metu nauja teisės aktų redakcija netikrinta. Vietoje praėjo keturi Node regresijos testai, pridėta pirmojo pasiūlymo peržiūros ir nepatvirtinimo patikra; naršyklės patikra per GitHub Actions.
+
+
+2026-12-26 – Likusių darbų eilė po pokalbio su Vytu
+1. Paskelbti jau paruoštą automatinį VMVT atitikmens ir klasifikavimo
+   pasiūlymą (PR #6, automatinis regresijos testas praėjo). Patikrinti
+   tikroje sąskaitoje; neaiškūs atitikmenys turi likti rankinei peržiūrai.
+2. Vykdyti anksčiau įrašytą VVAIS paraiškų importo planą etapais.
+   Pirma vietinio PDF struktūros bandymas su anonimizuotu VVAIS pavyzdžiu,
+   tada patikimas kelių sąskaitų/paraiškų sutikrinimas ir dokumentų archyvas.
+3. Įdiegti šiame faile aprašytus narkotinių apskaitos formų ir VET žymos
+   atnaujinimus bei patikrinti atskirą III sąrašo psichotropinių apskaitą.
+   Palikti esamą šešių statusų pasirinkimą, nebent vėliau sutarsime kitaip.
+   Biocidų žurnalas jau yra; produktų rūšis, ne vien „Netaikoma“ statusas,
+   lemia patekimą į jį. Papildų nepriskirti biocidams. Šią logiką išsaugoti.
+4. Praktiniai sąskaitų PDF/OCR, pakuočių, galutinio kiekio, savikainos
+   slėpimo ir žurnalų bandymai (telefono ir kompiuterio, su bandomais
+   duomenimis). Ataskaitose ir oficialiuose žurnaluose kainų nerodyti.
+   Paskelbti tik išbandytus pakeitimus, nežymėti nebaigtų etapų atliktais.
