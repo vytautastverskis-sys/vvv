@@ -1,6 +1,6 @@
 "use strict";
 /* Public reference catalogue. Separate IndexedDB; never touches accounting,
-   user-specific data, cloud backups or localStorage. Loaded only on demand. */
+   user-specific data, cloud backups or localStorage. Refreshes at most daily in foreground. */
 (function(root){
   const SOURCE="https://data.gov.lt/datasets/5343/";
   const PUBLIC_JSON_URL="https://get.data.gov.lt/datasets/gov/vmvt/medikamentai/Medikamentas/:format/json";
@@ -11,6 +11,7 @@
   const OPTIONAL_FIELDS=SOURCE_FIELDS.filter(k=>!FIELDS.includes(k));
   const UUID=/^[a-f0-9-]{36}$/i;
   const MAX_ROWS=10000,MAX_BYTES=8*1024*1024,PAGE_SIZE=500;
+  const DAY=24*60*60*1000, RETRY=60*60*1000;
   const fold=s=>String(s??"").normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("lt");
   const compact=s=>fold(s).replace(/[^\p{L}\p{N}]+/gu,"");
   function safeRow(row){
@@ -25,14 +26,14 @@
     return out;
   }
   async function collect(invoke,progress=()=>{}){
-    const records=[],seen=new Set();let bytes=0;
+    const records=[],seen=new Set(),ids=new Set();let bytes=0;
     for(let page=1;page<=20;page++){
       const part=await invoke({type:"catalog-page",page});
       if(!part||part.version!==1||part.source!==SOURCE||part.license!=="CC BY 4.0"||part.page!==page||!Array.isArray(part.data)||part.data.length>PAGE_SIZE||typeof part.next!=="boolean"||part.next!==(part.data.length===PAGE_SIZE))throw Error("Netinkamas katalogo atsakymas");
       for(const row of part.data){
         const clean=safeRow(row);
-        if(seen.has(clean.rowId))throw Error("Katalogo puslapiai kartojasi");
-        seen.add(clean.rowId);records.push(clean);
+        if(seen.has(clean.rowId)||ids.has(clean.id))throw Error("Katalogo puslapiai kartojasi");
+        seen.add(clean.rowId);ids.add(clean.id);records.push(clean);
         bytes+=new TextEncoder().encode(JSON.stringify(clean)).length+1;
         if(bytes>MAX_BYTES||records.length>MAX_ROWS)throw Error("Katalogas per didelis");
       }
@@ -149,12 +150,20 @@
       }
       if(typeof invokeFn==="function"){
         const snapshot=await collect(invokeFn,progress);
+        if(snapshot.records.length<1000)throw Error("Katalogas netikėtai sumažėjo arba nepilnas");
+        if(snapshot.records.some(row=>!SOURCE_FIELDS.every(k=>Object.hasOwn(row,k))))throw Error("Serveris grąžino nepilnus katalogo laukus");
         const meta=await storeSnapshot(snapshot);
         return {...meta,method:"edge"};
       }
       throw lastErr||Error("Interneto ryšys arba katalogo šaltinis neprieinamas");
     })().finally(()=>{refreshing=null;});
     return refreshing;
+  }
+  // Pure decision: do not download on every opening or every reconnect.
+  function shouldAutoRefresh(snapshot,now,lastAttempt,online=true,visible=true){
+    if(!online||!visible||now-lastAttempt<RETRY)return false;
+    const updated=Date.parse(snapshot?.fetchedAt||"");
+    return !snapshot?.records?.length||!Number.isFinite(updated)||updated>now||now-updated>=DAY;
   }
   async function lookup(query,limit){
     const snapshot=await read();
@@ -166,7 +175,7 @@
     if(!snapshot?.records)return null;
     return {fetchedAt:snapshot.fetchedAt,source:snapshot.source||SOURCE,records:snapshot.records};
   }
-  root.vetRegistryCatalog=Object.freeze({lookup,getSnapshot,refresh,refreshOnline,collect,search,parsePublicJson,importFile});
+  root.vetRegistryCatalog=Object.freeze({lookup,getSnapshot,refresh,refreshOnline,collect,search,parsePublicJson,importFile,shouldAutoRefresh});
   const doc=root.document;
   if(!doc)return;
   const byId=id=>doc.getElementById(id);
@@ -226,8 +235,10 @@
   };
   const onlineBtn=byId("registry-catalog-online-refresh");
   if(onlineBtn){
-    onlineBtn.onclick=async()=>{
+    let lastAttempt=-Infinity,checking=false;
+    const runOnline=async()=>{
       if(onlineBtn.disabled||button.disabled)return;
+      lastAttempt=Date.now();
       onlineBtn.disabled=button.disabled=fileInput.disabled=true;
       note("Siunčiamas naujausias VMVT katalogas internetu…");
       try{
@@ -253,5 +264,22 @@
         onlineBtn.disabled=button.disabled=fileInput.disabled=false;
       }
     };
+    onlineBtn.onclick=runOnline;
+    async function autoCheck(){
+      if(checking||refreshing||onlineBtn.disabled||button.disabled||root.navigator?.onLine===false||doc.visibilityState==="hidden")return;
+      checking=true;
+      try{
+        const saved=await read();
+        if(shouldAutoRefresh(saved,Date.now(),lastAttempt,root.navigator?.onLine!==false,doc.visibilityState!=="hidden"))await runOnline();
+      }catch{ /* manual import remains available */ }
+      finally{checking=false;}
+    }
+    // Wait until app startup finishes; no background requests when closed.
+    if(typeof root.setTimeout==="function"&&typeof root.setInterval==="function"){
+      root.setTimeout(autoCheck,15000);
+      root.setInterval(autoCheck,RETRY);
+      root.addEventListener?.("online",autoCheck);
+      doc.addEventListener?.("visibilitychange",autoCheck);
+    }
   }
 })(globalThis);
