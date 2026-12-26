@@ -1,0 +1,22 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const code=fs.readFileSync(process.argv[2]||"js/invoices.js","utf8");
+const ctx=vm.createContext({});vm.runInContext('const norm=s=>String(s||"").replace(/\\s+/g," ").trim();'+code.slice(code.indexOf("const nk="),code.indexOf("function parsePack"))+code.slice(code.indexOf("/* Local VMVT invoice identity"),code.indexOf("function startReview")),ctx);
+vm.runInContext(`
+const row={id:"600000096472",code:"LT/2/02/1393 001-003",name:"Shotapen, injekcinė suspensija",form:"Injekcinė suspensija"};
+const line={name:"Shotapen 100 ml",code:"A",pack_size:100,pack_unit:"ml"};
+const test=(cond)=>{if(!cond)throw Error("Assertion failed");};
+test(invoiceRegBase("LT/2/02/1393/001")==="LT/2/02/1393");
+test(invoiceRegBase("EU/2/01/034/001")==="EU/2/01/034");
+test(invoiceRegTarget({catalog:{}},row,line).key==="vmvt:600000096472");
+const catalog={old:{name:"Shotapen",registryId:row.id,regNumber:"LT/2/02/1393/001"}};
+test(invoiceRegTarget({catalog},row,{...line,name:"Shotapen 250 ml"}).key==="old");
+test(!!invoiceRegTarget({catalog:{...catalog,duplicate:{...catalog.old}}},row,line).error);
+test(!!invoiceRegTarget({catalog:{old:{...catalog.old,registryId:"other"}}},row,line).error);
+test(!!invoiceRegTarget({catalog:{}},{...row,name:"Shotapen 100 mg/ml"},{...line,name:"Shotapen 200 mg/ml"}).error);
+test(!!invoiceRegTarget({catalog:{old:{...catalog.old,registryInvoiceStrength:"100mg/ml"}}},row,{...line,name:"Shotapen 200 mg/ml"}).error);
+test(!!invoiceRegTarget({catalog:{}},row,{...line,registry_number:"LT/2/02/1394/001"}).error);
+test(invoiceRegAlias(line,"supplier-a")!==invoiceRegAlias(line,"supplier-b"));
+test(invoiceRegAlias(line,"supplier-a")!==invoiceRegAlias({...line,pack_size:250},"supplier-a"));
+test(invoiceRegistryCandidates(line,[row,{...row,id:"other",name:"Other medicine"}]).length===1);
+`,ctx);
+console.log("12 identity assertions passed");
