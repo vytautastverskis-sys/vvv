@@ -520,3 +520,31 @@ skirtukas lieka; nereikia naujo sandėlio ar antro rankinio gydymo įvedimo.
    slėpimo ir žurnalų bandymai (telefono ir kompiuterio, su bandomais
    duomenimis). Ataskaitose ir oficialiuose žurnaluose kainų nerodyti.
    Paskelbti tik išbandytus pakeitimus, nežymėti nebaigtų etapų atliktais.
+
+
+2026-12-27 – Patikslintas klasifikavimo planas (sutarta pokalbyje)
+Ankstesnį sprendimą palikti šešis vienas kitą paneigiančius statusus
+pakeičia trys pagrindiniai: receptinis, nereceptinis, netaikoma; neaiškus
+statusas lieka nenustatytas ir reikalauja peržiūros. Atskiri požymiai:
+tik veterinarijos gydytojui, narkotinis (II sąrašas), psichotropinis
+(III sąrašas). Farmakologinė grupė ir produkto tipas išlieka atskiri.
+- Nekeičiant oficialių VMVT duomenų, automatiškai perkelti esamą
+  klasifikavimo tekstą, ATCvet, registracijos numerį, formą, veikliąją
+  medžiagą, pakuotes bei kitus jau gaunamus metaduomenis. Išskaidyti
+  aiškiai išreikštus statusus; jei kataloge kontrolės požymio nėra,
+  patikrinti oficialų medžiagų sąrašą / vaisto aprašą arba prašyti patvirtinti.
+  Vien pagal ATCvet narkotinio ar psichotropinio statuso nenustatyti.
+- Patvirtintas narkotinis ir psichotropinis statusas reiškia receptinį
+  preparatą; narkotiniam taikyti vidinę apsaugą nuo perdavimo laikytojui
+  ir esamą specialų nurašymo patvirtinimą. Oficialų „tik veterinarijos
+  gydytojui“ požymį saugoti atskirai pagal duomenų šaltinį, nepriskirti jo
+  kaip oficialaus vien dėl vidinės programos taisyklės.
+- Migruoti esamas korteles ir palikti suderinamumą su legacy kind,
+  saugoti šaltinio tekstą ir ankstesnius patvirtintus požymius.
+  Nekeisti istorinių judėjimų ar žurnalų; nenukreipti papildų į biocidų
+  žurnalą. Testuoti senas ir naujas korteles, VMVT importą, patvirtinimus,
+  rezervavimą, gydymus, žurnalus ir specialios apskaitos taisykles.
+- Pirmas etapas: automatinis VMVT pasiūlymas (PR #6) sujungtas į main
+  (af2ab3c155e91ee59db9d4f28ca26cb2e6d8ca01), CI praėjo ankstesniame
+  kodo commit; naujos svetainės paskelbimą ir tikrą sąskaitą dar patikrinti.
+  Šis klasifikavimo pertvarkymas suplanuotas, dar neįgyvendintas.
