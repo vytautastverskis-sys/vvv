@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Veterinarinė programėlė</title>
 <link rel="stylesheet" href="css/app.css">
+<style>@media print { .private-cost { display:none !important; } }</style>
 </head>
 <body>
 <main>
@@ -59,7 +60,7 @@
   <div id="tab-meds" class="hidden">
     <section class="card">
       <h2>1. Nauja tiekėjo sąskaita</h2>
-      <div class="msg warn">Sąskaitos paveikslas išsiunčiamas dirbtiniam intelektui perskaityti. Gali užtamsinti pirkėjo ir kitus nereikalingus duomenis. Jei nori tiekėjo pasiūlymo, palik matomus pardavėjo pavadinimą ir įmonės kodą. Vaistų lentelės tamsinti nereikia; tiekėją vis tiek reikės pasirinkti iš katalogo.</div>
+      <div class="msg warn">Pasirinkus DI skaitymą, sąskaita siunčiama pasirinktai DI paslaugai. Paprastas skaitymas vyksta naršyklėje (pirmą kartą gali reikėti interneto bibliotekoms ir OCR modeliui įkelti). Gali užtamsinti pirkėjo ir kitus nereikalingus duomenis. Jei nori tiekėjo pasiūlymo, palik matomus pardavėjo pavadinimą ir įmonės kodą. Vaistų lentelės tamsinti nereikia; tiekėją vis tiek reikės pasirinkti iš katalogo.</div>
       <div class="row">
         <label class="btn" for="inv">Pasirinkti nuotrauką arba PDF</label>
         <input id="inv" type="file" accept="image/*,.pdf,application/pdf">
@@ -76,13 +77,19 @@
         <canvas id="cv"></canvas>
         <div class="row" style="margin-top:8px">
           <button type="button" class="sec" id="undo">Atšaukti paskutinį</button>
-          <button type="button" id="read">Skaityti sąskaitą</button>
+          <button type="button" id="read">Skaityti su DI</button>
+          <button type="button" class="sec" id="read-plain">Paprastas OCR</button>
           <span class="mut" id="readinfo"></span>
         </div>
       </div>
       <div id="pdfwrap" class="hidden" style="margin-top:12px">
-        <div class="msg warn">PDF failo užtamsinti negaliu, jis bus siunčiamas toks, koks yra. Jei jame yra pirkėjo ar savininkų duomenų, geriau padaryk nuotrauką arba ekrano kopiją ir pasirink ją.</div>
-        <div class="row"><button type="button" id="readpdf">Skaityti PDF</button><span class="mut" id="readinfo2"></span></div>
+        <div class="msg warn">Naudojant DI, PDF failas siunčiamas toks, koks yra. Jei jame yra pirkėjo ar savininkų duomenų, geriau padaryk nuotrauką arba ekrano kopiją ir pasirink ją.</div>
+        <div class="row"><button type="button" id="readpdf">Skaityti PDF su DI</button><button type="button" class="sec" id="readpdf-plain">Paprastas PDF / OCR</button><span class="mut" id="readinfo2"></span></div>
+      </div>
+      <div id="plain-reader" class="hidden">
+        <p id="plain-read-status" class="mut" aria-live="polite"></p>
+        <label><span>Nuskaitytas tekstas (galima pataisyti / įklijuoti)</span><textarea id="plain-text" rows="8"></textarea></label>
+        <button type="button" class="sec" id="plain-import">Perkelti atpažintas eilutes</button>
       </div>
       <div id="invmsgs"></div>
     </section>
@@ -94,6 +101,7 @@
       <div id="invchecks"></div>
       <div class="tw" style="margin-top:12px"><table id="rtable"></table></div>
       <div class="row" style="margin-top:12px">
+        <button type="button" class="sec" id="invoice-add-row">+ Pridėti eilutę</button>
         <label><input type="checkbox" id="ok"> Patikrinau, viskas atitinka sąskaitą</label>
         <button type="button" id="commit" disabled>Įrašyti į žurnalą ir likučius</button>
         <button type="button" class="sec" id="cancel">Atmesti</button>
@@ -221,6 +229,7 @@
     <section class="card">
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <h2 style="margin:0;">Likučiai <span class="mut" id="stockcount"></span></h2>
+        <button type="button" class="sec private-cost" id="stock-cost-toggle" aria-pressed="false">◉ Rodyti kainas</button>
         <button type="button" id="m-convert-units-btn" class="sec" style="padding:5px 10px;font-size:.82rem;">Paversti vnt → ml / g</button>
       </div>
       <div class="pills" id="stabs"></div>
@@ -392,6 +401,8 @@
       </div>
       <h3>11. Panaudoti vaistai (pasirink iš šio ūkio arba Mano veterinaro sandėlio)</h3>
       <p class="mut">Kiekvienam preparatui nurodyk bendrą kurso trukmę ir intervalą tarp dozių. Programa preliminariai apskaičiuoja numatomą paskutinę dozę; išlauka skaičiuojama nuo paskutinio vaisto panaudojimo.</p>
+      <button type="button" class="sec private-cost" id="t-cost-toggle" aria-pressed="false">◉ Rodyti kainas</button>
+      <div id="t-private-cost" class="private-cost mut" aria-live="polite"></div>
       <div id="t-meds-list"></div>
       <div class="row" style="margin-bottom:12px">
         <button type="button" class="sec" id="t-add-med">+ Pridėti vaistą</button>
@@ -629,9 +640,9 @@
 
 <div id="print-sheet"></div>
 
-<script src="js/app-core.js?v=20261225b"></script>
+<script src="js/app-core.js?v=20261226-cost1"></script>
 <script src="js/animals.js?v=20261224q"></script>
-<script src="js/invoices.js?v=20261226-vmvt2"></script>
+<script src="js/invoices.js?v=20261226-stock2"></script>
 <script src="js/preparation-documents.js"></script>
 <script src="js/preparation-descriptions.js?v=20261226-vmvt2"></script>
 <script src="js/preparation-open-registry.js"></script>
@@ -640,12 +651,12 @@
 <script src="js/vmvt-bundle.js"></script>
 <script src="js/upd-api-documents.js?v=20261226-vmvt2"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261226-vmvt2"></script>
-<script src="js/opened-vials.js?v=20261225a"></script>
-<script src="js/medicine-ledgers.js?v=20261226a"></script>
+<script src="js/opened-vials.js?v=20261226-individual1"></script>
+<script src="js/medicine-ledgers.js?v=20261226-cost1"></script>
 <script src="js/registry-reconcile.js?v=20261225c"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
-<script src="js/treatments.js?v=20261225a"></script>
+<script src="js/treatments.js?v=20261226-cost1"></script>
 <script src="js/settings-backup.js?v=20261226reset1"></script>
 <script src="js/narcotics.js?v=20261225a"></script>
 <script src="js/annual-report.js?v=20261225a"></script>
@@ -656,3 +667,4 @@
 <script src="js/auto-backup.js"></script>
 </body>
 </html>
+
