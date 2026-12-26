@@ -1103,6 +1103,30 @@
     }
   }
 
+  // A reset must begin/end with a verified current snapshot, not an unsynced local deletion.
+  window.vetVerifyAccountingSync = async function () {
+    const user = activeUser;
+    if (!user || !navigator.onLine || running) throw new Error("Prisijunkite prie debesies ir palaukite sinchronizavimo pabaigos.");
+    const keys = ["vet_vaistai_v1", "vet_gydymai_v1", "vet_narkotiniai_v1"];
+    const check = () => {
+      if (activeUser?.id !== user.id || running || getQueue().some(x => keys.includes(x.table)) ||
+          getUserConflicts(user.id).some(x => keys.includes(x.store_key))) {
+        throw new Error("Apskaitos sinchronizavimas nebaigtas arba yra konfliktų.");
+      }
+    };
+    check();
+    for (const key of keys) {
+      const result = await fetchLatestRemoteMeta(user.id, key);
+      check();
+      if (result.unsupported) throw new Error("Negalima patikrinti debesies versijos.");
+      const value = readLocalStore(key);
+      const meta = getUserMeta(user.id)[key];
+      if (value === null || (result.data
+          ? meta?.syncedId !== result.data.id || meta.syncedHash !== quickHash(value)
+          : !isEmptyStore(key, value))) throw new Error("Vietiniai ir debesies duomenys nesutampa. Sinchronizuokite dar kartą.");
+    }
+    check();
+  };
   window.vetSyncNow = () => syncNow(true);
   window.vetSyncConflicts = () => activeUser ? getUserConflicts(activeUser.id) : [];
   window.vetResolveSyncConflict = (conflictId, choice, options) => resolveConflict(conflictId, choice, options);
