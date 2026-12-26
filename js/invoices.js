@@ -273,9 +273,9 @@ function invoiceStockDefaults(name,rawUnit,card){
   const pk=parsePack(name), count=String(name).match(/\bN\s*(\d+)\b/i);
   const u=String(rawUnit||"").trim().toLowerCase();
   const integral=/intram|švirkšt|svirkst|tablet|kapsul|bolius/i.test(name);
-  if(isPieceUnit(u)&&count){
+  if((isPieceUnit(u)||/^(tab\.?|tablet[ėe]s?|švirkštai|švirkštas)$/i.test(u))&&count){
     const n=Number(count[1]);
-    return {pack_size:n,pack_unit:"vnt",stock_factor:n,container_size:pk.size,container_unit:pk.unit};
+    return {pack_size:n,pack_unit:"vnt",stock_factor:/^(tab\.?|tablet[ėe]s?|švirkšt|svirkst)/i.test(u)?1:n,container_size:pk.size,container_unit:pk.unit};
   }
   if(isPieceUnit(u)&&integral){
     return {pack_size:1,pack_unit:"vnt",stock_factor:1,container_size:pk.size,container_unit:pk.unit};
@@ -311,7 +311,7 @@ function invoiceRegSelect(line,row,snapshot,manual=false){
   const f=invoiceRegFields(row);
   if(nk(row.status)!=="galioja"||!f.rxStatus||!f.pharmaGroup)return "Registracija, grupė arba receptinis statusas nepatvirtintas."
   // Preserve controlled drug categories until separately reconciled.
-  const protectedKind=[target.card?.rxStatus,target.card?.kind].find(k=>k==="narkotinis"||k==="psichotropinis");
+  const protectedKind=[target.card?.rxStatus,target.card?.kind,line._controlledSelection?.id===row.id?line._controlledSelection.kind:""].find(k=>k==="narkotinis"||k==="psichotropinis");
   const kind=protectedKind||syncLegacyKindFromClassification(f.pharmaGroup,f.rxStatus,line.kind);
   line._registry={row,alias:invoiceRegAlias(line,draft.supplier_id),signature:invoiceRegSignature(row),checkedAt:snapshot.fetchedAt,source:snapshot.source};
   line._regManual=null;line._manualFields=null;line.kind=kind;line.kind_src="VMVT";invoiceNormalizePackage(line);
@@ -352,7 +352,7 @@ function invoiceRegistryDraw(line){
         const panel=el("div"),select=el("select");
         select.appendChild(el("option","— pasirink statusą —")).value="";
         for(const v of RX_STATUSES.filter(v=>["narkotinis","psichotropinis"].includes(v.id)))select.appendChild(el("option",v.label)).value=v.id;
-        const apply=el("button","Patvirtinti statusą","sec");apply.type="button";apply.onclick=()=>{if(!select.value||!confirm("Patvirtink pagal oficialų preparato aprašą."))return;line.kind=select.value;invoiceRegistryDraw(line);checks();};
+        const apply=el("button","Patvirtinti statusą","sec");apply.type="button";apply.onclick=()=>{if(!select.value||!confirm("Patvirtink pagal oficialų preparato aprašą."))return;line.kind=select.value;line._controlledSelection={id:r.id,kind:select.value};invoiceRegistryDraw(line);checks();};
         panel.appendChild(select);panel.appendChild(apply);box.appendChild(panel);special.disabled=true;
       };box.appendChild(special);
     }

@@ -38,4 +38,5 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/invoice-vmvt-browser.test.cjs
+      - run: node tests/invoice-reader-browser.test.cjs
 
