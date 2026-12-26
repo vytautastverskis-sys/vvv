@@ -23,6 +23,7 @@ jobs:
           node --version
           node tests/registry-catalog.test.cjs
           node tests/registry-catalog-import.test.cjs
+          node tests/registry-catalog-online.test.cjs
           node tests/vmvt-open-registry.test.cjs
           node tests/preparation-open-registry.test.cjs
           node tests/preparation-descriptions.test.cjs

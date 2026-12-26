@@ -108,62 +108,30 @@ ctx.indexedDB = {
   assert.equal(directHit.atcvet, "QJ01RA01");
   assert.equal(directHit.holder, "TEST PHARMA");
 
-  // 2. Direct fetch fails (e.g. CORS/network) -> falls back to Edge Function catalog-page
-  const p1 = Array.from({ length: 500 }, (_, i) => mkPageRow(i + 1, i === 0 ? "ENROTRON EDGE" : undefined));
-  const p2 = Array.from({ length: 500 }, (_, i) => mkPageRow(i + 501));
-  const p3 = [mkPageRow(1001, "PENSTREP EDGE")];
-  const progressLog = [];
-  const edgeMeta = await api.refreshOnline({
-    fetchFn: async () => { throw new TypeError("Failed to fetch (CORS)"); },
-    invokeFn: async ({ type, page }) => {
-      assert.equal(type, "catalog-page");
-      const data = page === 1 ? p1 : page === 2 ? p2 : p3;
-      return { version: 1, source: "https://data.gov.lt/datasets/5343/", license: "CC BY 4.0", page, data, next: data.length === 500 };
-    },
-    progress: (n) => progressLog.push(n)
+  // Exact official JSON via authenticated Edge Function, no pagination.
+  const edgeRaw=Array.from({length:1001},(_,i)=>mkRaw(i+1,i===0?"ENROTRON EDGE":undefined));
+  const progressLog=[];
+  const edgeMeta=await api.refreshOnline({
+    fetchFn:async()=>{throw new TypeError("CORS");},
+    invokeFn:async(body)=>{assert.equal(body.type,"catalog-full");return {_data:edgeRaw};},
+    progress:n=>progressLog.push(n)
   });
-  assert.equal(edgeMeta.method, "edge");
-  assert.equal(edgeMeta.count, 1001);
-  assert.deepEqual(progressLog, [500, 1000, 1001]);
-  assert.equal(writes, 2);
-  const edgeHit = (await api.lookup("ENROTRON EDGE")).data[0];
-  assert.equal(edgeHit.atcvet, "QJ01MA90");
-  assert.equal(edgeHit.ingredients, "Enrofloksacinas");
-  assert.equal(edgeHit.holder, "EDGE PHARMA");
-
-  // 3. Both paths fail -> rejects AND preserves previous IndexedDB snapshot untouched
-  await assert.rejects(
-    api.refreshOnline({
-      fetchFn: async () => { throw Error("offline"); },
-      invokeFn: async () => { throw Error("edge offline"); }
-    }),
-    /edge offline/
-  );
-  assert.equal(writes, 2);
-  assert.equal((await api.lookup("ENROTRON EDGE")).total, 1);
-
-  // 4. Unexpectedly shrunken online response -> rejects AND preserves previous IndexedDB snapshot
-  await assert.rejects(
-    api.refreshOnline({
-      fetchFn: async () => { throw Error("cors"); },
-      invokeFn: async () => ({ version: 1, source: "https://data.gov.lt/datasets/5343/", license: "CC BY 4.0", page: 1, data: [mkPageRow(1)], next: false })
-    }),
-    /sumažėjo/
-  );
-  assert.equal(writes, 2);
-  assert.equal((await api.lookup("ENROTRON EDGE")).total, 1);
-
-  // A stale or incomplete server deployment must never overwrite the complete catalogue.
-  const incomplete = p1.map(({species,...row})=>row);
+  assert.equal(edgeMeta.method,"edge");assert.equal(edgeMeta.count,1001);
+  assert.deepEqual(progressLog,[1001]);assert.equal(writes,2);
+  assert.equal((await api.lookup("ENROTRON EDGE")).total,1);
   await assert.rejects(api.refreshOnline({
-    fetchFn:async()=>{throw Error("cors");},
-    invokeFn:async({page})=>{
-      const data=page===1?incomplete:page===2?p2:p3;
-      return {version:1,source:"https://data.gov.lt/datasets/5343/",license:"CC BY 4.0",page,data,next:data.length===500};
-    }
-  }),/nepilnus/);
+    fetchFn:async()=>{throw Error("offline");},
+    invokeFn:async()=>{throw Error("Open data HTTP 500");}
+  }),/Open data HTTP 500/);
+  await assert.rejects(api.refreshOnline({
+    invokeFn:async()=>({_data:edgeRaw.slice(0,20)})
+  }),/nepilnas/);
+  const bad={...edgeRaw[0]};delete bad.islauka;
+  await assert.rejects(api.refreshOnline({
+    invokeFn:async()=>({_data:[bad,...edgeRaw.slice(1)]})
+  }),/eilutė/);
   assert.equal(writes,2);
-  assert.equal((await api.lookup("ENROTRON EDGE")).data[0].species,"Galvijas");
+  assert.equal((await api.lookup("ENROTRON EDGE")).total,1);
 
   const now=Date.now(),day=86400000,hour=3600000;
   const snapshot=age=>({records:[{}],fetchedAt:new Date(now-age).toISOString()});

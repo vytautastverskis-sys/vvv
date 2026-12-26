@@ -149,9 +149,10 @@
         return {...meta,method:"direct"};
       }
       if(typeof invokeFn==="function"){
-        const snapshot=await collect(invokeFn,progress);
-        if(snapshot.records.length<1000)throw Error("Katalogas netikėtai sumažėjo arba nepilnas");
-        if(snapshot.records.some(row=>!SOURCE_FIELDS.every(k=>Object.hasOwn(row,k))))throw Error("Serveris grąžino nepilnus katalogo laukus");
+        // Server downloads the exact same public JSON, not a paginated reconstruction.
+        const payload=await invokeFn({type:"catalog-full"});
+        const snapshot=parsePublicJson(JSON.stringify(payload));
+        progress?.(snapshot.records.length);
         const meta=await storeSnapshot(snapshot);
         return {...meta,method:"edge"};
       }
@@ -252,13 +253,15 @@
         if(typeof root.dispatchEvent==="function"&&typeof root.Event==="function"){
           root.dispatchEvent(new root.Event("vet-registry-catalog-updated"));
         }
-      }catch{
+      }catch(err){
+        const detail=String(err?.prepDiagnostic||err?.message||"").match(/Open data HTTP \d{3}|Open data connection failed|Supabase HTTP \d{3}|Sign in required|reikia prisijungti|Pirmiausia prisijunk prie Supabase|netinkam[^.]{0,80}|nepiln[^.]{0,80}/i)?.[0];
+        const why=detail?" ("+detail+")":"";
         let saved=null;
         try{saved=await read();}catch{}
         if(saved?.records?.length){
-          note("Nepavyko atnaujinti internetu — toliau naudojamas anksčiau išsaugotas katalogas ("+saved.records.length+" įrašų · "+new Date(saved.fetchedAt).toLocaleString("lt-LT")+").");
+          note("Nepavyko atnaujinti internetu"+why+" — toliau naudojamas anksčiau išsaugotas katalogas ("+saved.records.length+" įrašų · "+new Date(saved.fetchedAt).toLocaleString("lt-LT")+").");
         }else{
-          note("Nepavyko atsiųsti katalogo internetu. Galite įkelti oficialų JSON failą rankiniu būdu.");
+          note("Nepavyko atsiųsti katalogo internetu"+why+". Galite įkelti oficialų JSON failą rankiniu būdu.");
         }
       }finally{
         onlineBtn.disabled=button.disabled=fileInput.disabled=false;

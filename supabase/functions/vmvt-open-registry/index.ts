@@ -27,6 +27,36 @@ async function publicJson(url:string){
   if(buffer.byteLength>2*1024*1024)throw Error("Open data response too large");
   return JSON.parse(new TextDecoder().decode(buffer));
 }
+// Same official full JSON as the manual download; bounded and read-only.
+async function fullCatalog(){
+  const limit=8*1024*1024;
+  let response:Response;
+  try{
+    response=await fetch(SOURCE+"/:format/json",{
+      headers:{Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(25000)
+    });
+  }catch{throw Error("Open data connection failed");}
+  if(!response.ok)throw Error("Open data HTTP "+response.status);
+  if(Number(response.headers.get("content-length")||0)>limit)throw Error("Open data response too large");
+  const reader=response.body?.getReader();
+  if(!reader)throw Error("Invalid open data response");
+  const chunks:Uint8Array[]=[];let size=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.length;
+      if(size>limit){await reader.cancel();throw Error("Open data response too large");}
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock();}
+  const raw=new Uint8Array(size);let offset=0;
+  for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.length;}
+  let payload;
+  try{payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw));}catch{throw Error("Invalid open data response");}
+  if(!Array.isArray(payload?._data)||payload._data.length<1000||payload._data.length>10000)throw Error("Invalid open data response");
+  return raw;
+}
 function validRow(r:Row){return r&&ID.test(txt(r.med_id))&&REV.test(txt(r._revision))&&txt(r.medikamento_pavadinimas)&&txt(r.med_registracijos_numeris);}
 async function rows(query:string):Promise<Row[]>{
   const payload=await publicJson(SOURCE+"?"+query+"&format(json)");
@@ -153,6 +183,10 @@ Deno.serve(async req=>{
       // No user-supplied name in the upstream URL: truly case-insensitive
       // matching and typo suggestions against a bounded public metadata index.
       return reply(200,await indexSearch(q,page));
+    }
+    if(type==="catalog-full"){
+      const raw=await fullCatalog();
+      return new Response(raw,{headers:{...headers,"Content-Type":"application/json","X-Content-Type-Options":"nosniff"}});
     }
     if(type==="catalog-page"){
       const page=Number(body.page);
@@ -301,7 +335,7 @@ Deno.serve(async req=>{
     const detail=e instanceof Error?e.message:"";
     if(detail==="UPD medicine not found")return reply(404,{error:detail});
     if(detail==="UPD rate limited")return reply(429,{error:detail});
-    return reply(502,{error:/^(Open data HTTP \d{3}|Open data response too large|Invalid open data response|Registry identity not uniquely found|UPD HTTP \d{3}|UPD response too large|Invalid UPD response|R2 configuration unavailable|R2 (write|verification|PDF metadata write|metadata read|PDF read) failed|Invalid saved PDF metadata)$/.test(detail)?detail:"Registry request failed"});
+    return reply(502,{error:/^(Open data HTTP \d{3}|Open data response too large|Open data connection failed|Invalid open data response|Registry identity not uniquely found|UPD HTTP \d{3}|UPD response too large|Invalid UPD response|R2 configuration unavailable|R2 (write|verification|PDF metadata write|metadata read|PDF read) failed|Invalid saved PDF metadata)$/.test(detail)?detail:"Registry request failed"});
   }
 });
 

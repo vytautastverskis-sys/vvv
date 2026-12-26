@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),{stripTypeScriptTypes}=require("node:module"),crypto=require("node:crypto").webcrypto;
 const source=fs.readFileSync(require("node:path").join(__dirname,"../supabase/functions/vmvt-open-registry/index.ts"),"utf8").replace(/^import .*;$/gm,"");
-let handle, authenticated=true, objects=new Map(), forceWriteFailure=false,lastQuery="",rejectCard=false,indexReads=0;
+let handle, authenticated=true, objects=new Map(), forceWriteFailure=false,lastQuery="",rejectCard=false,indexReads=0,fullFailure=false;
 const row={_id:"2073bb6b-c6ff-49e5-923d-2b64909ab1da",med_id:"600000096472",_revision:"3bb75d42-a7cd-4cfc-a237-989807b21411",medikamento_pavadinimas:"Shotapen",med_registracijos_numeris:"LT/2/02/1393 001-003",islauka:"Galvijas – 49 dienos, pienas 5 dienos",gyvunu_rusys:"Galvijas",naudojimo_budas:"Leisti į raumenis",pakuociu_id:"LT/2/02/1393/001",pakuociu_pavadinimai:"50 ml"};
 const prefix="https://"+"a".repeat(32)+".eu.r2.cloudflarestorage.com/vet-registry/";
 const env={R2_ENDPOINT:prefix.split("/vet-registry")[0],R2_REGISTRY_ACCESS_KEY_ID:"example",R2_REGISTRY_SECRET_ACCESS_KEY:"example"};
@@ -8,6 +8,10 @@ const ctx=vm.createContext({Deno:{serve:f=>handle=f,env:{get:k=>env[k]}},createC
   if(typeof req==="string"){
     assert.ok(req.startsWith("https://get.data.gov.lt/"));assert.doesNotMatch(req,/%2f/i);
     lastQuery=decodeURIComponent(req);
+    if(lastQuery.endsWith("/:format/json")){
+      if(fullFailure)return new Response(null,{status:500});
+      return Response.json({_data:Array.from({length:1001},(_,i)=>({...row,med_id:String(600000000000+i)}))});
+    }
     if(lastQuery.includes("sort(_id)")){
       assert.match(lastQuery,/vaisto_klasifikacija/);
       assert.match(lastQuery,/pakuociu_kiekiai/);
@@ -35,6 +39,9 @@ const request=body=>handle(new Request("https://example.test",{method:"POST",hea
  r=await request({type:"search",q:"600000096472",page:"1"});assert.equal(r.status,200);assert.equal((await r.json()).data[0].id,row.med_id);
  r=await request({type:"search",q:"SHOTAPNE",page:"1"});assert.equal(r.status,200);const suggestion=await r.json();assert.equal(suggestion.approximate,true);assert.equal(suggestion.data[0].id,row.med_id);
  assert.equal(indexReads,1);assert.equal(objects.size,0);
+ r=await request({type:"catalog-full"});assert.equal(r.status,200);assert.equal((await r.json())._data.length,1001);assert.match(lastQuery,/\/:format\/json$/);assert.equal(objects.size,0);
+ fullFailure=true;r=await request({type:"catalog-full"});assert.equal(r.status,502);assert.equal((await r.json()).error,"Open data HTTP 500");fullFailure=false;
+ authenticated=false;r=await request({type:"catalog-full"});assert.equal(r.status,401);authenticated=true;
  r=await request({type:"catalog-page",page:1});assert.equal(r.status,200);const catalog=await r.json();assert.equal(catalog.next,false);assert.equal(catalog.data[0].packIds,row.pakuociu_id);assert.equal(catalog.data[0].legal,"Receptinis");assert.equal(catalog.data[0].form,"Injekcinė suspensija");assert.equal(catalog.data[0].islauka,undefined);assert.equal(objects.size,0);
  r=await request({type:"catalog-page",page:21});assert.equal(r.status,400);
  authenticated=false;r=await request({type:"catalog-page",page:1});assert.equal(r.status,401);authenticated=true;

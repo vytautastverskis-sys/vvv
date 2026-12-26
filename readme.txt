@@ -450,3 +450,9 @@ Darbo perdavimas kitam DI
 
 2026-12-25 — Flakonų logikos saugos patikra (įgyvendinta).
 Žr. kontekstas.md naujausią įrašą. Nežinomi / nesuderinti likučiai nebesiūlomi, išsaugotos galiojimo ribos nepratęsiamos; nurašymo ir narkotinio taisymo eiga patikrinta vietiniais sintetiniais bandymais. Dar reikia: realus bandymas telefone ir kompiuteryje, saugus faktinis nesuderintų partijų inventorizacijos dialogas, išsamus pakuotės dydžių ir vienetų iš sąskaitų suderinimas, dozavimo skaičiuoklės atrankos taisyklių patikra. Skirtingų flakonų istorijų konfliktą kol kas reikia spręsti peržiūrėjus abi JSON versijas; bendro kiekio sujungimas išjungtas. Neautomatiškai nustatyti galiojimo terminai ir teisinių aktų atitiktis tikrinami atskirai.
+
+
+2026-12-26 – VMVT originalaus JSON atsisiuntimo patikra
+- Oficialaus failo ir portalo atsisiuntimo adresai iš GitHub Actions serverio grąžino HTTP 500 (run 51924235590). Tai nėra importo ar apskaitos klaida.
+- Dabar prisijungus prie Supabase `catalog-full` užklausa siunčia tą patį originalų JSON vienu kartu (iki 8 MiB), ne katalogo puslapius. Naršyklė tikrina visus laukus, dublikatus bei įrašų sumažėjimą. Nepavykus išsaugoma ankstesnė kopija, rankinis importas išlieka. PDF ir apskaita nepakeisti.
+- Vietiniai septyni testai praėjo. Tikras atsisiuntimas iš Supabase dar turi būti patikrintas prisijungus; jo sėkmė nepatvirtinta.
