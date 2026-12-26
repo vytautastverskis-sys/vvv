@@ -36,3 +36,5 @@ test("unapproved user never calls EMA",async()=>{const {call,calls}=setup(good,d
 test("updated version rejected without downloading content",async()=>{const {call,calls}=setup();assert.equal((await call({type:"pdf",doc:docId,version:"0",date:"2026-04-30"})).status,409);assert.equal(calls.length,3);});
 test("foreign language and obsolete documents excluded",async()=>{const {call}=setup([good[0],bundle,{resourceType:"Bundle",entry:[{resource:{...d,status:"superseded"}},{resource:{...d,content:[{attachment:{language:"en"}}]}}]}]);assert.equal((await(await call()).json()).documents.length,0);});
 test("non PDF content fails closed",async()=>{const {call}=setup([...good.slice(0,3),{...pdf,content:[{attachment:{...pdf.content[0].attachment,data:btoa("invalid")}}]}]);assert.equal((await call({type:"pdf",doc:docId,version:"1",date:"2026-04-30"})).status,422);});
+
+test("saved LT registration with slash-separated packaging range",async()=>{const {call}=setup();const r=await(await call({registration:"LT/2/01/1219/001-004"})).json();assert.equal(r.ok,true);});

@@ -969,7 +969,20 @@ Griežtos saugumo taisyklės:
     }
     if (token !== renderSeq) return;
 
-    const matchedRow = cardRow || (localRes.data && localRes.data[0]) || null;
+    // A saved leaflet can already contain the official registration number.
+    // Use the entire local catalogue to require a unique exact authorisation match.
+    let emaExactRow = null;
+    const savedRegistration = String(card.leafletData?.registration_number || "");
+    const normalizeEmaReg = root.vetEmaDocuments?.reg;
+    if (!card.preparationDescription?.record && normalizeEmaReg && normalizeEmaReg(savedRegistration) && root.vetRegistryCatalog?.getSnapshot) {
+      try {
+        const snapshot = await root.vetRegistryCatalog.getSnapshot();
+        const matches = (snapshot?.records || []).filter(r => normalizeEmaReg(r.code) === normalizeEmaReg(savedRegistration));
+        if (matches.length === 1 && /^\d{6,15}$/.test(String(matches[0].id))) emaExactRow = matches[0];
+      } catch {}
+    }
+    if (token !== renderSeq) return;
+    const matchedRow = cardRow || emaExactRow || (localRes.data && localRes.data[0]) || null;
     const recId = leafletRecordId(card, matchedRow);
     const savedLeaflet = await getSavedLeaflet(recId);
     if (token !== renderSeq) return;
@@ -1291,12 +1304,16 @@ Griežtos saugumo taisyklės:
     };
 
     // EMA documents are only retrieved for a previously confirmed official product.
-    const emaRecord = card.preparationDescription?.record;
+    const linkedRecord = card.preparationDescription?.record;
+    const emaRecord = linkedRecord || (emaExactRow ? {id: emaExactRow.id, code: emaExactRow.code, name: emaExactRow.name} : null);
     const emaKey = typeof medicineCardKey === "string" ? medicineCardKey : "";
     const emaCurrent = () => token === renderSeq && emaKey && medicineCardKey === emaKey &&
       typeof prepEligible === "function" && prepEligible(root.loadM(), emaKey) &&
-      String(root.loadM().catalog[emaKey]?.preparationDescription?.record?.id || "") === String(emaRecord?.id || "") &&
-      String(root.loadM().catalog[emaKey]?.preparationDescription?.record?.code || "") === String(emaRecord?.code || "");
+      (linkedRecord ?
+        String(root.loadM().catalog[emaKey]?.preparationDescription?.record?.id || "") === String(linkedRecord.id || "") &&
+        String(root.loadM().catalog[emaKey]?.preparationDescription?.record?.code || "") === String(linkedRecord.code || "") :
+        !root.loadM().catalog[emaKey]?.preparationDescription?.record &&
+        String(root.loadM().catalog[emaKey]?.leafletData?.registration_number || "") === savedRegistration);
     if (root.vetEmaDocuments && emaCurrent()) {
       root.vetEmaDocuments.mount(panel, {
         record: emaRecord, isCurrent: emaCurrent,

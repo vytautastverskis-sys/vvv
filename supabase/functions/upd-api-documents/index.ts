@@ -48,7 +48,7 @@ const arr=(v:unknown):Json[]=>Array.isArray(v)?v:[];
 function reg(v:unknown){
   // National marketing authorisation number and its explicitly indicated pack range.
   const s=text(v).trim().toUpperCase().replace(/\s*\/\s*/g,"/");
-  const lt=s.match(/^(LT\/\d+\/\d+\/\d+)(?:\s+\d{3}(?:\s*[-–]\s*\d{3})?)?$/);
+  const lt=s.match(/^(LT\/\d+\/\d+\/\d+)(?:(?:\s+|\/)\d{3}(?:\s*[-–]\s*\d{3})?)?$/);
   if(lt)return lt[1];
   return /^EU\/\d+\/\d+\/\d+(?:\/\d+)?$/.test(s)?s:"";
 }
