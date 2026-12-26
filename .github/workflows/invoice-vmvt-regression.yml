@@ -1,0 +1,29 @@
+name: Invoice VMVT regression
+on:
+  pull_request:
+    paths:
+      - 'js/invoices.js'
+      - 'js/catalog-withdrawal-assist.js'
+      - 'js/upd-api-documents.js'
+      - 'tests/invoice-vmvt-*.test.cjs'
+      - '.github/workflows/invoice-vmvt-regression.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check js/invoices.js
+          node --check js/catalog-withdrawal-assist.js
+          node --check js/upd-api-documents.js
+          node tests/invoice-vmvt-identity.test.cjs
+          node tests/invoice-vmvt-flow.test.cjs
+      - run: npm install --no-save --ignore-scripts playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/invoice-vmvt-browser.test.cjs
