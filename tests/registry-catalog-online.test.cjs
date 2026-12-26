@@ -51,7 +51,7 @@ const mkPageRow = (n, name) => ({
   atcvet: n === 1 ? "QJ01MA90" : "QJ01XX01",
   ingredients: "Enrofloksacinas",
   registrationDate: "2025-05-01",
-  holder: "EDGE PHARMA"
+  holder: "EDGE PHARMA", species:"Galvijas", indications:"TEST", routes:"Į raumenis", withdrawalText:"TEST", country:"Lietuva",countryCode:"LT"
 });
 
 let stored = null;
@@ -152,6 +152,28 @@ ctx.indexedDB = {
   );
   assert.equal(writes, 2);
   assert.equal((await api.lookup("ENROTRON EDGE")).total, 1);
+
+  // A stale or incomplete server deployment must never overwrite the complete catalogue.
+  const incomplete = p1.map(({species,...row})=>row);
+  await assert.rejects(api.refreshOnline({
+    fetchFn:async()=>{throw Error("cors");},
+    invokeFn:async({page})=>{
+      const data=page===1?incomplete:page===2?p2:p3;
+      return {version:1,source:"https://data.gov.lt/datasets/5343/",license:"CC BY 4.0",page,data,next:data.length===500};
+    }
+  }),/nepilnus/);
+  assert.equal(writes,2);
+  assert.equal((await api.lookup("ENROTRON EDGE")).data[0].species,"Galvijas");
+
+  const now=Date.now(),day=86400000,hour=3600000;
+  const snapshot=age=>({records:[{}],fetchedAt:new Date(now-age).toISOString()});
+  assert.equal(api.shouldAutoRefresh(null,now,-Infinity),true);
+  assert.equal(api.shouldAutoRefresh(snapshot(day-1),now,-Infinity),false);
+  assert.equal(api.shouldAutoRefresh(snapshot(day),now,-Infinity),true);
+  assert.equal(api.shouldAutoRefresh(snapshot(day),now,now-hour+1),false);
+  assert.equal(api.shouldAutoRefresh(snapshot(day),now,now-hour),true);
+  assert.equal(api.shouldAutoRefresh(null,now,-Infinity,false,true),false);
+  assert.equal(api.shouldAutoRefresh(null,now,-Infinity,true,false),false);
 
   // 5. UI button and Edge Function optional fields check
   const html = fs.readFileSync(path.join(root, "vetas3.html"), "utf8");
