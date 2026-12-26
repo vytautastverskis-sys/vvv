@@ -1,0 +1,31 @@
+name: Probe official VMVT JSON download
+on:
+  push:
+    branches: [work/vmvt-json-download-probe-20261226]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch exact public JSON and portal download link
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json
+          urls = [
+            'https://get.data.gov.lt/datasets/gov/vmvt/medikamentai/Medikamentas/:format/json',
+            'https://data.gov.lt/datasets/5343/versions/4473/dynamic-resource/medikamentai/json/download/',
+          ]
+          for url in urls:
+            try:
+              with urllib.request.urlopen(urllib.request.Request(url, headers={'Accept':'application/json'}), timeout=35) as res:
+                raw = res.read(8*1024*1024+1)
+                print('URL', url, 'HTTP', res.status, 'final', res.url, 'bytes',len(raw), 'CORS',res.headers.get('Access-Control-Allow-Origin'), flush=True)
+                payload = json.loads(raw)
+                rows = payload.get('_data', [])
+                print('rows',len(rows),'fields',sorted(rows[0]) if rows else [],flush=True)
+            except Exception as e:
+              print('URL',url,'error',type(e).__name__,str(e),flush=True)
+          PY
