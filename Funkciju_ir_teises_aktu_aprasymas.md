@@ -181,3 +181,71 @@ Antraštė: teikėjo pavadinimas / vardas, pavardė, įmonės kodas, telefonas; 
 | Data | Aktas | Rezultatas | Veikia funkcijas | Kitas veiksmas |
 |---|---|---|---|---|
 | 2026-12-27 | B1-457, suvestinė nuo 2024-11-14 (pateiktas failas) | Perskaityti punktai 20–28, 29–40, 43.9, 46–48, Nurodymai 3–4. Naujesnė redakcija nepatikrinta. | Vaistų, biocidų žurnalai, PDF archyvas, perdavimas laikytojui, metinė ataskaita | Gauti 6 priedo formą; patikrinti redakciją e-tar.lt |
+
+
+## 2026-12-27 — SAM V-1099 (V-753 pakeitimas) pagal pateiktą dokumentą
+
+**Šaltinis.** [teisine_baze/V-1099_V-753_pakeitimas_projektas_2026-11-19.docx](teisine_baze/V-1099_V-753_pakeitimas_projektas_2026-11-19.docx) (failas „V_753_proj_2026_11_19_RED“; tekste: 2026-12-01 Nr. V-1099, SAM Linas Kukuraitis). Tai **projekto redakcijos failas**, ne oficiali TAR publikacija. Galutinis TAR tekstas ir galiojanti V-753 suvestinė **nepatikrinti**; dokumente nėra V-753 III ir IV skyrių, todėl jų turinio nežinome.
+
+> **Neatitikimas dėl įsigaliojimo.** Dokumento 2 punktas: įsakymas įsigalioja **2027 m. kovo 1 d.** Ankstesni projekto užrašai rėmėsi TAR nuoroda „2027-01-01“. Prieš planuojant diegimo datą patikrinti oficialiame TAR (2026-19036).
+
+### Teisiniai reikalavimai (iš V-1099 teksto)
+
+| Punktas | Reikalavimas | Veikia |
+|---|---|---|
+| 1.2.3 (2.11) | **Narkotinis veterinarinis vaistas** – kurio sudėtyje yra medžiagų iš II sąrašo (SAM 2000-01-06 įsakymas Nr. 5) | Klasifikavimas |
+| 1.2.4 (2.21) | **Psichotropinis veterinarinis vaistas** – kurio sudėtyje yra medžiagų iš III sąrašo | Klasifikavimas |
+| 1.2.5 (2.4) | Kitos sąvokos – pagal įstatymus ir B1-200 taisykles | – |
+| 1.2.6 (21) | Paslaugų teikėjai ir laikytojai, turintys darbuotoją veterinarijos gydytoją, narkotinius ir psichotropinius veterinarinius vaistus įsigyja pagal veterinarijos ir veterinarinės farmacijos teisės aktus | Užpajamavimas |
+| 1.2.6 (22) | Laikymui, atsargų dydžiui ir apskaitai taikomi Aprašo III ir IV skyriai (mutatis mutandis). Laikymas ir apskaita turi leisti **atskirti** narkotinius / psichotropinius **veterinarinius vaistus** nuo **vaistinių preparatų**, įsigytų veterinarijos tikslams pagal 3 p. | Sandėlis, žurnalai, VET žyma |
+| 1.2.7 (3) | Veterinariniuose receptuose **draudžiama išrašyti narkotinių vaistinių preparatų**; psichotropinius galima. Gydytojas gali skirti ir naudoti narkotinius / psichotropinius vaistinius preparatus, įsigytus vaistinėje pagal paties gydytojo išrašytą paraišką | Receptai, paraiškos, perdavimas laikytojui |
+| 1.2.9 | Naujas **1 priedas** – narkotinių vaistinių preparatų ir narkotinių veterinarinių vaistų apskaitos žurnalas | Narkotikų žurnalas |
+| 1.2.10 | Naujas **2 priedas** – ketvirčio apyvartos ataskaita (II sąrašo vaistai ir veterinariniai vaistai) | Ketvirčio ataskaita |
+| 2 | Įsigalioja **2027-03-01** (žr. neatitikimą aukščiau) | Visi |
+
+### 1 priedas – žurnalo forma
+
+Lapo viršus: konkretus pavadinimas, stiprumas, farmacinė forma, dozuočių kiekis; **žyma „VET“, kai taikoma**; **matavimo vienetas – dozuotė** (tabletė, kapsulė, ampulė ar kt.).
+
+| Skiltis | Turinys |
+|---|---|
+| 1–6 (gavimas) | gavimo data; tiekėjo pavadinimas; dokumentas (pavadinimas, numeris, data); gautas kiekis; tinkamumo vartoti laikas; serija |
+| 7–9 (sunaudojimas) | sunaudojimo data; sunaudotas kiekis; gyvūno registracijos numeris gydomų gyvūnų registracijos žurnale |
+| 10 | likutis |
+| 11 | veterinarijos gydytojo vardas, pavardė, parašas (popieriniame; gali būti asmeninis spaudas) |
+
+Pastabos: atskiras lapas kiekvienam konkrečiam pavadinimui **ir** atskirai skirtingai farmacinei formai ar stiprumui; VET žyma kiekvieno narkotinio veterinarinio vaisto lape; **gautas, sunaudotas kiekis ir likutis nurodomi dozuotėmis**.
+
+### 2 priedas – ketvirčio apyvartos ataskaita
+
+Adresatas: Valstybinė vaistų kontrolės tarnyba prie SAM. Antraštė: „20__ m. __ ketv. vaistinių preparatų ir veterinarinių vaistų, kurių sudėtyje yra II sąrašo narkotinių ir (ar) psichotropinių medžiagų, apyvartos ataskaita“, data ir numeris, teikėjo / laikytojo duomenys, užpildžiusio asmens pareigos, parašas, vardas, pavardė.
+
+| Stulpelis | Turinys |
+|---|---|
+| 1 | Konkretus pavadinimas, farmacinė forma, stiprumas, **išorinė pakuotė (jei jos nėra – vidinė)** |
+| 2 | Likutis ketvirčio 1 d. |
+| 3 | Apyvarta: gauta iš **vaistinių** (vaistinės pavadinimas, kiekis) |
+| 4 | Apyvarta: gauta iš **veterinarinių vaistų didmeninės prekybos licencijų turėtojų** (pavadinimas, kiekis) |
+| 5 | **Išduotas gydyti** kiekis |
+| 6 | **Nurašytas** kiekis |
+| 7 | Likutis kito ketvirčio 1 d. |
+
+Pastabos: kiekiai nurodomi **išorinėmis pakuotėmis**, jei jų nėra – vidinėmis; prie veterinarinio vaisto būtina žyma „VET“.
+
+### Išvados programai (palyginus su dabartiniu kodu)
+- [js/narcotics.js](js/narcotics.js) jau naudoja 11 skilčių žurnalą (1–11 tokia pat tvarka kaip naujame 1 priede). Trūksta: **žymos „VET“** lapo viršuje, stiprumo ir farmacinės formos lapo antraštėje, matavimo vieneto **dozuotės** (dabar rodomi sandėlio vienetai), atskiro lapo pagal pavadinimą + formą + stiprumą (PR #10 padėjo pagrindą).
+- Žurnalo **1 priedas (dozuotės)** ir **2 priedas (išorinės pakuotės)** naudoja skirtingus vienetus. Daugiadoziams flakonams reikia taisyklės, kaip ml perskaičiuoti į dozuotes; automatiškai nespėti.
+- Ketvirčio ataskaita: dabartinis juodraštis neturi atskirų „gauta iš vaistinių“ ir „gauta iš didmenininkų“, „išduota gydyti“ ir „nurašyta“ stulpelių; adresatas VVKT (kodas jau mini VVKT).
+- **Narkotinių nerašyti veterinariniuose receptuose** (3 p.). Patikrinti receptų / paraiškų funkcijas, jei jos būtų pridėtos.
+- Psichotropinių žurnalą išlaikyti vaistų žurnale (B1-457 27 p. ir bendra programos logika). Ar V-1099 kuri nors dalis keičia psichotropinių apskaitos tvarką, III–IV skyriuose nematome.
+- Kaip skiriamas **VET** kilmės požymis (veterinarinis vaistas ar žmonėms skirtas vaistinis preparatas) – iš patvirtinto VMVT atitikmens arba rankinio patvirtinimo (nespėti pagal ATCvet).
+
+### Atviri klausimai
+- Galutinis TAR tekstas ir įsigaliojimo data (2027-01-01 ar 2027-03-01).
+- Galiojanti V-753 suvestinė su III–IV skyriais (atsargų dydis, laikymas, patvirtinimai).
+- Kaip konvertuoti ml / flakonus į dozuotes 1 priedui ir į pakuotes 2 priedui.
+- Ar ataskaitą VVKT teikia privatus veterinarijos gydytojas, ir kokiu terminu (kiti teisės aktai, ne V-1099).
+
+| Data | Aktas | Rezultatas | Veikia funkcijas | Kitas veiksmas |
+|---|---|---|---|---|
+| 2026-12-27 | SAM V-1099 (V-753 pakeitimas), pateiktas projekto failas | Perskaitytas visas tekstas, 1 ir 2 priedų formos. Įsigaliojimas 2027-03-01 (neatitinka ankstesnio 2027-01-01). | Narkotikų žurnalas, ketvirčio ataskaita, VET žyma, klasifikavimas | Patikrinti galutinį TAR tekstą ir V-753 III–IV skyrius |

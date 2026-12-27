@@ -10,7 +10,7 @@ Sudaryta 2026-12-27. Tikslas: visa programa turi atitikti 2027 m. taikomus reika
 
 | Aktas | Kam svarbus programoje | Būsena | Kas liko |
 |---|---|---|---|
-| SAM įsakymas V-753 su pakeitimu V-1099 (2026-12-01, įsigalioja 2027-01-01; TAR 2026-19036) | Narkotinių ir psichotropinių žurnalas, ketvirčio ataskaita, VET žyma | nepatikrinta | Perskaityti 1 ir 2 priedus, nustatyti naujus laukus |
+| SAM įsakymas V-753 su pakeitimu V-1099 (2026-12-01; TAR 2026-19036). **Projekto faile įsigalioja 2027-03-01**, anksčiau užrašyta 2027-01-01 | Narkotinių ir psichotropinių žurnalas, ketvirčio ataskaita, VET žyma | **patikrinta pagal pateiktą projekto failą** (ne TAR); galutinis tekstas ir V-753 III–IV skyriai nepatikrinti | Patikrinti įsigaliojimo datą TAR; gauti V-753 suvestinę; pritaikyti 1 ir 2 priedus |
 | VMVT B1-457 (suvestinė nuo 2024-11-14, failas AR_2024-11-14.docx) | Vaistų, biocidų žurnalai, PDF archyvas, perdavimas laikytojui (43.9), metinė antimikrobinių ataskaita (46–48) | **patikrinta pagal pateiktą failą** (2026-12-27); naujesnė redakcija nepatikrinta | Žr. Funkciju_ir_teises_aktu_aprasymas.md; 6 priedo stulpeliai perskaityti; gauti oficialų XLSX šabloną |
 | VMVT B1-119 (2024-01-24) | Nuo 2026-01-01 privalomi e. receptai ir paraiškos VVAIS | iš dalies (iš VMVT naujienų) | Paraiškos galiojimas, dienų skaičiavimas, dalinis išdavimas |
 | VMVT B1-201 (vaistų prekybos ir apskaitos taisyklės) | Gavimo ir apskaitos reikalavimai | nepatikrinta | Ar vis dar galioja, kokias nuostatas pakeitė B1-457 |
@@ -27,7 +27,7 @@ Sudaryta 2026-12-27. Tikslas: visa programa turi atitikti 2027 m. taikomus reika
 | # | Sritis | Problema | Failai | Būsena |
 |---|---|---|---|---|
 | 1 | Narkotikai | Suvestinė grupuoja pagal `med_key`, ne visada atskiria vienetus ir sandėlį; faktinis likutis iš anksto prilygintas apskaitiniam | [js/narcotics.js](js/narcotics.js) | neišspręsta |
-| 2 | Narkotikai | Nėra VET žymos žurnale ir ketvirčio ataskaitoje; nėra atskirų „išduota gydyti“ ir „nurašyta“ laukų | js/narcotics.js | neišspręsta |
+| 2 | Narkotikai | Trūksta VET žymos žurnalo lapo viršuje, stiprumo ir formos antraštėje, vieneto „dozuotė“ (1 priedas) ir ketvirčio ataskaitoje atskirų stulpelių: gauta iš vaistinių / iš didmenininkų, išduota gydyti, nurašyta; kiekiai išorinėmis pakuotėmis (2 priedas) | js/narcotics.js | neišspręsta |
 | 3 | Klasifikavimas | Trys receptiškumo statusai ir atskiri požymiai (narkotinis, psichotropinis, tik vet. gydytojui) dar nesaugomi | js/medicine-ledgers.js, vetas3.html | tik peržiūra |
 | 4 | Metinė ataskaita (**skubu: terminas 2027-02-01**) | Skirtingų rūšių kiekiai sudedami į vieną eilutę; nėra „skirta“/„naudota“; trūksta B1-457 48.2 p. rūšių (avys, ožkos, arkliai, antys/žąsys, žuvys, triušiai) – privalomos jau už 2026 m., ataskaita iki 2027-02-01 | [js/annual-report.js](js/annual-report.js) | neišspręsta |
 | 5 | Biocidai | Nuostolis mažina likutį, bet žurnale nerodomas atskiras įrašas | js/medicine-ledgers.js | neišspręsta |
@@ -39,7 +39,7 @@ Sudaryta 2026-12-27. Tikslas: visa programa turi atitikti 2027 m. taikomus reika
 ## 3. Siūloma darbų eilė
 
 1. Gauti oficialius tekstus ir pažymėti 1 skyriaus būsenas.
-2. Narkotikai ir psichotropikai (V-1099 įsigalioja 2027-01-01).
+2. Narkotikai ir psichotropikai (V-1099 įsigalioja 2027-03-01 pagal projekto failą; patikrinti TAR).
 3. Klasifikavimas (3 receptiškumo statusai ir požymiai).
 4. Metinė antimikrobinių ataskaita.
 5. Biocidų ir vaistų žurnalų pataisos.

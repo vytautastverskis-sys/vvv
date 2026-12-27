@@ -605,3 +605,9 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Nepatikrinta: ar yra naujesnė B1-457 redakcija; V-753 su V-1099, B1-119 ir oficialus XLSX šablonas (e-tar.lt ir vmvt.lrv.lt iš kūrimo aplinkos grąžina 403).
 - Artimiausia: metinė ataskaita (terminas 2027-02-01): eilutės pagal preparatą, pakuotę, rūšį, kategoriją, vystymosi etapą; atskiri „paskirta“ ir „sunaudota“; antimikrobinės medžiagos pavadinimas pagal lapelį; xlsx. Po to – narkotikų VET žyma ir oficialios formos po V-1099 teksto gavimo.
 - Kodas šiame įraše nekeistas; testų nepaleista iš naujo, išskyrus anksčiau pažymėtus 5 nepraėjusius (3 dėl aplinkos, 2 neištirti).
+
+
+2026-12-27 – V-1099 projekto failas perskaitytas (kodas nekeistas)
+- teisine_baze/ aplanke išsaugotas V-753 pakeitimo (V-1099) projekto failas. Įsigaliojimas jame 2027-03-01 (ankstesnis užrašas 2027-01-01) – patikrinti TAR.
+- 1 priedas (narkotikų žurnalas): 11 skilčių kaip dabartiniame kode, bet su žyma „VET“, vienetu „dozuotė“, atskiru lapu pagal pavadinimą + formą + stiprumą. 2 priedas (ketvirčio apyvarta VVKT): atskiri stulpeliai gauta iš vaistinių / iš didmenininkų, išduota gydyti, nurašyta; kiekiai išorinėmis pakuotėmis. Veterinariniuose receptuose narkotinių išrašyti draudžiama.
+- Nepatikrinta: galutinis TAR tekstas, V-753 III–IV skyriai, ml → dozuočių ir pakuočių konvertavimas daugiadoziams flakonams.
