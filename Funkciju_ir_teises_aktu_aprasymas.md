@@ -374,15 +374,16 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 - **Testai:** `node --check js/*.js` OK; naujas sintetinis `tests/vvais-paraiska.test.cjs` PASS; visi ankstesni sąskaitų, klasifikavimo, narkotikų ir atliekų testai PASS; bendra rinktinė **37/42 PASS** (tie patys 5 ankstesni nesusiję aplinkos/seni gedimai).
 - **Liko / nepatikrinta:** tiksli galiojimo dienų skaičiavimo taisyklė (įskaitant ar neįskaitant išrašymo dienos); gyvas realaus VVAIS PDF bandymas naršyklėje.
 
-### 2026-12-27 — Mėnesinių PDF žurnalų archyvo ir saugojimo kontrolė (bandomoji šaka `monthly-pdf-archive-2027`, dar nesujungta į `main`)
+### 2026-12-27 — Mėnesinių PDF žurnalų archyvo ir saugojimo kontrolė + testų sutvarkymas (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-menesini-archyva`)
 - **Teisinis pagrindas (perskaityta iš `teisine_baze/`):** VMVT B1-457 4 priedo 3–4 p. (pildant kompiuteriu, kiekvieno mėnesio apskaitos duomenys išsaugomi PDF formatu atskirame aplanke / byloje; gydomų gyvūnų ir biocidų žurnalai saugomi ≥ 3 m., vaistų – ≥ 5 m.), B1-562 43–44 p. (atliekų žurnalas spausdinamas kas mėnesį, pasirašomas ir saugomas ≥ 5 m.), SAM V-753 / V-1099 (narkotikų žurnalas).
 - **Techninė sąžiningumo pastaba:** žiniatinklio naršyklė saugumo sumetimais negali tyliai pati įrašyti PDF failų į kompiuterio aplanką be naudotojo veiksmo, todėl vietoj netikro „automatinio išsaugojimo“ įdiegta patikima **archyvavimo ir duomenų vientisumo kontrolė** (`js/monthly-archive.js`, `db.monthlyArchives` saugomas `STORE_M` ir kopijose):
   - automatiškai tikrina visus 5 žurnalus (gydomų gyvūnų, vaistų, biocidų, medicininių atliekų, narkotikų) pasirinktam ir praėjusiam mėnesiui;
   - kiekvieno mėnesio kiekvienam žurnalui skaičiuoja deterministinį duomenų kontrolinį kodą (`fingerprint`) ir tikslų įrašų skaičių;
   - jei po PDF išsaugojimo patvirtinimo į tą mėnesį įrašomas, pataisomas arba ištrinamas bent vienas įrašas, būsena iškart pasikeičia į **„PASIKEITĖ po PDF – perspausdinti!“**, o viršuje rodomas perspėjimas; pakartotinis patvirtinimas išsaugo ankstesnės versijos istoriją (`revisions[]`);
   - automatiškai apskaičiuoja saugojimo terminus (`3 m.` / `5 m.` nuo mėnesio pabaigos), siūlo vienodus PDF failų pavadinimus, vienu paspaudimu atidaro reikiamo mėnesio žurnalą spausdinimui ir spausdina **Mėnesio PDF archyvo suvestinę (bylos aprašą)** su kontroliniais kodais ir parašo vieta.
-- **Testai:** `node --check js/*.js` OK; naujas `tests/monthly-archive-b1457.test.cjs` PASS; bendra rinktinė **38/43 PASS** (tie patys 5 ankstesni nesusiję aplinkos/seni gedimai).
-- **Liko / nepatikrinta:** gyvas naršyklės bandymas (spausdinimas į PDF aplanką); sujungimas į `main` tik po naudotojo patvirtinimo ir atsarginės šakos sukūrimo.
+- **Testų sutvarkymas:** atnaujinti 2 pasenę testai (`tests/catalog-withdrawal-assist.test.cjs` 14 d. – tikrina patvirtintą VMVT tapatybę; `tests/r2-storage-checks.test.cjs` – priima `?v=...` versijos žymeklius), o gyvas `tests/vmvt-open-registry-live.test.cjs` pažymėtas kaip rankinis (`LIVE_VMVT_TEST=1` arba GitHub `workflow_dispatch`), kad netrukdytų įprastiems atnaujinimams.
+- **Testai:** `node --check js/*.js` OK; **41/43 PASS** (likę 2 – `invoice-reader-browser` ir `invoice-vmvt-browser` – skirti GitHub Actions su `playwright`).
+- **Liko / nepatikrinta:** gyvas naršyklės bandymas (spausdinimas į PDF aplanką).
 
 
 
