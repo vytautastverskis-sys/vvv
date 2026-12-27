@@ -21,6 +21,7 @@ const cv=$("cv"), ctx=cv.getContext("2d");
 function invoiceFileDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open("vet-invoice-files-v1",1);r.onupgradeneeded=()=>r.result.createObjectStore("files",{keyPath:"id"});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function invoiceFilePut(entry){const db=await invoiceFileDb();try{return await new Promise((resolve,reject)=>{const tx=db.transaction("files","readwrite");tx.objectStore("files").put(entry);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
 async function invoiceImageForStorage(file){if(!file||/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name))return file;try{const bmp=await createImageBitmap(file),scale=Math.min(1,2400/Math.max(bmp.width,bmp.height));const c=document.createElement("canvas");c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.84));return new File([blob],file.name.replace(/\.[^.]+$/i,".jpg"),{type:"image/jpeg"});}catch{return file;}}
+async function invoiceCloudPut(file){if(typeof window.prepOpenInvoke!=="function")throw Error("Debesies jungtis nepasiekiama.");const fd=new FormData();fd.append("type","invoice-put");fd.append("file",file,file.name||"saskaita.pdf");const r=await window.prepOpenInvoke(fd);if(!r?.ok||!/^[a-f0-9]{64}$/.test(r.hash))throw Error("Sąskaitos originalo R2 išsaugoti nepavyko.");return r;}
 function redraw(extra){
   if(!inv.bitmap) return; ctx.drawImage(inv.bitmap,0,0,cv.width,cv.height); ctx.fillStyle="#000";
   for(const r of inv.rects) ctx.fillRect(r.x,r.y,r.w,r.h);
@@ -819,7 +820,7 @@ $("commit").onclick = async ()=>{
   const invoiceFileId=`${key(draft.owner)}:${key(draft.number)}:${draft.invoice_date||draft.received_at}`;
   let storedInvoiceFile=null;
   if(inv.file){
-    try{const stored=await invoiceImageForStorage(inv.file);await invoiceFilePut({id:invoiceFileId,name:stored.name,mime:stored.type,blob:stored,storedAt:new Date().toISOString()});storedInvoiceFile={id:invoiceFileId,name:stored.name,mime:stored.type};}
+    try{const stored=await invoiceImageForStorage(inv.file);const cloud=await invoiceCloudPut(stored);await invoiceFilePut({id:invoiceFileId,name:stored.name,mime:stored.type,blob:stored,hash:cloud.hash,storedAt:new Date().toISOString()});storedInvoiceFile={id:invoiceFileId,name:stored.name,mime:stored.type,hash:cloud.hash};}
     catch(e){msg($("invchecks"),"err","Sąskaitos originalo nepavyko išsaugoti; sąskaita neužpajamuota.");return;}
   }
   const db=loadM(), now=new Date().toISOString(); let nb=0,mb=0; const touched=new Set();

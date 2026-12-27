@@ -260,6 +260,27 @@ Deno.serve(async req=>{
       const result=await getUpdCard(data.user.id,id,force);
       return reply(200,result);
     }
+    if(type==="invoice-put"||type==="invoice-get"){
+      const endpoint=(Deno.env.get("R2_ENDPOINT")||"").trim(),accessKeyId=(Deno.env.get("R2_REGISTRY_ACCESS_KEY_ID")||"").trim(),secretAccessKey=(Deno.env.get("R2_REGISTRY_SECRET_ACCESS_KEY")||"").trim();
+      if(!/^https:\/\/[a-f0-9]{32}\.eu\.r2\.cloudflarestorage\.com\/?$/i.test(endpoint)||!accessKeyId||!secretAccessKey)throw Error("R2 configuration unavailable");
+      const r2=new AwsClient({accessKeyId,secretAccessKey,service:"s3",region:"auto",retries:0});
+      const base=endpoint.replace(/\/$/,"")+"/vet-registry/accounts/"+data.user.id+"/invoices/";
+      const send=async(method:string,key:string,payload?:Uint8Array,ct="application/pdf")=>{const signed=await r2.sign(base+key,{method,redirect:"error",...(payload===undefined?{}:{body:payload,headers:{"Content-Type":ct}})});return fetch(signed,{redirect:"error",signal:AbortSignal.timeout(20000)});};
+      if(type==="invoice-put"){
+        if(!file||file.size<5||file.size>MAX_PDF)return reply(400,{error:"Invalid invoice file"});
+        const mime=file.type==="application/pdf"?"application/pdf":file.type==="image/jpeg"?"image/jpeg":file.type==="image/png"?"image/png":"";
+        if(!mime)return reply(400,{error:"Invalid invoice file"});
+        const bytes=new Uint8Array(await file.arrayBuffer()),hash=await digest(bytes),ext=mime==="application/pdf"?"pdf":mime==="image/png"?"png":"jpg";
+        const key=hash+"."+ext,put=await send("PUT",key,bytes,mime);if(!put.ok)throw Error("R2 write failed");
+        const get=await send("GET",key);if(!get.ok||await digest(new Uint8Array(await get.arrayBuffer()))!==hash)throw Error("R2 verification failed");
+        return reply(200,{ok:true,hash,mime,name:file.name.slice(0,180),size:file.size,storedAt:new Date().toISOString()});
+      }
+      const hash=txt(body.hash).toLowerCase(),mime=txt(body.mime),ext=mime==="application/pdf"?"pdf":mime==="image/png"?"png":mime==="image/jpeg"?"jpg":"";
+      if(!HASH.test(hash)||!ext)return reply(400,{error:"Invalid registry request"});
+      const get=await send("GET",hash+"."+ext);if(get.status===404)return reply(404,{error:"Invoice file not yet saved"});if(!get.ok)throw Error("R2 invoice read failed");
+      const bytes=new Uint8Array(await get.arrayBuffer());if(await digest(bytes)!==hash)throw Error("R2 verification failed");
+      return new Response(bytes,{headers:{...headers,"Content-Type":"application/octet-stream","X-Content-Type-Options":"nosniff"}});
+    }
     if(type==="leaflet-put"||type==="leaflet-get"){
       const endpoint=(Deno.env.get("R2_ENDPOINT")||"").trim();
       const accessKeyId=(Deno.env.get("R2_REGISTRY_ACCESS_KEY_ID")||"").trim();
