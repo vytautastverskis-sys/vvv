@@ -80,7 +80,7 @@ Griežtos saugumo taisyklės:
 2. "vet_only": true TIK jei dokumente aiškiai parašyta "tik veterinarijos gydytojui" / "naudoti tik veterinarijos gydytojui" (negalima perduoti laikytojui).
 3. "shelf_life_after_opening_unit": tik "hours", "days", "immediate" (sunaudoti nedelsiant), "none" (papildomas terminas netaikomas) arba null (nežinoma). Jei nežinoma, "shelf_life_after_opening_value" palik null.
 4. "rules[].duration": skaičius (pvz. 28, 72 arba 0), TIK jei dokumente aiškiai nurodytas skaičius (0 rašyk TIK kai aiškiai parašyta "0 parų" arba "0 val.").
-5. Jei vaistas DRAUDŽIAMAS melžiamoms karvėms / pienui / maistiniams gyvūnams, arba trukmė neaiški / nurodyta tik melžimais – rašyk "duration": null ir "prohibited": true (jei draudžiama), o paaiškinimą į "note". NIEKADA nepaversk draudimo ar nežinomos reikšmės nuliu!
+5. Jei vaistas DRAUDŽIAMAS tam tikrai rūšiai ar produkcijai (pvz. „Negalima naudoti arkliams, kurių mėsa ir pienas skirtas žmonių maistui“ arba „draudžiama melžiamoms karvėms“) – sukurk atskirą eilutę kiekvienai paminėtai produkcijai (pvz. Mėsa ir Pienas) su "duration": null, "prohibited": true, "condition": "", o tikslų draudimo tekstą rašyk į "note". Jei trukmė neaiški arba nurodyta tik melžimais – rašyk "duration": null ir paaiškinimą į "note". NIEKADA nepaversk draudimo ar nežinomos reikšmės nuliu!
 6. "rules[].unit": tik "days" arba "hours". Jei dokumente matavimo vienetas nenurodytas, "unit" palik "" ir "duration" palik null.
 7. Kiekvienai rūšies + vartojimo būdo + produkcijos (mėsa, pienas, kiaušiniai ir pan.) kombinacijai – atskira eilutė. Nesujunk skirtingų rūšių, būdų ar produkcijos į vieną eilutę. "rules[].route" negali būti tuščias: jei išlaukų skyriuje vartojimo būdas neminimas (išlauka nesiskiria pagal būdą), priskirk tą pačią išlauką kiekvienam tos rūšies vartojimo būdui iš dozavimo skyriaus ("dosing_rules[].route" arba "routes") kaip atskiras eilutes; jei išlauka skiriasi pagal būdą, nurodyk kiekvienam būdui tik jo išlauką.
 8. "rules[].condition": jei išlauka taikoma tik tam tikromis sąlygomis (pvz. tik tam tikra dozė, amžius, laktacijos tarpsnis), trumpai aprašyk sąlygą; jei besąlyginė – "".
@@ -415,12 +415,12 @@ Griežtos saugumo taisyklės:
           sourceReference: "DI nuskaitymas iš PDF / lapelio",
           registryStatus: status,
           registryNote: prohibited
-            ? (noteText || "Tikrinti: apraše minimas draudimas (ne nulis!)")
+            ? (noteText || condition || "Tikrinti: apraše minimas draudimas maistiniams gyvūnams (ne nulis!)")
             : status === "unknown" && numberOk && !unitExplicit
               ? (noteText || "Nenurodytas matavimo vienetas – tikrinti PDF")
               : (noteText || (!explicitRoute && targetRoutes.length > 1 ? "Priskirta visiems rūšies leidimo būdams – patikrink" : "Nuskaityta iš PDF – patikrink"))
         };
-        if (condition) { row.condition = condition; row.needsConfirmation = true; }
+        if (condition && !prohibited) { row.condition = condition; row.needsConfirmation = true; }
         if (quote) row.quote = quote;
         if (Number.isInteger(pageNum) && pageNum > 0) row.page = pageNum;
         mapped.push(row);

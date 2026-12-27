@@ -606,3 +606,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/ai-replaces-local-draft.test.cjs: atnaujintas testas kelių leidimo būdų išskleidimui.
 - Testai: node --check js/*.js OK; 43/43 vietiniai .cjs testai PASS.
 - Nepatikrinta: tikras DI skaitymas su PDF, naršyklės vaizdas, CI.
+
+## 2026-12-27 – Saugiklis: draudimas maistiniams gyvūnams (pvz. arkliams) nėra patvirtinama sąlyga (šaka work/di-pakeicia-vietini-20261227)
+- Pakeista:
+  - js/catalog-withdrawal-assist.js: AI_FULL_LEAFLET_PROMPT 5 taisyklė patikslinta – draudimas maistiniams gyvūnams (pvz. „Negalima naudoti arkliams, kurių mėsa ir pienas skirtas žmonių maistui“) kuria atskiras prohibited=true, duration=null eilutes kiekvienai paminėtai produkcijai (Mėsa, Pienas) su paaiškinimu note lauke, be patvirtinamos sąlygos; parseAiFullLeafletJson draudžiamoms eilutėms nebeuždeda needsConfirmation.
+  - js/medicine-ledgers.js: draudžiamai taisyklei neberodoma varnelė „Sąlyga patikrinta – galima taikyti gydyme“, aiškiai rašoma „DRAUDŽIAMA maistiniams gyvūnams (ne 0!) – šiai produkcijai naudoti negalima“.
+  - tests/ai-replaces-local-draft.test.cjs: patikrinta, kad draudžiama taisyklė negauna needsConfirmation.
+- Testai: node --check js/*.js OK; 43/43 vietiniai .cjs testai PASS.

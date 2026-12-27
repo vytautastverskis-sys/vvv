@@ -98,7 +98,7 @@ const newAiRule = ledgerCtx.medicineCardRules.find((r) => r.route === "Į raumen
 assert.ok(newAiRule, "nauja DI eilutė pridėta");
 assert.equal(newAiRule.registryStatus, "prohibited");
 assert.equal(newAiRule.condition, "Melžiamoms karvėms");
-assert.equal(newAiRule.needsConfirmation, true);
+assert.equal(newAiRule.needsConfirmation, undefined, "draudžiama taisyklė negali turėti patvirtinimo varnelės");
 assert.equal(newAiRule.quote, "Draudžiama");
 assert.equal(newAiRule.page, 2);
 

@@ -254,14 +254,14 @@ function ruleInfoNode(rule){
   const wrap = el("div");
   wrap.style.cssText = "font-size:.8rem;margin-top:4px;";
   if(prohibited){
-    const b = el("b", "DRAUDŽIAMA (ne 0!) – išlauka netaikoma");
+    const b = el("b", "DRAUDŽIAMA maistiniams gyvūnams (ne 0!) – šiai produkcijai naudoti negalima");
     b.style.color = "#b91c1c";
     wrap.appendChild(b);
   }
   if(rule.condition){
-    const c = el("div", "Sąlyga: " + rule.condition);
+    const c = el("div", (prohibited ? "Draudimo paaiškinimas: " : "Sąlyga: ") + rule.condition);
     wrap.appendChild(c);
-    if(rule.source !== "registry"){
+    if(!prohibited && rule.source !== "registry"){
       const lbl = el("label"); lbl.style.cssText = "display:flex;gap:5px;align-items:center;margin:3px 0 0;";
       const cb = el("input"); cb.type = "checkbox"; cb.checked = !!rule.conditionConfirmed;
       cb.onchange = () => {
@@ -1016,7 +1016,10 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
   const extraFields = d => {
     const out = {};
     if(d.registryStatus === "prohibited") out.registryStatus = "prohibited";
-    if(d.condition){ out.condition = String(d.condition); out.needsConfirmation = true; }
+    if(d.condition){
+      out.condition = String(d.condition);
+      if(d.registryStatus !== "prohibited") out.needsConfirmation = true;
+    }
     if(d.quote) out.quote = String(d.quote);
     if(d.page) out.page = d.page;
     return out;
