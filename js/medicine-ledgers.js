@@ -53,6 +53,43 @@ function prevMonthYm(ym){
   if(m < 1){ y--; m = 12; }
   return y > 0 ? `${y}-${String(m).padStart(2,"0")}` : "0000-00";
 }
+function receiptOrderKey(m){
+  return `${String(m?.received_at || "")}\u0000${String(m?.at || "")}\u0000${String(m?.id || "")}`;
+}
+function buildReceiptLedgerMetrics(db, receipts, mode, periodFrom, periodTo){
+  const list = Array.isArray(receipts) ? receipts : [];
+  const latestByGroup = new Map();
+  list.forEach((m, idx) => {
+    const mo = (m?.received_at || "").slice(0, 7);
+    const gk = m && m.batch
+      ? (mode === "period" ? String(m.batch) : `${m.batch}::${mo}`)
+      : `nobatch::${idx}`;
+    const ord = receiptOrderKey(m);
+    const prev = latestByGroup.get(gk);
+    if(!prev || ord >= prev.ord){
+      latestByGroup.set(gk, { idx, ord });
+    }
+  });
+
+  const out = new Map();
+  list.forEach((m, idx) => {
+    const mo = (m?.received_at || "").slice(0, 7);
+    const gk = m && m.batch
+      ? (mode === "period" ? String(m.batch) : `${m.batch}::${mo}`)
+      : `nobatch::${idx}`;
+    const isLatest = latestByGroup.get(gk)?.idx === idx;
+    if(!isLatest){
+      out.set(m, { showSummary: false, used: 0, balance: null, month: mo });
+      return;
+    }
+    const used = mode === "period"
+      ? usedBatchInPeriod(db, m.batch, periodFrom, periodTo)
+      : usedBatchInMonth(db, m.batch, mo);
+    const balance = batchBalanceUpToMonth(db, m.batch, mode === "period" ? periodTo : mo);
+    out.set(m, { showSummary: true, used, balance, month: mo });
+  });
+  return out;
+}
 
 let medicineCardKey = "";
 let medicineCardRules = [];
@@ -1057,14 +1094,15 @@ function renderM(){
   const ms=jMovs.filter(m=>matchGroup(m.kind,jTab)).slice().sort((a,b)=>(b.received_at||"").localeCompare(a.received_at||"")||b.at.localeCompare(a.at));
   $("jcount").textContent=jMovs.length?`(${ms.length})`:""; $("jempty").classList.toggle("hidden",ms.length>0); $("journal").classList.toggle("hidden",!ms.length);
   const medKey=m=>(db.batches[m.batch]||{}).med_key||key(m.name);
+  const jMetrics = buildReceiptLedgerMetrics(db, ms, "month");
   tableOf($("journal"),["Gauta","Sandėlis","Vaistas","Rūšis","Serija","Pagaminimo data","Galioja iki","Kiekis","Sunaudota per mėnesį","Likutis mėnesio pabaigoje","Tiekėjas","Sąskaita","Sąsk. data"],
     ms.map(m=>{
       const ow = m.owner||VET_OWNER;
-      const mo = (m.received_at||"").slice(0,7);
-      const u = usedBatchInMonth(db, m.batch, mo);
-      const rem = batchBalanceUpToMonth(db, m.batch, mo);
+      const met = jMetrics.get(m) || { showSummary: false, used: 0, balance: null };
       const batch=db.batches[m.batch]||{};
-      return {cells:[m.received_at||"",ownerLabel(ow,farms),m.name,m.kind,m.serial||"–",m.manufacture_date||batch.manufacture_date||"–",m.expiry||"be galiojimo",fmtQ(m.qty)+" "+m.unit, u>0?(fmtQ(u)+" "+m.unit):"", fmtQ(rem)+" "+m.unit,m.invoice.supplier||"",m.invoice.number||"",m.invoice.date||""]};
+      const usedCell = met.showSummary && met.used > 0 ? (fmtQ(met.used)+" "+m.unit) : "";
+      const remCell = met.showSummary && met.balance !== null ? (fmtQ(met.balance)+" "+m.unit) : "–";
+      return {cells:[m.received_at||"",ownerLabel(ow,farms),m.name,m.kind,m.serial||"–",m.manufacture_date||batch.manufacture_date||"–",m.expiry||"be galiojimo",fmtQ(m.qty)+" "+m.unit, usedCell, remCell,m.invoice.supplier||"",m.invoice.number||"",m.invoice.date||""]};
     }));
 
   /* žurnalas pagal vaistą (2 priedo forma) */
@@ -1091,14 +1129,16 @@ function renderM(){
   $("jdempty").classList.toggle("hidden",filteredDrugs.length>0); $("jdtable").classList.toggle("hidden",!filteredDrugs.length); sel.classList.toggle("hidden",!filteredDrugs.length);
   const dm=sel.value?jdInMovs.filter(m=>((m.owner||VET_OWNER)+"::"+medKey(m))===sel.value).sort((x,y)=>(x.received_at||"").localeCompare(y.received_at||"")||x.at.localeCompare(y.at)):[];
   $("jdhead").textContent=dm.length?("Sandėlis: "+ownerLabel(dm[0].owner,farms)+" | Vaistas: "+dm[0].name+" ("+dm[dm.length-1].kind+"). Pirminė pakuotė: "+dm[dm.length-1].unit+"."):"";
+  let jdPeriodFrom = $("jfrom").value || "0000-01";
+  let jdPeriodTo = $("jto").value || jdPeriodFrom;
+  if(jdPeriodFrom > jdPeriodTo){ [jdPeriodFrom, jdPeriodTo] = [jdPeriodTo, jdPeriodFrom]; }
+  const jdMetrics = buildReceiptLedgerMetrics(db, dm, "period", jdPeriodFrom, jdPeriodTo);
   tableOf($("jdtable"),["Gavimo data","Dokumentas (pavadinimas, numeris, data)","Gautas kiekis","Tinkamumo naudoti laikas","Serija","Sunaudotas kiekis per mėnesį","Likutis mėnesio pabaigoje"],
     dm.map(m=>{
-      let periodFrom = $("jfrom").value || "0000-01";
-      let periodTo = $("jto").value || periodFrom;
-      if(periodFrom > periodTo){ [periodFrom, periodTo] = [periodTo, periodFrom]; }
-      const u = usedBatchInPeriod(db, m.batch, periodFrom, periodTo);
-      const rem = batchBalanceUpToMonth(db, m.batch, periodTo);
-      return {cells:[m.received_at||"","Sąskaita "+(m.invoice.number||"–")+(m.invoice.date?", "+m.invoice.date:"")+(m.invoice.supplier?" ("+m.invoice.supplier+")":""),fmtQ(m.qty)+" "+m.unit,m.expiry||"be galiojimo",m.serial||"–", u>0?(fmtQ(u)+" "+m.unit):"", fmtQ(rem)+" "+m.unit]};
+      const met = jdMetrics.get(m) || { showSummary: false, used: 0, balance: null };
+      const usedCell = met.showSummary && met.used > 0 ? (fmtQ(met.used)+" "+m.unit) : "";
+      const remCell = met.showSummary && met.balance !== null ? (fmtQ(met.balance)+" "+m.unit) : "–";
+      return {cells:[m.received_at||"","Sąskaita "+(m.invoice.number||"–")+(m.invoice.date?", "+m.invoice.date:"")+(m.invoice.supplier?" ("+m.invoice.supplier+")":""),fmtQ(m.qty)+" "+m.unit,m.expiry||"be galiojimo",m.serial||"–", usedCell, remCell]};
     }));
 }
 ["sq","skind","szero","jdrug","sowner","jowner","jdowner"].forEach(i=>{ $(i).oninput = renderM; $(i).onchange = renderM; });
@@ -1438,11 +1478,23 @@ function bioRows(db, product, from, to){
     const batch=db.batches[m.batch]||{};
     if(m.type==="užpajamavimas"){
       const doc=`Sąskaita ${((m.invoice||{}).number)||"–"}${((m.invoice||{}).date)?", "+m.invoice.date:""}${((m.invoice||{}).supplier)?" ("+m.invoice.supplier+")":""}`;
-      rows.push({date,at:m.at||"",cells:[date,doc,fmtQ(m.qty)+" "+(m.unit||""),m.manufacture_date||batch.manufacture_date||"–",m.expiry||batch.expiry||"–",m.serial||batch.serial||"–","","","","","",""]});
+      rows.push({type:"užpajamavimas",date,at:m.at||"",cells:[date,doc,fmtQ(m.qty)+" "+(m.unit||""),m.manufacture_date||batch.manufacture_date||"–",m.expiry||batch.expiry||"–",m.serial||batch.serial||"–","","","","","",""]});
     }else if(m.type==="nurašymas"){
       const treatmentInfo=m.seq_no?`Panaudota pagal gydymo įrašą Nr. ${m.seq_no}${m.animal_num?" (gyvulys "+m.animal_num+")":""}`:"";
       const user=m.bio_user||m.vet||localStorage.getItem(VETSTORE)||"";
-      rows.push({date,at:m.at||"",needsContext:!m.bio_purpose,cells:["","","","","","",date,m.bio_purpose||treatmentInfo,m.bio_scope||"",fmtQ(Math.abs(num(m.qty)))+" "+(m.unit||""),fmtQ(balance)+" "+(m.unit||""),user+(user?" / ":"")+"________________"]});
+      rows.push({type:"nurašymas",date,at:m.at||"",needsContext:!m.bio_purpose,cells:["","","","","","",date,m.bio_purpose||treatmentInfo,m.bio_scope||"",fmtQ(Math.abs(num(m.qty)))+" "+(m.unit||""),fmtQ(balance)+" "+(m.unit||""),user+(user?" / ":"")+"________________"]});
+    }else if(m.type==="nuostolis"){
+      const user=m.vet||m.bio_user||localStorage.getItem(VETSTORE)||"";
+      const meta=[m.serial||batch.serial?`ser. ${m.serial||batch.serial}`:"",m.vialCode?`pakuotė ${m.vialCode}`:""].filter(Boolean).join(", ");
+      const reason=norm(m.loss_reason||m.reason||"")||"priežastis nenurodyta";
+      const purpose=`Nuostolis / nurašymas: ${reason}${meta?` (${meta})`:""}`;
+      rows.push({type:"nuostolis",isLoss:true,date,at:m.at||"",needsContext:false,cells:["","","","","","",date,purpose,"Nuostolis",fmtQ(Math.abs(num(m.qty)))+" "+(m.unit||""),fmtQ(balance)+" "+(m.unit||""),user+(user?" / ":"")+"________________"]});
+    }else if(m.type==="korekcija"){
+      const user=m.vet||m.bio_user||localStorage.getItem(VETSTORE)||"";
+      const reason=norm(m.loss_reason||m.reason||"")||"inventorizacijos korekcija";
+      const q=num(m.qty);
+      const qText=(q>0?"+":"") + fmtQ(q) + " " + (m.unit||"");
+      rows.push({type:"korekcija",isCorrection:true,date,at:m.at||"",needsContext:false,cells:["","","","","","",date,`Korekcija: ${reason}`,"Korekcija",qText.trim(),fmtQ(balance)+" "+(m.unit||""),user+(user?" / ":"")+"________________"]});
     }
   }
   return rows;
@@ -1608,11 +1660,12 @@ $("uzprint").onclick = () => {
       <th>Sąsk. data</th>
     </tr></thead><tbody>`;
 
+  const uzMetrics = buildReceiptLedgerMetrics(db, ms, "month");
   for (const m of ms) {
     const ow = m.owner || VET_OWNER;
-    const mo = (m.received_at||"").slice(0,7);
-    const u = usedBatchInMonth(db, m.batch, mo);
-    const rem = batchBalanceUpToMonth(db, m.batch, mo);
+    const met = uzMetrics.get(m) || { showSummary: false, used: 0, balance: null };
+    const usedCell = met.showSummary && met.used > 0 ? (fmtQ(met.used)+" "+esc(m.unit||"")) : "";
+    const remCell = met.showSummary && met.balance !== null ? (fmtQ(met.balance)+" "+esc(m.unit||"")) : "–";
     html += `<tr>
       <td>${esc(m.received_at || "")}</td>
       ${!jOwn ? `<td>${esc(ownerLabel(ow,farms))}</td>` : ""}
@@ -1622,8 +1675,8 @@ $("uzprint").onclick = () => {
       <td>${esc(m.manufacture_date || (db.batches[m.batch]||{}).manufacture_date || "–")}</td>
       <td>${esc(m.expiry || "–")}</td>
       <td class="num">${fmtQ(m.qty)} ${esc(m.unit || "")}</td>
-      <td class="num">${u>0 ? (fmtQ(u)+" "+esc(m.unit||"")) : ""}</td>
-      <td class="num">${fmtQ(rem)} ${esc(m.unit || "")}</td>
+      <td class="num">${usedCell}</td>
+      <td class="num">${remCell}</td>
       <td>${esc(m.invoice.supplier || "")}</td>
       <td>${esc(m.invoice.number || "")}</td>
       <td>${esc(m.invoice.date || "")}</td>
@@ -1717,19 +1770,21 @@ $("jprint").onclick = () => {
       const batch = db.batches[batchId] || {};
       html += `<tr><td>–</td><td>Likutis laikotarpio pradžioje (${esc(batch.serial || "serija nenurodyta")})</td><td class="num">–</td><td>${esc(batch.expiry || "–")}</td><td>${esc(batch.serial || "–")}</td><td class="num">–</td><td class="num">${fmtQ(startBal)} ${esc(unit)}</td></tr>`;
     }
+    const periodMetrics = buildReceiptLedgerMetrics(db, inPeriod, "month");
     for (const m of inPeriod) {
-      const mo = (m.received_at||"").slice(0,7);
-      const u = usedBatchInMonth(db, m.batch, mo);
-      const rem = batchBalanceUpToMonth(db, m.batch, mo);
+      const met = periodMetrics.get(m) || { showSummary: false, used: 0, balance: null };
+      const usedCell = met.showSummary && met.used > 0 ? (fmtQ(met.used)+" "+esc(unit)) : "";
+      const remCell = met.showSummary && met.balance !== null ? (fmtQ(met.balance)+" "+esc(unit)) : "–";
       const doc = `Sąskaita ${m.invoice.number || "–"}${m.invoice.date ? ", " + m.invoice.date : ""}${m.invoice.supplier ? " (" + m.invoice.supplier + ")" : ""}`;
-      html += `<tr><td>${esc(m.received_at || "")}</td><td>${esc(doc)}</td><td class="num">${fmtQ(m.qty)} ${esc(unit)}</td><td>${esc(m.expiry || "–")}</td><td>${esc(m.serial || "–")}</td><td class="num">${u>0 ? (fmtQ(u)+" "+esc(unit)) : ""}</td><td class="num">${fmtQ(rem)} ${esc(unit)}</td></tr>`;
+      html += `<tr><td>${esc(m.received_at || "")}</td><td>${esc(doc)}</td><td class="num">${fmtQ(m.qty)} ${esc(unit)}</td><td>${esc(m.expiry || "–")}</td><td>${esc(m.serial || "–")}</td><td class="num">${usedCell}</td><td class="num">${remCell}</td></tr>`;
     }
     const inPeriodBatchIds = new Set(inPeriod.map(m => m.batch));
     for(const batchId of Object.keys(startLots)){
       if(inPeriodBatchIds.has(batchId)) continue;
       const batch = db.batches[batchId] || {};
       const rem = batchBalanceUpToMonth(db, batchId, to);
-      html += `<tr><td>–</td><td>Likutis laikotarpio pabaigoje (${esc(batch.serial || "serija nenurodyta")})</td><td class="num">–</td><td>${esc(batch.expiry || "–")}</td><td>${esc(batch.serial || "–")}</td><td class="num">${fmtQ(usedBatchInMonth(db, batchId, to))} ${esc(unit)}</td><td class="num">${fmtQ(rem)} ${esc(unit)}</td></tr>`;
+      const uPeriod = usedBatchInPeriod(db, batchId, from, to);
+      html += `<tr><td>–</td><td>Likutis laikotarpio pabaigoje (${esc(batch.serial || "serija nenurodyta")})</td><td class="num">–</td><td>${esc(batch.expiry || "–")}</td><td>${esc(batch.serial || "–")}</td><td class="num">${uPeriod > 0 ? (fmtQ(uPeriod) + " " + esc(unit)) : "0 " + esc(unit)}</td><td class="num">${fmtQ(rem)} ${esc(unit)}</td></tr>`;
     }
     html += `</tbody></table></div>`;
   }
