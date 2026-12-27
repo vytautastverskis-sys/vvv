@@ -79,6 +79,39 @@ function narcAccountingLabel(g){
   return [g.name,g.form,g.unit,g.origin].filter(Boolean).join(" | ");
 }
 
+// A stock package is useful for grouping draft turnover data. It is not
+// automatically a verified regulatory reporting dosage or official package.
+function narcStockPackage(record,batch={}){
+  const size=Number(record.pack_size ?? batch.pack_size);
+  const unit=String(record.pack_unit || batch.pack_unit || "").trim();
+  const containerSize=Number(record.container_size ?? batch.container_size);
+  const containerUnit=String(record.container_unit || batch.container_unit || "").trim();
+  if(!(size>0)||!unit)return {package_id:"",package_label:"Pakuotė nepatikslinta"};
+  const container=containerSize>0&&containerUnit ? ` po ${containerSize} ${containerUnit}` : "";
+  return {package_id:JSON.stringify([size,unit.toLowerCase(),container?containerSize:null,container?containerUnit.toLowerCase():""]),
+    package_label:`${size} ${unit}${container}`};
+}
+function narcReportGroupKey(entry,type){
+  return type==="quarter"?JSON.stringify([entry.accounting_id,entry.package_id||""]):entry.accounting_id;
+}
+function narcReportGroups(db,entries,type){
+  if(type!=="quarter")return narcAccountingGroups(db,entries);
+  const groups=new Map();
+  for(const b of Object.values(db.batches)){
+    if(b.kind!=="narkotinis")continue;
+    const g=narcAccountingIdentity(db,b),pack=narcStockPackage(b);
+    groups.set(narcReportGroupKey({accounting_id:g.id,...pack},type),{...g,...pack});
+  }
+  for(const e of entries){
+    const groupKey=narcReportGroupKey(e,type);
+    if(!groups.has(groupKey))groups.set(groupKey,{
+      name:e.name,form:e.form,origin:e.origin,unit:e.unit,
+      package_label:e.package_label||"Pakuotė nepatikslinta"
+    });
+  }
+  return groups;
+}
+
 function getNarcEntries(accountingFilter){
   const mDb = loadM(), nDb = loadN(), farms = loadA().farms;
   const rawEvents = [];
@@ -87,7 +120,7 @@ function getNarcEntries(accountingFilter){
     if(m.kind !== "narkotinis") continue;
     const identity = narcAccountingIdentity(mDb,m,mDb.batches[m.batch]);
     const mk = identity.med_key;
-    const identityFields = {accounting_id:identity.id,form:identity.form,strength:identity.strength,origin:identity.origin};
+    const identityFields = {accounting_id:identity.id,form:identity.form,strength:identity.strength,origin:identity.origin,...narcStockPackage(m,mDb.batches[m.batch])};
     if(accountingFilter && identity.id !== accountingFilter) continue;
     if(m.type === "užpajamavimas"){
       rawEvents.push({
@@ -117,7 +150,7 @@ function getNarcEntries(accountingFilter){
     const identity = narcAccountingIdentity(mDb,c,mDb.batches[c.batchId]);
     if(accountingFilter && identity.id !== accountingFilter) continue;
     rawEvents.push({
-      sortDate: c.date || "", at: c.at || "", med_key: identity.med_key, accounting_id:identity.id, form:identity.form, strength:identity.strength, origin:identity.origin, name:identity.name, unit:identity.unit,
+      sortDate: c.date || "", at: c.at || "", med_key: identity.med_key, accounting_id:identity.id, form:identity.form, strength:identity.strength, origin:identity.origin, ...narcStockPackage(c,mDb.batches[c.batchId]), name:identity.name, unit:identity.unit,
       in_date: "–", supplier: "Korekcinis įrašas",
       doc: `${c.date || ""} | ${c.qty > 0 ? "+" : ""}${fmtQ(c.qty)} ${c.unit} | ${c.reason || "Tikslinimas"}`,
       qty_in: 0, qty_out: 0, qty_adjustment: c.qty, expiry: c.expiry || "–", serial: c.serial || "–",
@@ -504,7 +537,7 @@ function buildNarcReport(){
   const ym = $("narc-rep-month").value || todayStr().slice(0, 7);
   const mDb = loadM();
   const allEntries = getNarcEntries();
-  const drugs = narcAccountingGroups(mDb,allEntries);
+  const drugs = narcReportGroups(mDb,allEntries,type);
   const dKeys = [...drugs.keys()].sort((a,b) => narcAccountingLabel(drugs.get(a)).localeCompare(narcAccountingLabel(drugs.get(b))));
   if(!dKeys.length){ alert("Nėra narkotinių vaistų duomenų."); return; }
 
@@ -521,16 +554,16 @@ function buildNarcReport(){
 
   const rows = [];
   for(const mk of dKeys){
-    const all = allEntries.filter(e => e.accounting_id === mk);
+    const all = allEntries.filter(e => narcReportGroupKey(e,type) === mk);
     const before = all.filter(e => e.sortDate.slice(0, 7) < fromYm);
-    const startBal = before.length ? before[before.length - 1].balance : 0;
+    const startBal = Math.round(before.reduce((sum,e)=>sum+e.qty_in-e.qty_out+(e.qty_adjustment||0),0)*1000)/1000;
     const inPer = all.filter(e => { const d = e.sortDate.slice(0, 7); return d >= fromYm && d <= toYm; });
     const qIn = Math.round(inPer.reduce((s, e) => s + e.qty_in, 0) * 1000) / 1000;
     const qOut = Math.round(inPer.reduce((s, e) => s + e.qty_out, 0) * 1000) / 1000;
     const qAdj = Math.round(inPer.reduce((s, e) => s + (e.qty_adjustment || 0), 0) * 1000) / 1000;
     const endBal = Math.round((startBal + qIn - qOut + qAdj) * 1000) / 1000;
     rows.push({
-      med: [drugs.get(mk).name,drugs.get(mk).form,drugs.get(mk).origin].filter(Boolean).join(" | "), unit: drugs.get(mk).unit,
+      med: [drugs.get(mk).name,drugs.get(mk).form,drugs.get(mk).origin,drugs.get(mk).package_label].filter(Boolean).join(" | "), unit: drugs.get(mk).unit,
       start: fmtQ(startBal), qIn: fmtQ(qIn), qOut: fmtQ(qOut), qAdj: fmtQ(qAdj),
       end: fmtQ(endBal), fact: "", note: ""
     });
@@ -568,7 +601,7 @@ $("narc-rep-print").onclick = () => {
   let html = `<div class="p-page">
     <h1>${esc(narcReportState.title)}</h1>
     <div class="p-meta">Atsakingas veterinarijos gydytojas: <b>${esc(vet)}</b> &nbsp;|&nbsp; Data: <b>${todayStr()}</b> &nbsp;|&nbsp; <b>Puslapis 1 iš 1</b></div>
-    <p class="p-meta"><b>Programos suvestinės juodraštis, ne oficiali pateikimo forma.</b> Prieš naudodamas patikrink pakuočių kiekius, tiekėjo duomenis ir taikomą teisės akto formą.</p>
+    <p class="p-meta"><b>Programos suvestinės juodraštis, ne oficiali pateikimo forma.</b> Ketvirčio eilutės grupuojamos pagal sandėlio pakuotę; kiekiai tebėra sandėlio vienetais, ne patvirtintomis ataskaitos dozuotėmis. Prieš naudodamas patikrink oficialią pakuotę, dozuotes, tiekėjo duomenis ir taikomą formą.</p>
     <table><thead><tr>
       <th>Preparato pavadinimas</th><th>Mato vnt.</th><th class="num">Likutis pradžioje</th><th class="num">Gauta</th><th class="num">Panaudota pagal gydymus (programos duomenys)</th><th class="num">Korekcija (atskirai)</th><th class="num">Likutis pagal apskaitą</th><th class="num">Faktinis likutis</th><th>Pastabos</th>
     </tr></thead><tbody>`;
