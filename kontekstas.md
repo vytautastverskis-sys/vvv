@@ -504,7 +504,7 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Testai: `node --check js/*.js` OK; `control-classification.test.cjs`, `drug-classification.test.cjs`, `annual-report.test.cjs` PASS; visa rinktinė 32/37 PASS.
 - Toliau: sujungus 2B etapą – sąskaitų importo peržiūra arba narkotikų / psichotropikų žurnalo (V-854 / V-1099) pataisos.
 
-2026-12-27 – Biocidų nuostolio ir vaistų žurnalų mėnesio sumų pataisos (šaka `ledgers-biocide-loss-and-month-sum`, dar nesujungta į `main`)
+2026-12-27 – Biocidų nuostolio ir vaistų žurnalų mėnesio sumų pataisos (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-zurnalu-pataisas`)
 - Pakeisti: `js/medicine-ledgers.js`, `vetas3.html`, pridėtas `tests/medicine-ledgers-integrity.test.cjs`.
 - Įgyvendinta: biocidų žurnale ir PDF rodomos atskiros `nuostolis` ir `korekcija` eilutės (likutis sutampa su matomais įrašais); vaistų žurnaluose (`#journal`, `#jdtable`, `#uzprint`, `#jprint`) per `buildReceiptLedgerMetrics` nebedubliuojama mėnesio / laikotarpio sunaudojimo suma esant keliems tos pačios partijos gavimams; kelių mėn. spausdinime perkeltoms partijoms naudojama `usedBatchInPeriod`.
 - Testai: `node --check js/*.js` OK, `tests/medicine-ledgers-integrity.test.cjs` PASS, visa rinktinė 33/38 PASS.

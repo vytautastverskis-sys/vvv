@@ -636,7 +636,7 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Testai: JS sintaksė OK, control-classification, drug-classification, annual-report PASS; visa rinktinė 32/37 PASS.
 - Liko: gyvas naršyklės bandymas ir sąskaitų importo peržiūros suvienodinimas (3 etapas).
 
-2026-12-27 – biocidų nuostolio ir vaistų žurnalo sumų pataisos (šaka ledgers-biocide-loss-and-month-sum, nepublikuota)
+2026-12-27 – biocidų nuostolio ir vaistų žurnalo sumų pataisos (sujungta į main, atsarginė šaka backup-main-2026-12-27-pries-zurnalu-pataisas)
 - Biocidų žurnale ir PDF rodomi atskiri nuostolio (nuostolis) ir korekcijos (korekcija) įrašai su priežastimi, kiekiu ir likučiu.
 - Vaistų žurnaluose (ekrane ir PDF spausdinime) pasikartojantys tos pačios partijos gavimai nebedubliuoja mėnesio/laikotarpio sunaudojimo sumos; perkeltoms partijoms kelių mėn. PDF skaičiuojamas viso laikotarpio sunaudojimas.
 - Testai: JS sintaksė OK, tests/medicine-ledgers-integrity.test.cjs PASS, visa rinktinė 33/38 PASS.
