@@ -1,5 +1,9 @@
 "use strict";
 (function(root){
+  // Retain only the last verified preview while the page is open.
+  let lastPreview = null;
+  const previewIdentity = (id, registration) => JSON.stringify([String(id), reg(registration)]);
+  const hasPreview = (id, registration) => lastPreview?.identity === previewIdentity(id, registration);
   function reg(v){
     const s=String(v||"").trim().toUpperCase().replace(/\s*\/\s*/g,"/");
     const lt=s.match(/^(LT\/\d+\/\d+\/\d+)(?:(?:\s+|\/)\d{3}(?:\s*[-–]\s*\d{3})?)?$/);
@@ -56,10 +60,15 @@
             if(!active())return;
             open.disabled=true;search.disabled=true;preview.textContent="Atsiunčiama…";
             try{
-              const blob=await invoke({type:"pdf",id,registration,doc:d.id,version:d.version,date:d.date});
-              if(!active())return;
-              if(!(blob instanceof root.Blob)||blob.size<5||blob.size>10*1024*1024||await blob.slice(0,5).text()!=="%PDF-")throw Error("Netinkamas PDF.");
-              if(!active())return;
+              const previewKey = JSON.stringify([id, reg(registration), d.id, d.version, d.date]);
+              let blob = lastPreview?.key === previewKey ? lastPreview.blob : null;
+              if (!blob) {
+                blob = await invoke({type:"pdf",id,registration,doc:d.id,version:d.version,date:d.date});
+                if(!active())return;
+                if(!(blob instanceof root.Blob)||blob.size<5||blob.size>10*1024*1024||await blob.slice(0,5).text()!=="%PDF-")throw Error("Netinkamas PDF.");
+                if(!active())return;
+                lastPreview = { key: previewKey, identity: previewIdentity(id, registration), blob };
+              }
               preview.textContent="";
               if(previewUrls.has(preview))root.URL.revokeObjectURL(previewUrls.get(preview));
               const previewUrl=root.URL.createObjectURL(blob);previewUrls.set(preview,previewUrl);
@@ -76,7 +85,7 @@
               const reviewActions = node("div");
               preview.appendChild(reviewActions);
               const importSelected=async mode=>{
-                if(!active()||!root.confirm("Patvirtini, kad peržiūrėtas EMA lietuviškas PDF tiksliai atitinka „"+record.name+"“ ("+registration+")? PDF bus įrašytas privačiame R2; kortelės duomenis išsaugosi po peržiūros."))return;
+                if(!active()||!root.confirm("Patvirtini, kad peržiūrėtas EMA lietuviškas PDF tiksliai atitinka „"+record.name+"“ ("+registration+")? PDF į R2 bus įrašytas išsaugant kortelę."))return;
                 reader.disabled=ai.disabled=true;search.disabled=true;
                 reviewActions.textContent = "";
                 info.textContent = mode === "ai" ? "Nuskaitoma su DI…" : "Nuskaitoma vietiniu skaitytuvu…";
@@ -95,10 +104,18 @@
                     if (parsed !== false && onSave) {
                       const save = node("button", "Išsaugoti preparato kortelę");
                       save.type = "button";
-                      save.onclick = () => {
+                      save.onclick = async () => {
                         if (!active()) return;
-                        const message = onSave();
-                        if (message) info.textContent = message;
+                        save.disabled = reader.disabled = ai.disabled = true;
+                        info.textContent = "Saugoma kortelė ir EMA PDF…";
+                        try {
+                          const message = await onSave();
+                          if (message && active()) info.textContent = message;
+                        } catch (e) {
+                          if (active()) info.textContent = e.message || "Nepavyko išsaugoti kortelės.";
+                        } finally {
+                          if (active()) save.disabled = reader.disabled = ai.disabled = false;
+                        }
                       };
                       reviewActions.appendChild(save);
                     }
@@ -122,5 +139,5 @@
       observer.observe(doc.body||container,{childList:true,subtree:true});
     }
   }
-  root.vetEmaDocuments=Object.freeze({mount,reg});
+  root.vetEmaDocuments=Object.freeze({mount,reg,hasPreview});
 })(globalThis);

@@ -95,6 +95,8 @@ let medicineCardKey = "";
 let medicineCardRules = [];
 let medicineCardLeafletDraft = null;
 let medicineCardPdfMetaDraft = null;
+let medicineCardEmaFileDraft = null;
+let medicineCardSaving = false;
 let medicineCardDirty = false;
 let emaReviewKeys = [];
 let emaAutoStarted = "";
@@ -492,6 +494,7 @@ function renderMedicineCards(db=loadM()){
   medicineCardRules=JSON.parse(JSON.stringify(card.withdrawalRules||[]));
   medicineCardLeafletDraft=null;
   medicineCardPdfMetaDraft=null;
+  medicineCardEmaFileDraft=null;
   medicineCardDirty=false;
   $("med-card-name").textContent=`${card.name}${card.kind?" — "+card.kind:""}`;
   $("med-card-msg").textContent="";
@@ -779,6 +782,12 @@ window.stageCatalogLeafletData = function(leafletData){
   }
 };
 
+window.stageCatalogEmaFile = function(upload){
+  medicineCardEmaFileDraft = upload;
+  medicineCardPdfMetaDraft = null;
+  medicineCardDirty = true;
+};
+
 window.stageCatalogPdfMeta = function(pdfMeta){
   if(!pdfMeta || typeof pdfMeta !== "object" || !pdfMeta.hash) return;
   medicineCardPdfMetaDraft = {
@@ -896,9 +905,13 @@ $("med-card-add-rule").onclick=()=>{
   medicineCardDirty=true;
   renderMedicineCardRules();
 };
-$("med-card-save").onclick=()=>{
+$("med-card-save").onclick=async()=>{
+  if (medicineCardSaving) return;
   const box=$("med-card-msg"); box.textContent="";
   const db=loadM(), card=db.catalog[medicineCardKey];
+  const pendingEmaFile = medicineCardEmaFileDraft;
+  const originalDb = pendingEmaFile ? JSON.stringify(db) : "";
+  const savingKey = medicineCardKey;
   if(!card){msg(box,"err","Pasirink galiojančią preparato kortelę.");return;}
   if(card.preparationDescription?.record&&!card.preparationDescription.record.openData){msg(box,"warn","Oficialios išlaukos keičiamos tik atnaujinant registro įrašą.");return;}
   const prepared=[];
@@ -965,6 +978,27 @@ $("med-card-save").onclick=()=>{
   if(medicineCardLeafletDraft){
     card.leafletData={...medicineCardLeafletDraft,savedAt:new Date().toISOString()};
   }
+  if (pendingEmaFile) {
+    const section = $("medicine-card-section");
+    medicineCardSaving = true;
+    section.inert = true;
+    msg(box, "ok", "Saugomas EMA PDF…");
+    try {
+      const metadata = await pendingEmaFile();
+      if (medicineCardKey !== savingKey || JSON.stringify(loadM()) !== originalDb) {
+        throw Error("Apskaitos duomenys pasikeitė. Dar kartą išsaugok kortelę.");
+      }
+      window.stageCatalogPdfMeta(metadata);
+    } catch (e) {
+      box.textContent = "";
+      msg(box, "err", e.message || "Nepavyko išsaugoti EMA PDF.");
+      return;
+    } finally {
+      medicineCardSaving = false;
+      section.inert = false;
+    }
+    box.textContent = "";
+  }
   if(medicineCardPdfMetaDraft){
     card.leafletPdf={...medicineCardPdfMetaDraft};
   }
@@ -985,6 +1019,7 @@ $("med-card-save").onclick=()=>{
   medicineCardRules=JSON.parse(JSON.stringify(prepared));
   medicineCardLeafletDraft=null;
   medicineCardPdfMetaDraft=null;
+  medicineCardEmaFileDraft=null;
   medicineCardRegistryLegalDraft=null;
   medicineCardDirty=false;
   syncMedCardClassificationInputs(card, null);

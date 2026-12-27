@@ -1354,37 +1354,30 @@ Griežtos saugumo taisyklės:
           if (uploadBtn.disabled || aiFillBtn.disabled) throw Error("Palauk, kol baigsis kitas PDF veiksmas.");
           uploadBtn.disabled = aiFillBtn.disabled = true;
           try {
-          setStatus("Įkeliamas patvirtintas EMA PDF į R2…");
-          const uploaded = await uploadLeafletToR2(file);
-          if (!uploaded?.hash) throw Error("R2 kopijos nepavyko išsaugoti. Kortelė nepakeista.");
-          if (!reviewIsCurrent()) throw Error("Kortelė pasikeitė; PDF jai nepriskirtas.");
-          const expected = Array.from(new Uint8Array(await root.crypto.subtle.digest("SHA-256", await file.arrayBuffer())), b=>b.toString(16).padStart(2,"0")).join("");
-          if (uploaded.hash !== expected) throw Error("R2 PDF kontrolinė suma nesutampa.");
-          if (!reviewIsCurrent()) throw Error("Kortelė pasikeitė; PDF jai nepriskirtas.");
-          const entry = await saveLeafletPdf(recId, file);
-          if (!entry || entry.hash !== expected || !reviewIsCurrent()) throw Error("Nepavyko paruošti vietinės PDF kopijos šiai kortelei.");
-          const meta = {...uploaded, ...source};
           const stagePdf = () => {
-            root.stageCatalogPdfMeta(meta);
-            drawSavedLeaflet(entry, meta);
+            root.stageCatalogEmaFile(async () => {
+              const uploaded = await uploadLeafletToR2(file);
+              if (!uploaded?.hash) throw Error("EMA PDF nepavyko įrašyti į R2.");
+              try { await saveLeafletPdf(recId, file); } catch { /* The R2 copy is sufficient. */ }
+              return {...uploaded, ...source};
+            });
           };
           if(mode==="ai"){
-            if(!(await runAiExtraction(entry.blob,entry.originalName||entry.name||file.name,"application/pdf",reviewIsCurrent)))throw Error(statusLine.textContent || "DI nuskaitymas nepavyko. Gali rinktis vietinį skaitytuvą.");
+            if(!(await runAiExtraction(file,file.name,"application/pdf",reviewIsCurrent)))throw Error(statusLine.textContent || "DI nuskaitymas nepavyko. Gali rinktis vietinį skaitytuvą.");
             if (!reviewIsCurrent()) throw Error("Perjungta kita kortelė.");
             stagePdf();
             return true;
           }
           if(typeof root.prepExtractPdf==="function"){
             try{
-              setStatus("EMA PDF išsaugotas. Nemokamai skaitomas tekstas vietoje…");
+              setStatus("EMA PDF skaitomas vietoje…");
               const pdfText=await root.prepExtractPdf(file);
               if(!reviewIsCurrent())throw Error("Kortelė pasikeitė.");
               const {leafletData,withdrawalDraft}=parseLocalLeafletText(pdfText,{fileName:file.name});
               if(leafletData?.registration_number&&root.vetEmaDocuments.reg(leafletData.registration_number)!==root.vetEmaDocuments.reg(emaRecord.code))throw Error("PDF teksto registracijos numeris nesutampa.");
-              stagePdf();
               if(leafletData){renderLeafletDataSummary(doc,summaryBox,leafletData,true);root.stageCatalogLeafletData?.(leafletData);}
               if(withdrawalDraft.length)root.applyCatalogWithdrawalDraft?.(withdrawalDraft,"EMA PDF vietinis nuskaitymas");
-              if(leafletData||withdrawalDraft.length){setStatus("EMA PDF nuskaitytas. Patikrink siūlomus laukus ir išsaugok kortelę; trūkstamus laukus galima pildyti su DI.","#1b6e32");return true;}
+              if(leafletData||withdrawalDraft.length){stagePdf();setStatus("EMA PDF nuskaitytas. Patikrink siūlomus laukus ir išsaugok kortelę; trūkstamus laukus galima pildyti su DI.","#1b6e32");return true;}
             }catch(err){throw Error("Vietinis nuskaitymas nepavyko: "+(err?.message||"klaida"));}
           }
           setStatus("Vietinis skaitytuvas neparuošė laukų. Gali rinktis DI arba įvesti juos ranka.", "#975a16");
@@ -1394,11 +1387,11 @@ Griežtos saugumo taisyklės:
         onReview: () => {
           summaryBox.scrollIntoView?.({ block: "start" });
         },
-        onSave: () => {
+        onSave: async () => {
           if (!reviewIsCurrent()) return "Perjungta kita preparato kortelė.";
           const save = doc.getElementById("med-card-save");
           if (!save || save.disabled) return "Kortelės redagavimas užrakintas. Patikrink oficialaus registro aprašo būseną.";
-          save.click();
+          await save.onclick();
           const error = doc.getElementById("med-card-msg")?.querySelector(".msg.err, .msg.warn");
           return error?.textContent || "";
         }
@@ -1417,12 +1410,13 @@ Griežtos saugumo taisyklės:
           if (!emaCurrent() || root.vetEmaReview?.current?.() !== emaKey) return;
           confirmVmvt.disabled = true;
           review.remove();
-          mountEma(root.vetEmaReview.takeAutoFirst(emaKey));
+          root.vetEmaReview.takeAutoFirst(emaKey);
+          mountEma(true);
         };
         review.appendChild(confirmVmvt);
         panel.appendChild(review);
       } else {
-        mountEma(queued && root.vetEmaReview.takeAutoFirst(emaKey));
+        mountEma(queued && (root.vetEmaReview.takeAutoFirst(emaKey) || root.vetEmaDocuments.hasPreview(emaRecord.id, emaRecord.code)));
       }
     }else if(root.vetEmaReview?.current?.()===emaKey){
       const notice=doc.createElement("p");notice.className="msg warn";
