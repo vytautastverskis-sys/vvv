@@ -635,3 +635,8 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Kortelėje įdiegti 3 pagrindiniai receptiškumo statusai (receptinis, nereceptinis, netaikoma + nenustatyta) ir 3 atskirai redaguojami požymiai (tik veterinarijos gydytojui, narkotinis II sąr., psichotropinis III sąr.) su prieštarų tikrinimu ir originalaus VMVT teksto išsaugojimu. Esami 6 filtrai, istoriniai judėjimai ir papildų atskyrimas nuo biocidų išsaugoti.
 - Testai: JS sintaksė OK, control-classification, drug-classification, annual-report PASS; visa rinktinė 32/37 PASS.
 - Liko: gyvas naršyklės bandymas ir sąskaitų importo peržiūros suvienodinimas (3 etapas).
+
+2026-12-27 – biocidų nuostolio ir vaistų žurnalo sumų pataisos (šaka ledgers-biocide-loss-and-month-sum, nepublikuota)
+- Biocidų žurnale ir PDF rodomi atskiri nuostolio (nuostolis) ir korekcijos (korekcija) įrašai su priežastimi, kiekiu ir likučiu.
+- Vaistų žurnaluose (ekrane ir PDF spausdinime) pasikartojantys tos pačios partijos gavimai nebedubliuoja mėnesio/laikotarpio sunaudojimo sumos; perkeltoms partijoms kelių mėn. PDF skaičiuojamas viso laikotarpio sunaudojimas.
+- Testai: JS sintaksė OK, tests/medicine-ledgers-integrity.test.cjs PASS, visa rinktinė 33/38 PASS.
