@@ -684,3 +684,12 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 
 
 
+
+
+NAUJAUSIA DARBO BŪSENA
+
+Preparatų kortelės: VMVT rekvizitai pirmiausia išsaugomi pasirinktoje kortelėje, tada atidaromas to paties preparato EMA PDF. Nuskaitytus duomenis reikia peržiūrėti ir išsaugoti paspaudus „Išsaugoti preparato kortelę“; EMA PDF į R2 keliauja šiuo žingsniu. Po sėkmingo išsaugojimo eilė pereina prie kito preparato. Ranka įkeltas preparato PDF iškart matomas kortelėje. Varnelė „Lentelėje rodyti tik galvijų išlaukas“ filtruoja lentelės vaizdą; DI pasiūlymai išsaugo ir kitų rūšių duomenis.
+
+VVAIS paraiškos: iš nustatymų paimami veterinaro rekvizitai, iš ūkio ir tiekėjo kortelių – gavėjo ir tiekėjo duomenys. Nuskaityti laukai peržiūrimi prieš išsaugojimą. Užpajamavimo žurnale rodomos susietos paraiškos ir yra nesusietų sąskaitų filtras. Paraiškos atskirai nepildo sandėlio. Sąskaitų failų R2 archyvas ir datų ZIP eksportas yra atskira funkcija nuo preparatų PDF ir nuo paslėpto seno VMVT ZIP paketo.
+
+Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to atskirai projektuoti gydymo žurnalo laukų pasiūlymus pagal preparato kortelę. Išsamus perdavimas ir patikrų ribos – kontekstas.md.

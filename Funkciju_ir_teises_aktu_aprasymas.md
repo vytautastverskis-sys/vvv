@@ -388,3 +388,14 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 
 
 
+
+
+## Dabartinė preparatų, VVAIS ir dokumentų eiga
+
+- Preparatų kortelėse oficialaus VMVT atitikmens rekvizitai išsaugomi prieš atidarant to paties preparato EMA dokumentą. Duomenis nuskaičius DI arba vietiniu skaitytuvu, juodraštis peržiūrimas ir patvirtinamas kortelėje. EMA dokumentas į privatų R2 archyvą įrašomas kortelę išsaugant. Patvirtintos kortelės užbaigimas perjungia EMA eilę prie kito preparato.
+- Ranka pasirinktas preparato PDF iškart rodomas kortelėje. Naudotojas naršyklėje patvirtino, kad ši peržiūra veikia. „Albiotic“ EMA automatinis importas sustojo ties registracijos atitikmens patikra, o rankinis kelias veikė.
+- „Lentelėje rodyti tik galvijų išlaukas“ yra peržiūros filtras. Nuskaitytos kitų rūšių eilutės lieka juodraštyje ir išsaugomos kartu su kortele. Tikslinis testas su dviem rūšimis praėjo.
+- Gydymui išlaukos iš esmės jau ieškomos vaisto kortelės `withdrawalRules` sąraše pagal rūšį ir vartojimo būdą. Trečiojo aprašo skyriaus `dosing_rules` yra atskiri duomenys. Jų pasiūlymų integravimas į gydymą ir išlaukų sąlygų patvirtinimas dar neįgyvendinti. Sutartas kitas etapas: DI pasiūlymai pakeičia vietinio skaitytuvo juodraštį, sąlygos ir draudimai pažymimi atskirai, pasiūlymai sutikrinami su trumpomis PDF citatomis.
+- VVAIS paraiškos užpildo rekvizitus iš pasirinktų kortelių ir nustatymų. Sandėlis užpajamuojamas iš sąskaitos. Žurnale rodomi susietų paraiškų numeriai ir yra informacinis nesusietų sąskaitų filtras. Paraiškų failai skirti laikinai peržiūrai. Sąskaitos dokumento R2 saugykla ir ZIP eksportas veikia atskiru keliu. Senas VMVT ZIP paketo įkėlimo ir atsisiuntimo skydelis programoje išjungtas.
+
+Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po jų neperleista. Teisės aktų patikros būseną žr. `2027_atitikties_registras.md`.

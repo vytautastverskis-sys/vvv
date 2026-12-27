@@ -48,3 +48,10 @@ Sudaryta 2026-12-27. Tikslas: visa programa turi atitikti 2027 m. taikomus reika
 7. Mėnesinis PDF archyvas ir realūs bandymai.
 
 Po kiekvieno etapo: atnaujinti šį failą, `kontekstas.md`, `readme.txt` ir `Funkciju_ir_teises_aktu_aprasymas.md`; užrašyti testų rezultatus; prieš publikavimą išsaugoti atsarginę kodo kopiją.
+
+
+## Papildymas apie programos patikrą ir tolesnį darbą
+
+Paskelbta po ankstesnės registro suvestinės: VVAIS rekvizitų užpildymas iš nustatymų bei pasirinktų kortelių, nesusietų sąskaitų informacinis perspėjimas ir filtras, atskiras sąskaitų dokumentų R2 archyvas, preparatų EMA ir rankinio PDF peržiūra. Paraiškos dokumento originalas naudojamas laikinai peržiūrai. Preparato kortelės galvijų varnelė filtruoja lentelę, o išgauti kitų rūšių įrašai išlieka.
+
+Dar suplanuota: DI pasiūlymus iš oficialaus PDF atskirti pagal rūšį, vartojimo būdą, produkciją, vienetą, sąlygą ir draudimą; prieš naudojant juos gydyme reikalauti patvirtinimo. Trūkstamos išlaukos negalima laikyti nuline. Šiame etape programos pakeitimai yra techniniai; laukiama 2027 m. dokumentų patikrų. Galutinis V-1099 TAR tekstas, V-753 III–IV skyriai ir oficialus VMVT `.xlsx` lieka nepatikrinti šiame etape. Bandymų apimtis ir perdavimo informacija surašyta `kontekstas.md`.
