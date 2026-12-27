@@ -425,6 +425,23 @@ function ensureClassificationSelectOptions(){
   }
 }
 
+function renderMedCardControlPreview(cl, source){
+  const box = $("med-card-control-preview");
+  if(!box) return;
+  if(!cl || !cl.controlFlags){
+    box.textContent = "Atskirų požymių peržiūra atnaujinama išsaugojus kortelę arba pasirinkus VMVT įrašą.";
+    return;
+  }
+  const status = {receptinis:"Receptinis",nereceptinis:"Nereceptinis",netaikoma:"Netaikoma"}[cl.prescriptionStatus] || "Nenustatyta";
+  const flag = v => v === true ? "Taip" : v === false ? "Ne" : "Nenustatyta";
+  const f = cl.controlFlags;
+  box.textContent = source + " • Receptiškumas: " + status +
+    " • Tik veterinarijos gydytojui: " + flag(f.tik_vet) +
+    " • Narkotinis: " + flag(f.narkotinis) +
+    " • Psichotropinis: " + flag(f.psichotropinis) +
+    (cl.classificationNeedsReview ? " • Reikia patikrinti." : "");
+}
+
 function syncMedCardClassificationInputs(card, draftLeaflet){
   ensureClassificationSelectOptions();
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet"), hintEl = $("med-card-class-hint");
@@ -435,6 +452,7 @@ function syncMedCardClassificationInputs(card, draftLeaflet){
   pgEl.value = cl.pharmaGroup || "";
   rxEl.value = cl.rxStatus || "";
   atcEl.value = cl.atcvet || "";
+  renderMedCardControlPreview(cl, draftLeaflet ? "Juodraščio peržiūra" : "Kortelės peržiūra");
   if(hintEl){
     const hasExplicit = Boolean(card?.pharmaGroup || card?.rxStatus || card?.atcvet);
     const antiNote = typeof isAntimicrobialAtcvet === "function" && isAntimicrobialAtcvet(cl.atcvet)
@@ -466,6 +484,9 @@ function applyVmvtCatalogRowToClassification(row){
   if(atc) atcEl.value = atc;
   if(mappedGroup) pgEl.value = mappedGroup;
   if(mappedRx) rxEl.value = mappedRx;
+  const preview = typeof independentControlClassification === "function"
+    ? independentControlClassification({registryLegal:row.legal || ""}, "", "") : null;
+  renderMedCardControlPreview(preview, "VMVT pasiūlymo peržiūra");
   medicineCardDirty = true;
   if(hintEl){
     hintEl.textContent = `Paimta iš VMVT katalogo: ${row.name}${row.code ? " (" + row.code + ")" : ""}${row.legal ? " • " + row.legal : ""}${atc ? " • ATCvet: " + atc : ""}. Peržiūrėk ir paspausk „Išsaugoti preparato kortelę“.`;
@@ -474,7 +495,7 @@ function applyVmvtCatalogRowToClassification(row){
 }
 
 ["med-card-pharma-group", "med-card-rx-status"].forEach(id => {
-  if($(id)) $(id).onchange = () => { medicineCardDirty = true; };
+  if($(id)) $(id).onchange = () => { medicineCardDirty = true; renderMedCardControlPreview(null); };
 });
 if($("med-card-atcvet")){
   $("med-card-atcvet").oninput = () => {
