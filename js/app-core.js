@@ -71,6 +71,12 @@ const PHARMA_GROUPS = [
   { id: "biocidas", label: "Biocidas / dezinfekantas / rodenticidas / insekticidas" },
   { id: "priemone", label: "Ūkio / darbo priemonė, diagnostika, įranga" }
 ];
+const PRESCRIPTION_STATUSES = [
+  { id: "receptinis", label: "Receptinis" },
+  { id: "nereceptinis", label: "Nereceptinis" },
+  { id: "netaikoma", label: "Netaikoma (biocidas / priemonė / papildas)" }
+];
+const PRESCRIPTION_STATUS_MAP = Object.fromEntries(PRESCRIPTION_STATUSES.map(x => [x.id, x.label]));
 const RX_STATUSES = [
   { id: "receptinis", label: "Receptinis" },
   { id: "nereceptinis", label: "Nereceptinis" },
@@ -113,29 +119,74 @@ function rxStatusFromLegalText(legalText){
   return "";
 }
 
-// Stage 1: independent classification view. Legacy rxStatus/kind and stock
-// routing remain unchanged until all consumers are migrated and tested.
+function normalizeControlFlagValue(v){
+  if(v === true || v === "true") return true;
+  if(v === false || v === "false") return false;
+  return null;
+}
+
+function normalizeControlFlags(flags){
+  const f = flags && typeof flags === "object" ? flags : {};
+  return {
+    narkotinis: normalizeControlFlagValue(f.narkotinis),
+    psichotropinis: normalizeControlFlagValue(f.psichotropinis),
+    tik_vet: normalizeControlFlagValue(f.tik_vet)
+  };
+}
+
+// Stage 2B: validate and derive legacy rxStatus from the 3-status model + 3 independent control flags.
+// Official tik_vet is never forced to true solely because narkotinis is true.
+function composeLegacyRxStatus(prescriptionStatus, controlFlags){
+  const basic = new Set(["receptinis", "nereceptinis", "netaikoma"]);
+  const ps = basic.has(prescriptionStatus) ? prescriptionStatus : "";
+  const f = normalizeControlFlags(controlFlags);
+  if(f.narkotinis === true && f.psichotropinis === true){
+    return { error: "Preparatas negali būti vienu metu pažymėtas kaip narkotinis (II sąrašas) ir psichotropinis (III sąrašas). Patikrink oficialų medžiagų sąrašą." };
+  }
+  const requiresRx = f.narkotinis === true || f.psichotropinis === true || f.tik_vet === true;
+  if(requiresRx && (ps === "nereceptinis" || ps === "netaikoma")){
+    return { error: "Narkotiniai, psichotropiniai ir „tik veterinarijos gydytojui“ skirti preparatai yra receptiniai – pasirink receptiškumo statusą „Receptinis“." };
+  }
+  const effectivePrescriptionStatus = requiresRx ? "receptinis" : ps;
+  let legacyRxStatus = effectivePrescriptionStatus;
+  if(f.narkotinis === true) legacyRxStatus = "narkotinis";
+  else if(f.psichotropinis === true) legacyRxStatus = "psichotropinis";
+  else if(f.tik_vet === true) legacyRxStatus = "tik_vet";
+  return {
+    error: "",
+    prescriptionStatus: effectivePrescriptionStatus,
+    controlFlags: f,
+    rxStatus: legacyRxStatus
+  };
+}
+
+// Stage 1 / 2B: independent classification view. Legacy rxStatus/kind and stock
+// routing remain compatible with all existing journals and 6 filter pills.
 function independentControlClassification(card, legacyKind, legacyRxStatus){
   const c = card && typeof card === "object" ? card : {};
   const legacy = [legacyKind, legacyRxStatus, c.kind, c.rxStatus];
-  const stored = c.controlFlags || {};
+  const stored = normalizeControlFlags(c.controlFlags);
   const texts = [c.registryCatalog?.legal, c.registryLegal, c.leafletData?.legal_status, c.preparationDescription?.record?.legal?.name]
     .filter(x=>typeof x==="string" && x.trim());
   const plain = s=>String(s||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
   // Only affirmative, explicit labels are interpreted. No ATC-based inference.
   const negated = s=>/\b(?:ne\s*yra|nepriskiriam\w*|neturi\w*|nera|be)\s+(?:narkotin|psichotrop)/.test(s) ||
     /\b(?:nenarkotin|nepsichotrop)/.test(s) || /\b(?:narkotin|psichotrop)\w*[^;,.]*(?:neturi|nera|nepriskiriam)/.test(s);
-  const controlled = type=>legacy.includes(type)||stored[type]===true||
-    texts.some(t=>{const s=plain(t);return !negated(s)&&new RegExp("\\b"+(type==="narkotinis"?"narkotin":"psichotrop")).test(s);});
+  const textSaysControlled = type => texts.some(t=>{const s=plain(t);return !negated(s)&&new RegExp("\\b"+(type==="narkotinis"?"narkotin":"psichotrop")).test(s);});
+  const textSaysVetOnly = texts.some(t=>/\btik\s+vet(?:erinarijos)?\.?\s*gydytoj/.test(plain(t)));
+  const controlled = type=>legacy.includes(type)||stored[type]===true||textSaysControlled(type);
   const narcotic=controlled("narkotinis"), psychotropic=controlled("psichotropinis");
-  const vetOnly=legacy.includes("tik_vet")||stored.tik_vet===true||c.leafletData?.vet_only===true||
-    texts.some(t=>/\btik\s+vet(?:erinarijos)?\.?\s*gydytoj/.test(plain(t)));
+  const vetOnly=legacy.includes("tik_vet")||stored.tik_vet===true||c.leafletData?.vet_only===true||textSaysVetOnly;
+  const flagConflict = (stored.narkotinis===false && textSaysControlled("narkotinis")) ||
+    (stored.psichotropinis===false && textSaysControlled("psichotropinis")) ||
+    (stored.tik_vet===false && textSaysVetOnly);
   const basic = new Set(["receptinis","nereceptinis","netaikoma"]);
-  const previous = basic.has(legacyRxStatus) ? legacyRxStatus : "";
+  const explicitStored = basic.has(c.prescriptionStatus) ? c.prescriptionStatus : "";
+  const previous = explicitStored || (basic.has(legacyRxStatus) ? legacyRxStatus : "");
   const fromText = texts.map(rxStatusFromLegalText).filter(t=>basic.has(t));
   const evidence = new Set([previous,...fromText].filter(Boolean));
   if(narcotic||psychotropic||vetOnly) evidence.add("receptinis");
-  const conflict = evidence.size>1 || (narcotic&&psychotropic);
+  const conflict = evidence.size>1 || (narcotic&&psychotropic) || flagConflict;
   const prescriptionStatus = narcotic||psychotropic||vetOnly ? "receptinis" : conflict ? "" : [...evidence][0]||"";
   return {
     prescriptionStatus,
@@ -148,6 +199,19 @@ function independentControlClassification(card, legacyKind, legacyRxStatus){
     restrictKeeperTransfer:narcotic||vetOnly,
     classificationNeedsReview:conflict||!prescriptionStatus||texts.some(t=>negated(plain(t)))
   };
+}
+
+function formatClassificationStatus(cl){
+  if(!cl) return "–";
+  const baseLabel = { receptinis: "Receptinis", nereceptinis: "Nereceptinis", netaikoma: "Netaikoma" }[cl.prescriptionStatus] || "";
+  const flags = cl.controlFlags || {};
+  const parts = [];
+  if(baseLabel) parts.push(baseLabel);
+  if(flags.narkotinis === true) parts.push("Narkotinis (II sąr.)");
+  if(flags.psichotropinis === true) parts.push("Psichotropinis (III sąr.)");
+  if(flags.tik_vet === true) parts.push("Tik vet. gydytojui");
+  if(parts.length) return parts.join(" • ");
+  return cl.rxLabel || "Nenustatyta";
 }
 
 function extractCardAtcvet(card){
@@ -186,9 +250,10 @@ function deriveClassification(itemOrKind, card){
   }
 
   if(!rxStatus){
-    if(k === "narkotinis") rxStatus = "narkotinis";
-    else if(k === "psichotropinis") rxStatus = "psichotropinis";
-    else if(c?.leafletData?.vet_only === true) rxStatus = "tik_vet";
+    if(c?.controlFlags?.narkotinis === true || k === "narkotinis") rxStatus = "narkotinis";
+    else if(c?.controlFlags?.psichotropinis === true || k === "psichotropinis") rxStatus = "psichotropinis";
+    else if(c?.controlFlags?.tik_vet === true || c?.leafletData?.vet_only === true) rxStatus = "tik_vet";
+    else if(c && PRESCRIPTION_STATUS_MAP[c.prescriptionStatus]) rxStatus = c.prescriptionStatus;
     else if(k === "antiparazitinis (nereceptinis)" || k === "nereceptinis") rxStatus = "nereceptinis";
     else if(RX_KINDS.has(k)) rxStatus = "receptinis";
     else if(pharmaGroup === "biocidas" || pharmaGroup === "priemone" || pharmaGroup === "vitaminai_mineralai") rxStatus = "netaikoma";
@@ -197,14 +262,17 @@ function deriveClassification(itemOrKind, card){
     }
   }
 
-  return {
+  const independent = independentControlClassification(c, k, rxStatus);
+  const out = {
     pharmaGroup,
     pharmaLabel: PHARMA_GROUP_MAP[pharmaGroup] || "",
     rxStatus,
     rxLabel: RX_STATUS_MAP[rxStatus] || "",
-    ...independentControlClassification(c,k,rxStatus),
+    ...independent,
     atcvet
   };
+  out.statusLabel = formatClassificationStatus(out);
+  return out;
 }
 
 function syncLegacyKindFromClassification(pharmaGroup, rxStatus, fallbackKind){
@@ -226,6 +294,7 @@ function syncLegacyKindFromClassification(pharmaGroup, rxStatus, fallbackKind){
   }
   if(rxStatus === "nereceptinis") return "nereceptinis";
   if(rxStatus === "receptinis" || rxStatus === "tik_vet") return "receptinis";
+  if(fb === "narkotinis" || fb === "psichotropinis") return "receptinis";
   return fb || "receptinis";
 }
 
@@ -233,7 +302,7 @@ function formatClassificationBadge(itemOrKind, card){
   const cl = deriveClassification(itemOrKind, card);
   const parts = [];
   if(cl.pharmaLabel) parts.push(cl.pharmaLabel);
-  if(cl.rxLabel && cl.rxStatus !== "netaikoma") parts.push(cl.rxLabel);
+  if(cl.statusLabel && cl.prescriptionStatus !== "netaikoma") parts.push(cl.statusLabel);
   if(cl.atcvet) parts.push(`ATCvet: ${cl.atcvet}`);
   return parts.join(" • ");
 }

@@ -40,3 +40,62 @@ assert.match(previewBox.textContent,/Tik veterinarijos gydytojui: Taip/);
 vm.runInContext('renderMedCardControlPreview(null)',ctx);
 assert.doesNotMatch(previewBox.textContent,/Narkotinis: Taip/);
 console.log("Card control preview: passed.");
+
+// Stage 2B: 3 prescription statuses + 3 independent editable control flags + legacy compatibility.
+assert.equal(run('PRESCRIPTION_STATUSES.length'), 3);
+assert.deepEqual(run('PRESCRIPTION_STATUSES.map(x=>x.id)'), ["receptinis", "nereceptinis", "netaikoma"]);
+
+// Narcotic + tik_vet can coexist; narcotic alone never forces official tik_vet=true.
+{
+  const both = run('composeLegacyRxStatus("receptinis", { narkotinis: true, tik_vet: true, psichotropinis: false })');
+  assert.equal(both.error, "");
+  assert.equal(both.prescriptionStatus, "receptinis");
+  assert.equal(both.rxStatus, "narkotinis");
+  assert.equal(both.controlFlags.narkotinis, true);
+  assert.equal(both.controlFlags.tik_vet, true);
+  assert.equal(both.controlFlags.psichotropinis, false);
+
+  const narcOnly = run('composeLegacyRxStatus("receptinis", { narkotinis: true, tik_vet: null, psichotropinis: false })');
+  assert.equal(narcOnly.error, "");
+  assert.equal(narcOnly.controlFlags.tik_vet, null);
+  const derived = run('deriveClassification("narkotinis", { prescriptionStatus: "receptinis", rxStatus: "narkotinis", controlFlags: { narkotinis: true, tik_vet: null, psichotropinis: false } })');
+  assert.equal(derived.controlFlags.tik_vet, null);
+  assert.equal(derived.restrictKeeperTransfer, true);
+  assert.match(derived.statusLabel, /Receptinis.*Narkotinis/);
+}
+
+// Invalid combinations are rejected cleanly.
+{
+  const narcOtc = run('composeLegacyRxStatus("nereceptinis", { narkotinis: true })');
+  assert.ok(narcOtc.error.length > 0);
+  const psyNa = run('composeLegacyRxStatus("netaikoma", { psichotropinis: true })');
+  assert.ok(psyNa.error.length > 0);
+  const bothCtrl = run('composeLegacyRxStatus("receptinis", { narkotinis: true, psichotropinis: true })');
+  assert.ok(bothCtrl.error.length > 0);
+}
+
+// Conflict between explicit manual false and official VMVT text triggers review.
+{
+  const conflict = run('independentControlClassification({ controlFlags: { narkotinis: false }, registryLegal: "Narkotinis veterinarinis vaistas" }, "", "")');
+  assert.equal(conflict.classificationNeedsReview, true);
+}
+
+// Supplements stay out of biocide journal; psychotropics stay in rx pill, not narcotics.
+{
+  const suppKind = run('syncLegacyKindFromClassification("vitaminai_mineralai", "netaikoma", "")');
+  assert.equal(suppKind, "papildas / mineralai");
+  assert.equal(run('matchGroup("papildas / mineralai", "biocides")'), false);
+  const bioKind = run('syncLegacyKindFromClassification("biocidas", "netaikoma", "rodenticidas (nuo graužikų)")');
+  assert.equal(bioKind, "rodenticidas (nuo graužikų)");
+  assert.equal(run('matchGroup("rodenticidas (nuo graužikų)", "biocides")'), true);
+  const psyKind = run('syncLegacyKindFromClassification("anestetikas_sedatyvas", "psichotropinis", "")');
+  assert.equal(psyKind, "psichotropinis");
+  assert.equal(run('matchGroup("psichotropinis", "rx")'), true);
+  assert.equal(run('matchGroup("psichotropinis", "narc")'), false);
+}
+
+// HTML includes all 3 editable control flag selects.
+assert.match(html, /id="med-card-flag-vet-only"/);
+assert.match(html, /id="med-card-flag-narcotic"/);
+assert.match(html, /id="med-card-flag-psychotropic"/);
+console.log("Stage 2B editable 3-status + 3-flag classification: passed.");

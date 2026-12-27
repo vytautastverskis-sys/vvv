@@ -630,3 +630,8 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Pridėti paslaugų teikėjo rekvizitai nustatymuose (įtraukiami į kopijas ir 6 priedo .xlsx/spausdinimo antraštę), gyvūno kategorijos/etapo pasirinkimas bei tęstinio perdavimo žyma gydymuose (su B1-457 43.9 p. apsauga nuo narkotikų ir „tik vet. gydytojui“ perdavimo), receptinių paskyrimų (3 st., be nurašymo iš sandėlio) įvedimas ataskaitos kortelėje.
 - Testai: annual-report, drug-classification, vial-treatment-integration, auto-backup, cloud-backup-first PASS; visa rinktinė 32/37 PASS.
 - Nepatikrinta: oficialus VMVT .xlsx šablonas.
+
+2026-12-27 – klasifikavimo pertvarkymo 2B etapas (šaka classification-2027-stage2b, nepublikuota)
+- Kortelėje įdiegti 3 pagrindiniai receptiškumo statusai (receptinis, nereceptinis, netaikoma + nenustatyta) ir 3 atskirai redaguojami požymiai (tik veterinarijos gydytojui, narkotinis II sąr., psichotropinis III sąr.) su prieštarų tikrinimu ir originalaus VMVT teksto išsaugojimu. Esami 6 filtrai, istoriniai judėjimai ir papildų atskyrimas nuo biocidų išsaugoti.
+- Testai: JS sintaksė OK, control-classification, drug-classification, annual-report PASS; visa rinktinė 32/37 PASS.
+- Liko: gyvas naršyklės bandymas ir sąskaitų importo peržiūros suvienodinimas (3 etapas).
