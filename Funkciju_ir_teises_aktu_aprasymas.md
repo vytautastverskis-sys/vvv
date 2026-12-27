@@ -121,9 +121,9 @@ Naudotojas patikslino, kad esami duomenys bandomieji ir galės būti įkelti iš
 Naudotojas suderino gamintojo galiojimo išankstinius perspėjimus: likus 30 kalendorinių dienų geltona, likus 14 d. oranžinė, pasibaigus raudona ir netinkama naudoti. Sandėlio data rodo likusias dienas, viršuje išskleidžiamas artėjančio galiojimo partijų sąrašas su laisvu nepradėtu kiekiu, surikiuotas pagal terminą. Galiojimo diena imtinai laikoma tinkama iki dienos pabaigos pagal esamą programos logiką; flakonų individualus terminas nepakeistas. Naujame vienos įprastos pasibaigusios partijos mygtuke nurašymas tik patvirtinus faktą, gydytoją, kiekį ir galiojimą; vienas nuostolio judėjimas, pažymimi pradėti flakonai ir neatidarytas likutis, apsauga nuo dvigubo nurašymo, nesuderintų duomenų ir rezervacijų. Bendroje sandėlio nurašymų istorijoje rodoma data, serija, priežastis, kiekis, asmuo. Kontroliuojami narkotiniai/psichotropiniai ir biocidai šiame etape nepatenka į bendrą naują veiksmą – jų atskirų žurnalų nurašymą ir teisinių reikalavimų atitiktį reikia patikrinti atskirai. Teisinės redakcijos šiame techniniame etape netikrintos. Vietoje 7 Node testų rinkiniai ir JS sintaksė praėjo, įskaitant 185 ml per visos partijos nurašymą (85 pradėta +100 neatidaryta), dvigubo nurašymo blokavimą, 30/14/0 d. ribas. Reikia GitHub CI, tikros naršyklės ir duomenų bandymo. Pakeitimas nepaskelbtas pagrindinėje programoje.
 
 
-## 2026-12-27 — B1-457 patikra pagal pateiktą suvestinę (AR_2024-11-14.docx)
+## 2026-12-27 — B1-457 patikra pagal pateiktą suvestinę (teisine_baze/B1-457_suvestine_2024-11-14.docx)
 
-**Šaltinis ir apribojimai.** Failas [AR_2024-11-14.docx](AR_2024-11-14.docx) – VMVT direktoriaus 2012-06-04 įsakymo Nr. B1-457 „Dėl reikalavimų veterinarijos paslaugų teikėjams patvirtinimo“ suvestinė redakcija nuo 2024-11-14 (paskutinis pakeitimas B1-649, 2024-06-10, TAR 2024-06-13). Perskaityta iš failo 2026-12-27; ar po 2024-11-14 yra naujesnė redakcija, **nepatikrinta** (e-tar.lt ir vmvt.lrv.lt iš kūrimo aplinkos grąžina HTTP 403). 6 priedo stulpeliai ir išnašos perskaityti iš dokumento (žr. žemiau); oficiali XLSX forma iš VMVT svetainės **nepatikrinta**.
+**Šaltinis ir apribojimai.** Failas [teisine_baze/B1-457_suvestine_2024-11-14.docx](teisine_baze/B1-457_suvestine_2024-11-14.docx) – VMVT direktoriaus 2012-06-04 įsakymo Nr. B1-457 „Dėl reikalavimų veterinarijos paslaugų teikėjams patvirtinimo“ suvestinė redakcija nuo 2024-11-14 (paskutinis pakeitimas B1-649, 2024-06-10, TAR 2024-06-13). Perskaityta iš failo 2026-12-27; ar po 2024-11-14 yra naujesnė redakcija, **nepatikrinta** (e-tar.lt ir vmvt.lrv.lt iš kūrimo aplinkos grąžina HTTP 403). 6 priedo stulpeliai ir išnašos perskaityti iš dokumento (žr. žemiau); oficiali XLSX forma iš VMVT svetainės **nepatikrinta**.
 
 ### Teisiniai reikalavimai (iš B1-457 teksto)
 
@@ -249,3 +249,40 @@ Pastabos: kiekiai nurodomi **išorinėmis pakuotėmis**, jei jų nėra – vidin
 | Data | Aktas | Rezultatas | Veikia funkcijas | Kitas veiksmas |
 |---|---|---|---|---|
 | 2026-12-27 | SAM V-1099 (V-753 pakeitimas), pateiktas projekto failas | Perskaitytas visas tekstas, 1 ir 2 priedų formos. Įsigaliojimas 2027-03-01 (neatitinka ankstesnio 2027-01-01). | Narkotikų žurnalas, ketvirčio ataskaita, VET žyma, klasifikavimas | Patikrinti galutinį TAR tekstą ir V-753 III–IV skyrius |
+
+## 2026-12-27 — B1-200 (B1-119), B1-201 (B1-35), B1-562, V-854 patikra pagal pateiktus failus
+
+**Šaltiniai** (visi išsaugoti [teisine_baze/](teisine_baze/)): B1-200 receptų ir paraiškų rašymo taisyklės (suvestinė 2024-02-15, apima B1-119); B1-201 (B1-35 nauja redakcija, 2025-01-23); B1-562 (veterinarinių medicininių atliekų tvarkymas); V-854 (2024-08-29, V-753 pakeitimas). Perskaityta iš failų; ar yra naujesnės redakcijos, **nepatikrinta** (e-tar.lt ir vmvt.lrv.lt iš kūrimo aplinkos grąžina HTTP 403).
+
+### B1-200 / B1-119 – receptai ir paraiškos
+- E. receptai ir e. paraiškos rašomi VMVT sistemoje (VVAIS); privalomi nuo 2026-01-01.
+- Paraišką gali išrašyti tik veterinarijos gydytojas, turintis galiojančią licenciją ir esantis gyvūnų laikytojo darbuotojas (23 p.). Pagal paraišką įsigyti vaistai naudojami **tik to laikytojo** gyvūnams gydyti.
+- Netinkamai užpildyti popieriniai receptai / paraiškos ir pasibaigusio galiojimo – negalioja (14, 32 p.). Popieriniai saugomi ≥5 m. „Faktiškai išduotą kiekį“ pildo vaistinė / didmenininkas.
+- Formoje galiojimas: „10 kalendorinių dienų / 5 kalendorinės dienos“. **Sąlyga, kada kuris galioja, pateiktame tekste nenurodyta** (tikėtina, 5 d. – antimikrobiniams pagal Reg. 2019/6 – **nepatikrinta**). Dienų skaičiavimo taisyklė – nepatikrinta.
+- Išlauka nurodoma recepte (15.3 p.); „kaskados“ žyma.
+- Programai: paraiškų importo iš VVAIS dar nėra; importuojant reikia galiojimo lango, išduoto ir prašyto kiekio skirtumo ir apsaugos nuo dvigubo įsigijimo.
+
+### B1-201 (B1-35, 2025-01-23)
+- Daugiausia taikoma didmenininkams ir vaistinėms (mažmenininkų tarpusavio pardavimas iki 50 pirminių pakuočių per mėn.; didmenininko metinė pardavimo ataskaita iki vasario 15 d.).
+- Pristatymo dokumente turi būti: pavadinimas, reg. Nr., serija, kiekis, paraiškos Nr. – naudinga sąskaitų / paraiškų sutikrinimui. Tiesioginių pareigų paslaugų teikėjui mažai.
+
+### B1-562 – veterinarinės medicininės atliekos
+- Pasibaigę / netinkami vaistai – atliekos: **18 02 07** (pavojingos, pvz. citotoksiniai) arba **18 02 08** (kiti vaistai; rekomenduojama tvarkyti kaip pavojingus).
+- Pavojingos laikomos ≤6 mėn., nepavojingos ≤1 m. Atliekų žurnalas: pavojingos – ne rečiau kaip kas 2 savaites, nepavojingos – kas mėnesį; įrašuose atliekos kodas ir perdavimo dokumento Nr./data. Kompiuterinis žurnalas spausdinamas kas mėnesį, pasirašomas, saugomas 5 m.; perdavimo dokumentai 3 m. (nepavojingos) / 5 m. (pavojingos).
+- Perdavimui tvarkytojui reikia dokumento (sąskaita ar aktas: rūšis, kodas, svoris, data). ≥10 darbuotojų – procedūros aprašas. Tuščių flakonų pakuotė – kodas 15.
+- Programai: **nurašymas** (apskaita), **perdavimas atliekų tvarkytojui** ir **sunaikinimas** – skirtingi veiksmai; atliekų žurnalas dar nerealizuotas.
+
+### V-854 (V-753 pakeitimas)
+- 13 p.: skiriant narkotinį / psichotropinį preparatą ambulatorinis žurnalas pildomas tą pačią gydymo dieną.
+- 14 p.: psichotropiniai, įsigyti pagal paraišką, į vaistų žurnalą (B1-457 2 priedas) įrašomi **tą pačią dieną**.
+- 17 p.: narkotikų ketvirčio apyvartos ataskaita (2 priedas) VVKT (vvkt@vvkt.lt) ir VMVT (info@vmvt.lt) **iki kito po ketvirčio mėnesio 15 d.** (gauta, panaudota, likutis).
+- Pereinamasis: senos formos receptų blankai galioja iki 2025-12-31.
+- Programoje: dabartinis priminimas `js/narcotics.js` bendras, be 15 d. termino – **neįgyvendinta**.
+
+### Patikrų žurnalas (papildymas)
+| Data | Aktas | Būsena | Kas liko |
+|---|---|---|---|
+| 2026-12-27 | B1-200 / B1-119 | patikrinta pagal failą | 5 vs 10 d. sąlyga, skaičiavimas |
+| 2026-12-27 | B1-201 (B1-35) | patikrinta pagal failą | – |
+| 2026-12-27 | B1-562 | patikrinta pagal failą | atliekų žurnalo realizacija |
+| 2026-12-27 | V-854 | patikrinta pagal failą | 13/14/17 p. kode |
