@@ -23,3 +23,20 @@ a=run('independentControlClassification({registryLegal:"Nepriskiriamas narkotini
 assert.equal(a.controlFlags.narkotinis,null);assert.equal(a.classificationNeedsReview,true);
 assert.equal(run('syncLegacyKindFromClassification("anestetikas_sedatyvas","narkotinis","")'),"narkotinis");
 console.log("Independent control flags: 10 scenarios passed.");
+
+// Card preview uses independent flags, does not mutate the record, and clears stale values.
+const ledgers=fs.readFileSync(path.join(process.env.TEST_JS||"js","medicine-ledgers.js"),"utf8");
+const html=fs.readFileSync("vetas3.html","utf8");
+assert.match(html,/id="med-card-control-preview"/);
+const previewBox={textContent:""};
+ctx.$=id=>id==="med-card-control-preview"?previewBox:null;
+vm.runInContext(ledgers.slice(ledgers.indexOf("function renderMedCardControlPreview("),ledgers.indexOf("function syncMedCardClassificationInputs(")),ctx);
+vm.runInContext('renderMedCardControlPreview(deriveClassification("narkotinis",{rxStatus:"narkotinis"}),"Kortelės peržiūra")',ctx);
+assert.match(previewBox.textContent,/Receptiškumas: Receptinis/);
+assert.match(previewBox.textContent,/Narkotinis: Taip/);
+assert.match(previewBox.textContent,/Tik veterinarijos gydytojui: Nenustatyta/);
+vm.runInContext('renderMedCardControlPreview(independentControlClassification({registryLegal:"Narkotinis; tik veterinarijos gydytojui"},"",""),"VMVT pasiūlymo peržiūra")',ctx);
+assert.match(previewBox.textContent,/Tik veterinarijos gydytojui: Taip/);
+vm.runInContext('renderMedCardControlPreview(null)',ctx);
+assert.doesNotMatch(previewBox.textContent,/Narkotinis: Taip/);
+console.log("Card control preview: passed.");
