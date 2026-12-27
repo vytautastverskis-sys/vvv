@@ -1009,6 +1009,13 @@ function expiredBatchSpecialCategory(batch,card){
 function expiredBatchSpecialHandling(batch,card){
   return Boolean(expiredBatchSpecialCategory(batch,card));
 }
+function receiptInvoiceKey(invoice) {
+  const number = key(invoice?.number || "");
+  if (!number) return "";
+  const supplier = invoice.supplier_id || key(invoice.supplier_code || invoice.supplier || "");
+  return JSON.stringify([supplier, number]);
+}
+
 function renderM(){
   const db=loadM(), farms=loadA().farms;
   wirePrivateCostToggle("stock-cost-toggle",renderM);
@@ -1221,18 +1228,37 @@ function renderM(){
 
   const jMovs = db.movements.filter(m => m.type==="užpajamavimas" && (!jOwn || (m.owner||VET_OWNER) === jOwn));
   renderPills("jtabs", jTab, jMovs, id=>{ jTab=id; renderM(); });
-  const ms=jMovs.filter(m=>matchGroup(m.kind,jTab)).slice().sort((a,b)=>(b.received_at||"").localeCompare(a.received_at||"")||b.at.localeCompare(a.at));
+  const receiptRows = jMovs.filter(m => matchGroup(m.kind, jTab)).sort((a,b)=>(b.received_at||"").localeCompare(a.received_at||"")||b.at.localeCompare(a.at));
+  const linksByInvoice = new Map();
+  for (const movement of db.movements) {
+    const invoice = movement.invoice;
+    const invoiceKey = receiptInvoiceKey(invoice);
+    if (movement.type !== "užpajamavimas" || !invoiceKey || !Array.isArray(movement.paraiska_numbers)) continue;
+    if (!linksByInvoice.has(invoiceKey)) linksByInvoice.set(invoiceKey, new Set());
+    for (const number of movement.paraiska_numbers) {
+      if (number) linksByInvoice.get(invoiceKey).add(number);
+    }
+  }
+  const onlyUnlinked = $("journal-unlinked")?.checked;
+  const ms = onlyUnlinked ? receiptRows.filter(m => {
+    const invoiceKey = receiptInvoiceKey(m.invoice);
+    return invoiceKey && !linksByInvoice.get(invoiceKey)?.size;
+  }) : receiptRows;
+  $("jempty").textContent = onlyUnlinked ? "Nesusietų sąskaitų nėra." : "Kol kas įrašų nėra.";
   $("jcount").textContent=jMovs.length?`(${ms.length})`:""; $("jempty").classList.toggle("hidden",ms.length>0); $("journal").classList.toggle("hidden",!ms.length);
   const medKey=m=>(db.batches[m.batch]||{}).med_key||key(m.name);
-  const jMetrics = buildReceiptLedgerMetrics(db, ms, "month");
-  tableOf($("journal"),["Gauta","Sandėlis","Vaistas","Rūšis","Serija","Pagaminimo data","Galioja iki","Kiekis","Sunaudota per mėnesį","Likutis mėnesio pabaigoje","Tiekėjas","Sąskaita","Sąsk. data"],
+  const jMetrics = buildReceiptLedgerMetrics(db, receiptRows, "month");
+  tableOf($("journal"),["Gauta","Sandėlis","Vaistas","Rūšis","Serija","Pagaminimo data","Galioja iki","Kiekis","Sunaudota per mėnesį","Likutis mėnesio pabaigoje","Tiekėjas","Sąskaita","Sąsk. data","VVAIS paraiškos"],
     ms.map(m=>{
       const ow = m.owner||VET_OWNER;
       const met = jMetrics.get(m) || { showSummary: false, used: 0, balance: null };
       const batch=db.batches[m.batch]||{};
       const usedCell = met.showSummary && met.used > 0 ? (fmtQ(met.used)+" "+m.unit) : "";
       const remCell = met.showSummary && met.balance !== null ? (fmtQ(met.balance)+" "+m.unit) : "–";
-      return {cells:[m.received_at||"",ownerLabel(ow,farms),m.name,m.kind,m.serial||"–",m.manufacture_date||batch.manufacture_date||"–",m.expiry||"be galiojimo",fmtQ(m.qty)+" "+m.unit, usedCell, remCell,m.invoice.supplier||"",m.invoice.number||"",m.invoice.date||""]};
+      const invoiceKey = receiptInvoiceKey(m.invoice);
+      const numbers = [...(linksByInvoice.get(invoiceKey) || [])];
+      const status = numbers.length ? numbers.join(", ") : invoiceKey ? "Paraiška nesusieta" : "–";
+      return {cells:[m.received_at||"",ownerLabel(ow,farms),m.name,m.kind,m.serial||"–",m.manufacture_date||batch.manufacture_date||"–",m.expiry||"be galiojimo",fmtQ(m.qty)+" "+m.unit, usedCell, remCell,m.invoice?.supplier||"",m.invoice?.number||"",m.invoice?.date||"",status]};
     }));
 
   /* žurnalas pagal vaistą (2 priedo forma) */
@@ -1273,6 +1299,7 @@ function renderM(){
   if(typeof renderMedicalWaste === "function") renderMedicalWaste();
   if(typeof renderMonthlyArchive === "function") renderMonthlyArchive();
 }
+if ($("journal-unlinked")) $("journal-unlinked").onchange = renderM;
 ["sq","skind","szero","jdrug","sowner","jowner","jdowner"].forEach(i=>{ $(i).oninput = renderM; $(i).onchange = renderM; });
 
 function vialNowLocalInput(){

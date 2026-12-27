@@ -899,6 +899,10 @@ $("commit").onclick = async ()=>{
   try{ persist(STORE_M,db); }catch(e){ msg($("invmsgs"),"err","Nepavyko išsaugoti: "+e.message); return; }
   const n=draft.lines.length; draft=null; $("review").classList.add("hidden");
   msg($("invmsgs"),"ok",`Įrašyta ${n} eilučių į „${ownerLabel(owner)}“: naujos partijos ${nb}, papildytos esamos ${mb}.`); renderM();renderBio();
+  const receiptRows = db.movements.slice(-n);
+  if (!receiptRows.some(movement => movement.paraiska_numbers?.length)) {
+    msg($("invmsgs"), "warn", "Sąskaita užpajamuota. Jei jai taikoma VVAIS paraiška, patikrink susiejimą. Užpajamavimo žurnale ji pažymėta „Paraiška nesusieta“.");
+  }
   if(typeof renderParaiskos==="function") renderParaiskos();
   const emaPending=[...touched].filter(k=>db.catalog[k]?.registryId&&(typeof prepEligible!=="function"||prepEligible(db,k))&&(!db.catalog[k].leafletPdf||db.catalog[k].registryReview?.pending));
   if(emaPending.length&&typeof renderMedicineCards==="function"){
