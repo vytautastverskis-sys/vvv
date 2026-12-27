@@ -104,4 +104,25 @@ assert.equal(newAiRule.page, 2);
 assert.ok(msgs.some((x) => x.type === "warn" && x.text.includes("esama 10 par.") && x.text.includes("nauja 14 par.")), "įspėjimas rodo abi reikšmes");
 assert.ok(renderCount > 0, "lentelė perpiešta");
 
+// 3. Test unambiguous route fallback in parseAiFullLeafletJson
+{
+  const aiJson = JSON.stringify({
+    routes: ["Leisti į raumenis", "Leisti po oda"],
+    dosing_rules: [
+      { species: "Galvijas", route: "Leisti į raumenis", dose_text: "1 ml / 10 kg" },
+      { species: "Šuo", route: "Leisti į raumenis", dose_text: "1 ml / 10 kg" },
+      { species: "Šuo", route: "Leisti po oda", dose_text: "1 ml / 10 kg" }
+    ],
+    rules: [
+      { species: "Galvijas", route: "", production: "Mėsa", duration: 28, unit: "days" },
+      { species: "Šuo", route: "", production: "Mėsa", duration: 0, unit: "days" }
+    ]
+  });
+  const { withdrawalDraft } = api.parseAiFullLeafletJson(aiJson, { cattleOnly: false });
+  const cow = withdrawalDraft.find((r) => r.species === "Galvijas");
+  const dog = withdrawalDraft.find((r) => r.species === "Šuo");
+  assert.equal(cow.route, "Leisti į raumenis", "vienintelis rūšies būdas paimamas iš dosing_rules");
+  assert.equal(dog.route, "", "kai rūšiai keli būdai, nespėliojama");
+}
+
 console.log("PASS ai-replaces-local-draft");

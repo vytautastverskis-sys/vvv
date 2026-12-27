@@ -82,7 +82,7 @@ Griežtos saugumo taisyklės:
 4. "rules[].duration": skaičius (pvz. 28, 72 arba 0), TIK jei dokumente aiškiai nurodytas skaičius (0 rašyk TIK kai aiškiai parašyta "0 parų" arba "0 val.").
 5. Jei vaistas DRAUDŽIAMAS melžiamoms karvėms / pienui / maistiniams gyvūnams, arba trukmė neaiški / nurodyta tik melžimais – rašyk "duration": null ir "prohibited": true (jei draudžiama), o paaiškinimą į "note". NIEKADA nepaversk draudimo ar nežinomos reikšmės nuliu!
 6. "rules[].unit": tik "days" arba "hours". Jei dokumente matavimo vienetas nenurodytas, "unit" palik "" ir "duration" palik null.
-7. Kiekvienai rūšies + vartojimo būdo + produkcijos (mėsa, pienas, kiaušiniai ir pan.) kombinacijai – atskira eilutė. Nesujunk skirtingų rūšių, būdų ar produkcijos į vieną eilutę.
+7. Kiekvienai rūšies + vartojimo būdo + produkcijos (mėsa, pienas, kiaušiniai ir pan.) kombinacijai – atskira eilutė. Nesujunk skirtingų rūšių, būdų ar produkcijos į vieną eilutę. "rules[].route" negali būti tuščias: jei išlaukų skyriuje vartojimo būdas neminimas, paimk jį iš tos pačios rūšies dozavimo skyriaus ("dosing_rules[].route" arba "routes").
 8. "rules[].condition": jei išlauka taikoma tik tam tikromis sąlygomis (pvz. tik tam tikra dozė, amžius, laktacijos tarpsnis), trumpai aprašyk sąlygą; jei besąlyginė – "".
 9. "rules[].quote": trumpa (iki ~200 simbolių) TIKSLI citata iš dokumento, iš kurios paimta ši eilutė, kad žmogus galėtų patikrinti. "page": puslapio numeris, jei žinomas, kitaip null. Citatos nekurk ir netaisyk.`;
 
@@ -360,11 +360,31 @@ Griežtos saugumo taisyklės:
 
     const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed.rules) ? parsed.rules : [];
     const cattleOnly = options.cattleOnly !== false;
+    const rawRoutes = !Array.isArray(parsed) && Array.isArray(parsed.routes)
+      ? [...new Set(parsed.routes.map(normSpaces).filter(Boolean))]
+      : [];
+    const speciesRoutesMap = new Map();
+    if (!Array.isArray(parsed) && Array.isArray(parsed.dosing_rules)) {
+      for (const dr of parsed.dosing_rules) {
+        if (!dr || typeof dr !== "object") continue;
+        const sp = canonicalSpeciesName(dr.species || "");
+        const rt = normSpaces(dr.route || "");
+        if (!sp || !rt) continue;
+        if (!speciesRoutesMap.has(sp)) speciesRoutesMap.set(sp, new Set());
+        speciesRoutesMap.get(sp).add(rt);
+      }
+    }
+    const resolveFallbackRoute = (sp) => {
+      const spSet = speciesRoutesMap.get(sp);
+      if (spSet && spSet.size === 1) return [...spSet][0];
+      if (!spSet && rawRoutes.length === 1) return rawRoutes[0];
+      return "";
+    };
     const mapped = [];
     for (const item of list) {
       if (!item || typeof item !== "object") continue;
       const species = canonicalSpeciesName(item.species || "Galvijas");
-      const route = normSpaces(item.route || "");
+      const route = normSpaces(item.route || "") || resolveFallbackRoute(species);
       const production = normSpaces(item.production || "");
       if (!production) continue;
       const noteText = normSpaces(item.note || "");

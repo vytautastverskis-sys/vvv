@@ -593,3 +593,8 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: node --check js/*.js OK; 43/43 vietiniai .cjs testai PASS (be *live* ir *browser*).
 - Nepatikrinta: tikras DI skaitymas su PDF, naršyklės vaizdas, CI.
 - Kitas žingsnis: 3 punktas (dozavimo taisyklių susiejimas su gydymo žurnalo juodraščiu). Į main nesujungta.
+
+## 2026-12-27 – Pataisymas: DI išlaukos naudojimo būdas (šaka work/di-pakeicia-vietini-20261227)
+- Pakeista: js/catalog-withdrawal-assist.js (AI_FULL_LEAFLET_PROMPT 7 taisyklėje nurodyta, kad rules[].route negali būti tuščias – jei išlaukų skyriuje neminimas, imti iš tos pačios rūšies dosing_rules/routes; parseAiFullLeafletJson pridėtas atsarginis būdo paėmimas tik kai tai rūšiai yra vienas vienareikšmis būdas; jei keli būdai – nespėliojama), tests/ai-replaces-local-draft.test.cjs (pridėtas testas).
+- Testai: node --check OK; 43/43 vietiniai .cjs testai PASS.
+- Nepatikrinta: tikras DI skaitymas su PDF po šio pataisymo, naršyklė, CI.
