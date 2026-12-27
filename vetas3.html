@@ -24,6 +24,7 @@
     <button type="button" data-tab="biocides" onclick="switchTab('biocides')">Biocidų žurnalas</button>
     <button type="button" data-tab="settings" onclick="switchTab('settings')">Ūkiai ir nustatymai</button>
   </nav>
+  <div id="monthly-archive-banner"></div>
 
   <!-- ================= GYVULIAI ================= -->
   <div id="tab-animals">
@@ -678,6 +679,19 @@
       <div id="geminikeymsg"></div>
     </section>
 
+    <section class="card" id="monthly-archive-section">
+      <h2>Mėnesinių PDF žurnalų archyvo kontrolė (VMVT B1-457, B1-562, SAM V-753)</h2>
+      <p class="mut" style="margin-top:0">Pagal VMVT B1-457 4 priedo 3–4 p., pildant žurnalus kompiuteriu, kiekvieno mėnesio duomenys išsaugomi PDF formatu atskirame aplanke (byloje). Naršyklė negali pati tyliai įrašyti PDF į kompiuterio aplanką, todėl čia tikrinama, ar visi to mėnesio žurnalai išsaugoti ir <b>ar po išsaugojimo nepasikeitė nė vienas įrašas</b> (pagal kontrolinį kodą). Saugojimas: gydomų gyvūnų ir biocidų – <b>3 m.</b>; vaistų, medicininių atliekų ir narkotinių – <b>5 m.</b></p>
+      <div class="row" style="margin-bottom:8px;flex-wrap:wrap;align-items:center;">
+        <label class="mut">Ataskaitinis mėnuo: <input type="month" id="archive-month"></label>
+        <label class="mut">Aplanko / bylos pavadinimas: <input type="text" id="archive-folder-note" placeholder="pvz. Byla 2026/2026-11" style="min-width:190px;"></label>
+        <button type="button" class="sec" id="archive-print-cover">Spausdinti mėnesio bylos aprašą (PDF)</button>
+        <button type="button" class="sec" id="archive-download-json">Atsisiųsti JSON kopiją į bylą</button>
+      </div>
+      <div id="archive-summary" class="mut" style="margin-bottom:8px;font-weight:600;"></div>
+      <div class="tw"><table id="archive-table"></table></div>
+    </section>
+
     <section class="card">
       <h2>Atsarginė kopija ir valymas</h2>
       <p class="mut" style="margin-top:0">Duomenys pirmiausia saugomi šioje naršyklėje. Atsisiųsk JSON kopiją, kad galėtum atkurti duomenis išvalius naršyklės saugyklą.</p>
@@ -822,9 +836,10 @@
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
 <script src="js/treatments.js?v=20261227-b1457-2"></script>
-<script src="js/settings-backup.js?v=20261227-b1562"></script>
+<script src="js/settings-backup.js?v=20261227-arch1"></script>
 <script src="js/narcotics.js?v=20261227-v1099-1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
+<script src="js/monthly-archive.js?v=20261227-arch1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js?v=20261226reset1"></script>
 <script src="js/r2-storage-checks.js"></script>
