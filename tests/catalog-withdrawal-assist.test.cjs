@@ -229,6 +229,33 @@ Laikyti žemesnėje nei 25 °C temperatūroje.
   assert.equal(withdrawalDraft[0].duration, 12);
 }
 
+// 13b. AI rows carry explicit status, condition, quote and page; unit-less numbers stay unknown
+{
+  const raw = JSON.stringify({ rules: [
+    { species: "Galvijai", route: "Leisti į raumenis", production: "Mėsa", duration: 28, unit: "days", prohibited: false, quote: "Mėsai: 28 paros", page: 4 },
+    { species: "Galvijai", route: "Leisti į raumenis", production: "Pienas", duration: null, unit: "", prohibited: true, note: "Draudžiama melžiamoms karvėms" },
+    { species: "Galvijai", route: "Leisti po oda", production: "Mėsa", duration: 10, unit: "", prohibited: false },
+    { species: "Galvijai", route: "Leisti po oda", production: "Pienas", duration: 0, unit: "hours", prohibited: false, condition: "tik dozė iki 10 ml" },
+    { species: "Galvijai", route: "Leisti po oda", production: "Subproduktai", duration: null, unit: "days", prohibited: false }
+  ] });
+  const rows = Array.from(api.parseAiWithdrawalJson(raw, { cattleOnly: false }));
+  assert.equal(rows.length, 5);
+  assert.equal(rows[0].registryStatus, "known");
+  assert.equal(rows[0].quote, "Mėsai: 28 paros");
+  assert.equal(rows[0].page, 4);
+  assert.equal(rows[0].condition, undefined);
+  assert.equal(rows[1].registryStatus, "prohibited");
+  assert.equal(rows[1].duration, null, "prohibition is never 0");
+  assert.equal(rows[2].duration, null, "number without a unit must stay unknown");
+  assert.equal(rows[2].registryStatus, "unknown");
+  assert.match(rows[2].registryNote, /vienetas/i);
+  assert.equal(rows[3].duration, 0, "explicit 0 with explicit unit stays 0");
+  assert.equal(rows[3].condition, "tik dozė iki 10 ml");
+  assert.equal(rows[3].needsConfirmation, true);
+  assert.equal(rows[4].registryStatus, "unknown");
+  assert.equal(rows[4].duration, null, "unknown is not 0");
+}
+
 // 14. Reusable card matcher requires confirmed VMVT identity and rejects name-only reuse
 {
   const catalog = {

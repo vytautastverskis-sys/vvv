@@ -67,6 +67,9 @@ Schema:
       "duration": 28,
       "unit": "days",
       "prohibited": false,
+      "condition": "",
+      "quote": "Trumpa tiksli citata iš PDF, kuria remiantis nurodyta ši išlauka",
+      "page": 3,
       "note": ""
     }
   ]
@@ -78,7 +81,10 @@ Griežtos saugumo taisyklės:
 3. "shelf_life_after_opening_unit": tik "hours", "days", "immediate" (sunaudoti nedelsiant), "none" (papildomas terminas netaikomas) arba null (nežinoma). Jei nežinoma, "shelf_life_after_opening_value" palik null.
 4. "rules[].duration": skaičius (pvz. 28, 72 arba 0), TIK jei dokumente aiškiai nurodytas skaičius (0 rašyk TIK kai aiškiai parašyta "0 parų" arba "0 val.").
 5. Jei vaistas DRAUDŽIAMAS melžiamoms karvėms / pienui / maistiniams gyvūnams, arba trukmė neaiški / nurodyta tik melžimais – rašyk "duration": null ir "prohibited": true (jei draudžiama), o paaiškinimą į "note". NIEKADA nepaversk draudimo ar nežinomos reikšmės nuliu!
-6. "rules[].unit": tik "days" arba "hours".`;
+6. "rules[].unit": tik "days" arba "hours". Jei dokumente matavimo vienetas nenurodytas, "unit" palik "" ir "duration" palik null.
+7. Kiekvienai rūšies + vartojimo būdo + produkcijos (mėsa, pienas, kiaušiniai ir pan.) kombinacijai – atskira eilutė. Nesujunk skirtingų rūšių, būdų ar produkcijos į vieną eilutę.
+8. "rules[].condition": jei išlauka taikoma tik tam tikromis sąlygomis (pvz. tik tam tikra dozė, amžius, laktacijos tarpsnis), trumpai aprašyk sąlygą; jei besąlyginė – "".
+9. "rules[].quote": trumpa (iki ~200 simbolių) TIKSLI citata iš dokumento, iš kurios paimta ši eilutė, kad žmogus galėtų patikrinti. "page": puslapio numeris, jei žinomas, kitaip null. Citatos nekurk ir netaisyk.`;
 
   function normSpaces(s) {
     return String(s || "").replace(/\s+/g, " ").trim();
@@ -348,9 +354,17 @@ Griežtos saugumo taisyklės:
       const rawNum = item.duration === null || item.duration === undefined || item.duration === ""
         ? null
         : Number(String(item.duration).replace(",", "."));
-      const safeDuration = !prohibited && rawNum !== null && Number.isFinite(rawNum) && rawNum >= 0 ? rawNum : null;
+      const unitText = String(item.unit || "").toLowerCase().trim();
+      const unitExplicit = /^(val|h\b|hour|d\b|day|par)/.test(unitText);
+      const numberOk = rawNum !== null && Number.isFinite(rawNum) && rawNum >= 0;
+      // A number without an explicit unit is not applied: unknown, never a guessed day count.
+      const safeDuration = !prohibited && numberOk && unitExplicit ? rawNum : null;
+      const status = prohibited ? "prohibited" : safeDuration !== null ? "known" : "unknown";
       const unit = parseUnit(item.unit);
-      mapped.push({
+      const condition = normSpaces(item.condition || "");
+      const quote = normSpaces(item.quote || "").slice(0, 400);
+      const pageNum = Number(item.page);
+      const row = {
         species,
         route,
         production,
@@ -358,10 +372,17 @@ Griežtos saugumo taisyklės:
         unit,
         source: "manual",
         sourceReference: "DI nuskaitymas iš PDF / lapelio",
+        registryStatus: status,
         registryNote: prohibited
           ? (noteText || "Tikrinti: apraše minimas draudimas (ne nulis!)")
-          : (noteText || "Nuskaityta iš PDF – patikrink")
-      });
+          : status === "unknown" && numberOk && !unitExplicit
+            ? (noteText || "Nenurodytas matavimo vienetas – tikrinti PDF")
+            : (noteText || "Nuskaityta iš PDF – patikrink")
+      };
+      if (condition) { row.condition = condition; row.needsConfirmation = true; }
+      if (quote) row.quote = quote;
+      if (Number.isInteger(pageNum) && pageNum > 0) row.page = pageNum;
+      mapped.push(row);
     }
     const cattleRows = mapped.filter((r) => isCattleSpecies(r.species));
     const withdrawalDraft = cattleOnly && cattleRows.length ? cattleRows : mapped;
