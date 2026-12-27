@@ -548,3 +548,6 @@ tik veterinarijos gydytojui, narkotinis (II sąrašas), psichotropinis
   (af2ab3c155e91ee59db9d4f28ca26cb2e6d8ca01), CI praėjo ankstesniame
   kodo commit; naujos svetainės paskelbimą ir tikrą sąskaitą dar patikrinti.
   Šis klasifikavimo pertvarkymas suplanuotas, dar neįgyvendintas.
+
+2026-12-27 – Klasifikavimo pertvarkymo 1 etapas (bandomoji šaka)
+Pridėta nepriklausoma read-only klasifikavimo peržiūra: trys receptiškumo statusai, atskiri narkotinio, psichotropinio ir tik veterinarijos gydytojui požymiai, nežinoma reikšmė null, prieštaravimų peržiūros žyma. Esami rxStatus, kind, žurnalai, sandėlis ir duomenys nekeičiami. Nauji 10 scenarijų bei 5 ankstesni vietiniai testų rinkiniai praėjo. Kol kas naujų pasirinkimų sąsaja, duomenų migracija, kontrolės veiksmų taikymas ir oficialių šaltinių sutikrinimas dar neįgyvendinti; juos testuoti atskirais etapais. CI patikra įtraukta.

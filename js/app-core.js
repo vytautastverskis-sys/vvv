@@ -113,6 +113,43 @@ function rxStatusFromLegalText(legalText){
   return "";
 }
 
+// Stage 1: independent classification view. Legacy rxStatus/kind and stock
+// routing remain unchanged until all consumers are migrated and tested.
+function independentControlClassification(card, legacyKind, legacyRxStatus){
+  const c = card && typeof card === "object" ? card : {};
+  const legacy = [legacyKind, legacyRxStatus, c.kind, c.rxStatus];
+  const stored = c.controlFlags || {};
+  const texts = [c.registryCatalog?.legal, c.registryLegal, c.leafletData?.legal_status, c.preparationDescription?.record?.legal?.name]
+    .filter(x=>typeof x==="string" && x.trim());
+  const plain = s=>String(s||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
+  // Only affirmative, explicit labels are interpreted. No ATC-based inference.
+  const negated = s=>/\b(?:ne\s*yra|nepriskiriam\w*|neturi\w*|nera|be)\s+(?:narkotin|psichotrop)/.test(s) ||
+    /\b(?:nenarkotin|nepsichotrop)/.test(s) || /\b(?:narkotin|psichotrop)\w*[^;,.]*(?:neturi|nera|nepriskiriam)/.test(s);
+  const controlled = type=>legacy.includes(type)||stored[type]===true||
+    texts.some(t=>{const s=plain(t);return !negated(s)&&new RegExp("\\b"+(type==="narkotinis"?"narkotin":"psichotrop")).test(s);});
+  const narcotic=controlled("narkotinis"), psychotropic=controlled("psichotropinis");
+  const vetOnly=legacy.includes("tik_vet")||stored.tik_vet===true||c.leafletData?.vet_only===true||
+    texts.some(t=>/\btik\s+vet(?:erinarijos)?\.?\s*gydytoj/.test(plain(t)));
+  const basic = new Set(["receptinis","nereceptinis","netaikoma"]);
+  const previous = basic.has(legacyRxStatus) ? legacyRxStatus : "";
+  const fromText = texts.map(rxStatusFromLegalText).filter(t=>basic.has(t));
+  const evidence = new Set([previous,...fromText].filter(Boolean));
+  if(narcotic||psychotropic||vetOnly) evidence.add("receptinis");
+  const conflict = evidence.size>1 || (narcotic&&psychotropic);
+  const prescriptionStatus = narcotic||psychotropic||vetOnly ? "receptinis" : conflict ? "" : [...evidence][0]||"";
+  return {
+    prescriptionStatus,
+    // null = not established, not proof of absence.
+    controlFlags:{
+      narkotinis:narcotic?true:stored.narkotinis===false?false:null,
+      psichotropinis:psychotropic?true:stored.psichotropinis===false?false:null,
+      tik_vet:vetOnly?true:stored.tik_vet===false||c.leafletData?.vet_only===false?false:null
+    },
+    restrictKeeperTransfer:narcotic||vetOnly,
+    classificationNeedsReview:conflict||!prescriptionStatus||texts.some(t=>negated(plain(t)))
+  };
+}
+
 function extractCardAtcvet(card){
   if(!card || typeof card !== "object") return "";
   if(norm(card.atcvet)) return norm(card.atcvet);
@@ -165,6 +202,7 @@ function deriveClassification(itemOrKind, card){
     pharmaLabel: PHARMA_GROUP_MAP[pharmaGroup] || "",
     rxStatus,
     rxLabel: RX_STATUS_MAP[rxStatus] || "",
+    ...independentControlClassification(c,k,rxStatus),
     atcvet
   };
 }
