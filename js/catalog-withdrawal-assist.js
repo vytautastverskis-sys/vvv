@@ -1342,7 +1342,10 @@ Griežtos saugumo taisyklės:
     };
     if (root.vetEmaDocuments && emaCurrent()) {
       const queued = root.vetEmaReview?.current?.() === emaKey;
-      const needsVmvtConfirmation = queued && (!card.leafletData || card.registryReview?.pending);
+      const vmvtVersion = JSON.stringify([emaRecord.id, emaRecord.code, emaExactRow.revision || "",
+        emaRecord.name, emaExactRow.form, emaExactRow.atcvet, emaExactRow.legal, emaExactRow.status]);
+      const needsVmvtConfirmation = queued && (!card.leafletData || card.registryReview?.pending) &&
+        card.emaVmvtConfirmation?.version !== vmvtVersion;
       const reviewIsCurrent = () => emaCurrent() && (!queued || root.vetEmaReview?.current?.() === emaKey);
       const mountEma = autoFirst => root.vetEmaDocuments.mount(panel, {
         record: emaRecord,
@@ -1405,15 +1408,54 @@ Griežtos saugumo taisyklės:
         review.appendChild(details);
         const confirmVmvt = doc.createElement("button");
         confirmVmvt.type = "button";
-        confirmVmvt.textContent = "Patvirtinti VMVT duomenis ir atidaryti EMA PDF";
+        confirmVmvt.textContent = "Išsaugoti VMVT kortelę ir atidaryti EMA PDF";
+        const feedback = doc.createElement("p");
+        feedback.setAttribute("role", "status");
         confirmVmvt.onclick = () => {
-          if (!emaCurrent() || root.vetEmaReview?.current?.() !== emaKey) return;
+          if (!reviewIsCurrent()) return;
+          if (typeof medicineCardDirty !== "undefined" && medicineCardDirty) {
+            feedback.textContent = "Pirmiausia išsaugok pradėtus kortelės pakeitimus ir grįžk prie EMA eilės.";
+            return;
+          }
           confirmVmvt.disabled = true;
-          review.remove();
+          try {
+            const db = root.loadM();
+            const live = db.catalog[emaKey];
+            const current = confirmedCatalogIdentity(live);
+            if (!current || current.id !== emaRecord.id || current.base !== root.vetEmaDocuments.reg(emaRecord.code)) {
+              throw Error("Vaisto tapatybė pasikeitė. Atnaujink VMVT peržiūrą.");
+            }
+            const now = new Date().toISOString();
+            live.registryId = emaRecord.id;
+            live.regNumber = emaRecord.code;
+            live.registryOfficialName = emaRecord.name;
+            live.registryForm = emaExactRow.form || live.registryForm || "";
+            live.registryStatus = emaExactRow.status;
+            live.registryLegal = emaExactRow.legal || live.registryLegal || "";
+            live.registryCatalog = {
+              ...live.registryCatalog,
+              ...(emaExactRow.revision ? { revision: emaExactRow.revision } : {}),
+              atcvet: emaExactRow.atcvet || live.registryCatalog?.atcvet || "",
+              legal: live.registryLegal,
+              checkedAt: now
+            };
+            live.emaVmvtConfirmation = { version: vmvtVersion, confirmedAt: now };
+            live.updated_at = now;
+            root.persist(STORE_M, db);
+          } catch (e) {
+            feedback.textContent = "VMVT kortelės išsaugoti nepavyko. " + (e.message || "");
+            confirmVmvt.disabled = false;
+            return;
+          }
+          review.className = "msg ok";
+          details.textContent = "VMVT kortelė išsaugota. Atidaromas to paties preparato EMA PDF.";
+          confirmVmvt.remove();
+          feedback.textContent = "";
           root.vetEmaReview.takeAutoFirst(emaKey);
           mountEma(true);
         };
         review.appendChild(confirmVmvt);
+        review.appendChild(feedback);
         panel.appendChild(review);
       } else {
         mountEma(queued && (root.vetEmaReview.takeAutoFirst(emaKey) || root.vetEmaDocuments.hasPreview(emaRecord.id, emaRecord.code)));
