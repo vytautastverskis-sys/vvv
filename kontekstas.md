@@ -483,3 +483,5 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Detalės: Funkciju_ir_teises_aktu_aprasymas.md, 2027_atitikties_registras.md.
 
 2026-12-27 – Naudotojo sprendimas: paraiškos galiojimas kol kas 10 kalendorinių dienų; 5 d. sąlyga nepatikrinta, neįgyvendinta.
+
+2026-12-27 – Patikslinimas: paraiškos galiojimas (5 ar 10 d.) surašytas pačioje įkeliamoje paraiškoje – importuojant imti iš dokumento, nespėti; dienų skaičiavimas nepatikrintas.

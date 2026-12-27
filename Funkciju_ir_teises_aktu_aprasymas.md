@@ -289,3 +289,5 @@ Pastabos: kiekiai nurodomi **išorinėmis pakuotėmis**, jei jų nėra – vidin
 
 ### 2026-12-27 — Naudotojo sprendimas dėl paraiškos galiojimo
 Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos galiojimas laikomas **10 kalendorinių dienų** (naudotojo nurodymas). 5 d. variantas (tikėtina antimikrobiniams) – nepatikrinta ir neįgyvendinta; dienų skaičiavimo taisyklė – nepatikrinta.
+
+**Patikslinimas (naudotojas, 2026-12-27):** galiojimo laikas (10 ar 5 kalendorinės dienos) **nurodomas pačioje įkeliamoje paraiškoje**. Todėl importuojant paraišką laukas „galioja“ imamas iš dokumento, o ne spėjamas pagal taisyklę; jei dokumente nenurodyta – prašyti patvirtinti ranka (numatytoji reikšmė nenaudojama). Ankstesnis „kol kas 10 d.“ pakeistas šiuo patikslinimu. Dienų skaičiavimo taisyklė (nuo kurios dienos) – nepatikrinta.

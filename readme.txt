@@ -618,3 +618,5 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Nepatikrinta: 5 vs 10 d. recepto/paraiškos galiojimo sąlyga, V-1099 galutinis tekstas (įsigaliojimas 2027-01-01 ar 03-01), V-753 suvestinė, 6 priedo XLSX.
 
 2026-12-27 – Sprendimas: kuriant paraiškų importą kol kas taikyti 10 kalendorinių dienų galiojimą (5 d. sąlyga nepatikrinta).
+
+2026-12-27 – Patikslinimas: paraiškos galiojimas (5 ar 10 d.) surašytas pačioje įkeliamoje paraiškoje – importuojant imti iš dokumento, nespėti; dienų skaičiavimas nepatikrintas.
