@@ -1192,6 +1192,13 @@ function renderM(){
       };
       row.cells[1].appendChild(button);
     }
+    const receipt=(db.movements||[]).find(m=>m.type==="užpajamavimas"&&m.batch===batch.id&&m.invoice?.file);
+    if(receipt?.invoice?.file&&typeof window.openInvoiceOriginal==="function"){
+      const button=el("button","Sąskaita","sec");button.type="button";button.style.cssText="margin-left:5px;padding:3px 8px;font-size:.8rem;";
+      button.title=`Atidaryti sąskaitą Nr. ${receipt.invoice.number||""}`;
+      button.onclick=()=>window.openInvoiceOriginal(receipt.invoice.file).catch(e=>alert(e.message||"Nepavyko atidaryti sąskaitos."));
+      row.cells[1].appendChild(button);
+    }
     if(ov && batch && batch.stock_pack_mode!=="individual" && (batch.qty_left > 0 || (Array.isArray(batch.openedVials) && batch.openedVials.length > 0))){
       const expCount = ev ? ev.openExpiredVials.length + ev.openBlockedVials.length : 0;
       const openCount = ev ? (ev.openUsableVials.length + expCount) : 0;
