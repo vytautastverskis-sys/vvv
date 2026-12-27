@@ -1138,6 +1138,51 @@ Griežtos saugumo taisyklės:
       setTimeout(() => root.URL.revokeObjectURL(url), 120000);
     };
 
+    const manualPreview = doc.createElement("details");
+    manualPreview.hidden = true;
+    const manualPreviewTitle = doc.createElement("summary");
+    manualPreview.appendChild(manualPreviewTitle);
+    const manualPreviewBody = doc.createElement("div");
+    manualPreview.appendChild(manualPreviewBody);
+    panel.insertBefore(manualPreview, savedPdfBox);
+    let manualPreviewUrl = "";
+    let manualPreviewObserver = null;
+
+    const clearManualPreview = () => {
+      if (manualPreviewUrl) root.URL.revokeObjectURL(manualPreviewUrl);
+      manualPreviewUrl = "";
+      manualPreviewObserver?.disconnect();
+      manualPreviewObserver = null;
+      manualPreviewBody.textContent = "";
+      manualPreview.hidden = true;
+    };
+
+    const showManualPreview = file => {
+      const pdf = file.type === "application/pdf" ? file : new root.Blob([file], { type: "application/pdf" });
+      manualPreviewUrl = root.URL.createObjectURL(pdf);
+      manualPreviewTitle.textContent = "Įkelto PDF peržiūra • " + file.name;
+      const frame = doc.createElement("iframe");
+      frame.title = "Įkelto preparato PDF peržiūra";
+      frame.src = manualPreviewUrl;
+      frame.style.cssText = "display:block;width:100%;height:min(70vh,700px);min-height:320px;border:1px solid #cbd5e1;margin:8px 0";
+      manualPreviewBody.appendChild(frame);
+      const open = doc.createElement("a");
+      open.href = manualPreviewUrl;
+      open.target = "_blank";
+      open.rel = "noopener noreferrer";
+      open.textContent = "Atidaryti PDF atskirame lange";
+      manualPreviewBody.appendChild(open);
+      manualPreview.hidden = false;
+      manualPreview.open = true;
+      manualPreview.scrollIntoView?.({ block: "nearest" });
+      if (typeof root.MutationObserver === "function" && doc.body) {
+        manualPreviewObserver = new root.MutationObserver(() => {
+          if (!manualPreview.isConnected) clearManualPreview();
+        });
+        manualPreviewObserver.observe(doc.body, { childList: true, subtree: true });
+      }
+    };
+
     const drawSavedLeaflet = (entry, cloudMeta = currentCloudMeta) => {
       savedPdfBox.textContent = "";
       currentSavedEntry = entry || null;
@@ -1259,6 +1304,7 @@ Griežtos saugumo taisyklės:
     fileInput.onchange = async () => {
       const file = fileInput.files && fileInput.files[0];
       if (!file||token!==renderSeq||identityConflict) return;
+      clearManualPreview();
       uploadBtn.disabled = true;
       try {
         if (file.size > 10 * 1024 * 1024) throw new Error("Failas per didelis (maks. 10 MB).");
@@ -1270,6 +1316,9 @@ Griežtos saugumo taisyklės:
           return;
         }
 
+        if (await file.slice(0, 5).text() !== "%PDF-") throw Error("Failas neatpažintas kaip PDF.");
+        if (token !== renderSeq) return;
+        showManualPreview(file);
         let verifiedLocalText=null;
         if(identity&&typeof root.prepExtractPdf==="function"){
           try{verifiedLocalText=await root.prepExtractPdf(file);}catch{}
