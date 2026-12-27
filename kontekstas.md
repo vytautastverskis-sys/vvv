@@ -536,7 +536,7 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 2026-12-27 – Mėnesinių PDF žurnalų archyvo ir saugojimo kontrolė + testų sutvarkymas (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-menesini-archyva`)
 - Pakeisti: `js/monthly-archive.js` (naujas), `js/app-core.js`, `js/medicine-ledgers.js`, `js/settings-backup.js`, `vetas3.html`, `tests/monthly-archive-b1457.test.cjs`, `tests/catalog-withdrawal-assist.test.cjs`, `tests/r2-storage-checks.test.cjs`, `tests/vmvt-open-registry-live.test.cjs`.
 - Įgyvendinta: 5 žurnalų (gydomų gyvūnų 3 m., vaistų 5 m., biocidų 3 m., atliekų 5 m., narkotikų 5 m.) mėnesinio PDF archyvo kontrolė su deterministiniu duomenų kontroliniu kodu (`fingerprint`), pakeitimų po archyvavimo aptikimu („PASIKEITĖ po PDF – perspausdinti!“), revizijų istorija, praėjusio mėnesio priminimo juosta, vieno paspaudimo perėjimu į žurnalą, spausdinamu bylos aprašu ir atsarginių kopijų patikra. Taip pat pataisyti 2 pasenę testai ir gyvas `data.gov.lt` testas pažymėtas kaip rankinis (`LIVE_VMVT_TEST=1` / `workflow_dispatch`).
-- Testai: `node --check js/*.js` OK; **41/43 PASS** (likę 2 – GitHub Actions `playwright` naršyklės testai).
+- Testai: `node --check js/*.js` OK; **42/43 PASS**. `invoice-vmvt-browser.test.cjs` praėjo įdiegus Chromium. `invoice-reader-browser.test.cjs` lieka neįvykdytas dėl išorinio `pdfjs-dist@4.10.38` modulio iš jsDelivr nepasiekiamumo. Tai testinės aplinkos/CDN priklausomybė, programos kodo klaida nenustatyta.
 - Liko: gyvi naršyklės bandymai ir nepatikrintų oficialių teisės aktų / šablonų (galutinis V-1099 TAR tekstas, V-753 III–IV skyriai, oficialus VMVT 6 priedo `.xlsx`) sutikrinimas. Visi 9 2027 m. registro kodo punktai sujungti į `main`.
 
 

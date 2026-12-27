@@ -382,7 +382,7 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
   - jei po PDF išsaugojimo patvirtinimo į tą mėnesį įrašomas, pataisomas arba ištrinamas bent vienas įrašas, būsena iškart pasikeičia į **„PASIKEITĖ po PDF – perspausdinti!“**, o viršuje rodomas perspėjimas; pakartotinis patvirtinimas išsaugo ankstesnės versijos istoriją (`revisions[]`);
   - automatiškai apskaičiuoja saugojimo terminus (`3 m.` / `5 m.` nuo mėnesio pabaigos), siūlo vienodus PDF failų pavadinimus, vienu paspaudimu atidaro reikiamo mėnesio žurnalą spausdinimui ir spausdina **Mėnesio PDF archyvo suvestinę (bylos aprašą)** su kontroliniais kodais ir parašo vieta.
 - **Testų sutvarkymas:** atnaujinti 2 pasenę testai (`tests/catalog-withdrawal-assist.test.cjs` 14 d. – tikrina patvirtintą VMVT tapatybę; `tests/r2-storage-checks.test.cjs` – priima `?v=...` versijos žymeklius), o gyvas `tests/vmvt-open-registry-live.test.cjs` pažymėtas kaip rankinis (`LIVE_VMVT_TEST=1` arba GitHub `workflow_dispatch`), kad netrukdytų įprastiems atnaujinimams.
-- **Testai:** `node --check js/*.js` OK; **41/43 PASS** (likę 2 – `invoice-reader-browser` ir `invoice-vmvt-browser` – skirti GitHub Actions su `playwright`).
+- **Testai:** `node --check js/*.js` OK; **42/43 PASS**. `invoice-vmvt-browser` praėjo įdiegus Chromium. `invoice-reader-browser` neįvykdytas dėl išorinio `pdfjs-dist@4.10.38` modulio iš jsDelivr nepasiekiamumo. Tai testinės aplinkos/CDN priklausomybė.
 - **Liko / nepatikrinta:** gyvas naršyklės bandymas (spausdinimas į PDF aplanką).
 
 

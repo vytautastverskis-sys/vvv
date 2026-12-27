@@ -679,7 +679,7 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Pridėta mėnesinių PDF žurnalų archyvo ir saugojimo kontrolė (js/monthly-archive.js) visiems 5 žurnalams (gydomų gyvūnų 3 m., vaistų 5 m., biocidų 3 m., medicininių atliekų 5 m., narkotinių 5 m.) pagal B1-457 4 priedo 3–4 p. ir B1-562 43 p.
 - Kiekvienam mėnesiui ir žurnalui skaičiuojamas duomenų kontrolinis kodas; jei po PDF išsaugojimo to mėnesio įrašai pakeičiami, programa iškart perspėja, kad PDF reikia perspausdinti. Pridėtas spausdinamas mėnesio bylos aprašas ir priminimo juosta.
 - Pataisyti 2 pasenę testai (catalog-withdrawal-assist, r2-storage-checks), o gyvas data.gov.lt testas (vmvt-open-registry-live) pažymėtas kaip rankinis (LIVE_VMVT_TEST=1 / workflow_dispatch).
-- Testai: JS sintaksė OK, 41/43 PASS (likę 2 – GitHub Actions playwright naršyklės testai). Visi 9 2027 m. registro punktai sujungti į main.
+- Testai: JS sintaksė OK, 42/43 PASS. `invoice-vmvt-browser` praėjo įdiegus Chromium. `invoice-reader-browser` paliktas kaip aplinkos/CDN priklausomybė, nes testas negavo `pdfjs-dist@4.10.38` iš jsDelivr. Visi 9 2027 m. registro punktai sujungti į main.
 
 
 
