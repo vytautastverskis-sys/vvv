@@ -514,3 +514,10 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Įgyvendinta: V-854 17 p. ketvirčio ataskaitos terminas (iki kito mėn. 15 d., VVKT ir VMVT), 13/14 p. tos pačios dienos priminimai; V-1099 1 priedo lapo antraštė su `VET` žyma, forma, stiprumu, dozuotės pastaba ir PDF spausdinimu (`#narc-journal-print`); 2 priedo ketvirčio suvestinės stulpeliai (gauta iš vaistinių / didmenininkų, išduota gydyti, nurašyta, likutis, faktinis likutis) ir paslaugų teikėjo antraštė.
 - Testai: `node --check js/*.js` OK; `narc-v854-v1099`, `narc-accounting-groups`, `narc-report-factual` PASS; visa rinktinė 34/39 PASS.
 - Nepatikrinta: galutinė V-1099 TAR redakcija ir įsigaliojimo data, V-753 III–IV skyriai, ml → dozuočių / išorinių pakuočių konversija.
+
+2026-12-27 – Klasifikavimo pertvarkymo 3 etapas: sąskaitų importo peržiūra (bandomoji šaka `classification-2027-stage3-invoices`, dar nesujungta į `main`)
+- Pakeisti: `js/invoices.js`, `vetas3.html`, pridėtas `tests/invoice-classification-stage3.test.cjs`.
+- Įgyvendinta: sąskaitų importo VMVT peržiūroje, „Patikslinti kontrolės požymius“ skydelyje, rankinėje klasifikacijoje („Klasifikuoti ranka“) ir užpajamavime įdiegti 3 receptiškumo statusai (`receptinis`, `nereceptinis`, `netaikoma`) ir 3 atskiri trijų būsenų kontrolės požymiai (`tik veterinarijos gydytojui`, `narkotinis II sąr.`, `psichotropinis III sąr.`). Saugomas nepakeistas oficialus VMVT tekstas (`registryLegal`), esami patvirtinti kortelių požymiai, prieštarų blokavimas ir vieno žingsnio patvirtinimas; istoriniai judėjimai, 6 filtrai ir papildų atskyrimas nuo biocidų nepakeisti.
+- Testai: `node --check js/*.js` OK; `tests/invoice-classification-stage3.test.cjs` PASS; visa rinktinė 35/40 PASS (tie patys 5 ankstesni nesusiję gedimai).
+- Liko: gyvas naršyklės bandymas, naudotojo patvirtinimas sujungti į `main` (su atsargine šaka), toliau – pasibaigę vaistai / medicininės atliekos (B1-562, #9) arba VVAIS paraiškų importas (#8).
+

@@ -264,19 +264,89 @@ function invoiceRegTarget(db,row,line){
 }
 function invoiceRegFields(row){
   const atcvet=String(row.atcvet||"").trim().toUpperCase();
-  const rxStatus=/tik\s+vet\.?\s*gydytoj/i.test(row.legal||"")?"tik_vet":rxStatusFromLegalText(row.legal);
-  return {atcvet,rxStatus,pharmaGroup:pharmaGroupFromAtcvet(atcvet)||""};
+  const legal=String(row.legal||"").trim();
+  const ind=typeof independentControlClassification==="function"
+    ? independentControlClassification({registryLegal:legal},"","")
+    : null;
+  const fallbackRx=/tik\s+vet\.?\s*gydytoj/i.test(legal)?"tik_vet":rxStatusFromLegalText(legal);
+  const composed=ind && typeof composeLegacyRxStatus==="function"
+    ? composeLegacyRxStatus(ind.prescriptionStatus, ind.controlFlags)
+    : null;
+  const prescriptionStatus=composed&&!composed.error ? composed.prescriptionStatus : (ind?.prescriptionStatus||"");
+  const controlFlags=composed&&!composed.error ? composed.controlFlags : (ind?.controlFlags||{narkotinis:null,psichotropinis:null,tik_vet:null});
+  const rxStatus=composed&&!composed.error&&composed.rxStatus ? composed.rxStatus : fallbackRx;
+  return {
+    atcvet,
+    rxStatus,
+    prescriptionStatus,
+    controlFlags,
+    registryLegal:legal,
+    classificationNeedsReview:!!(ind?.classificationNeedsReview||(composed&&composed.error)),
+    pharmaGroup:pharmaGroupFromAtcvet(atcvet)||""
+  };
+}
+function invoiceMergeControlFlags(baseFlags,overrideFlags){
+  const normF=typeof normalizeControlFlags==="function"
+    ? normalizeControlFlags
+    : f=>({narkotinis:f?.narkotinis??null,psichotropinis:f?.psichotropinis??null,tik_vet:f?.tik_vet??null});
+  const a=normF(baseFlags),b=normF(overrideFlags);
+  return {
+    narkotinis:b.narkotinis!==null?b.narkotinis:a.narkotinis,
+    psichotropinis:b.psichotropinis!==null?b.psichotropinis:a.psichotropinis,
+    tik_vet:b.tik_vet!==null?b.tik_vet:a.tik_vet
+  };
+}
+function invoiceEffectiveClassification(line,row,card){
+  const f=invoiceRegFields(row);
+  const existingInd=card && typeof independentControlClassification==="function"
+    ? independentControlClassification(card,card.kind,card.rxStatus)
+    : null;
+  let flags=existingInd ? invoiceMergeControlFlags(existingInd.controlFlags,null) : {narkotinis:null,psichotropinis:null,tik_vet:null};
+  for(const k of ["narkotinis","psichotropinis","tik_vet"]){
+    if(f.controlFlags[k]===true) flags[k]=true;
+    else if(flags[k]===null && f.controlFlags[k]!==null) flags[k]=f.controlFlags[k];
+  }
+  const sel=line?._controlledSelection?.id===row.id ? line._controlledSelection : null;
+  if(sel){
+    if(sel.controlFlags) flags=invoiceMergeControlFlags(flags,sel.controlFlags);
+    else if(sel.kind==="narkotinis"||sel.kind==="psichotropinis") flags[sel.kind]=true;
+  }
+  const hasControl=flags.narkotinis===true||flags.psichotropinis===true||flags.tik_vet===true;
+  const basePrescription=hasControl
+    ? (f.prescriptionStatus==="nereceptinis"||f.prescriptionStatus==="netaikoma" ? f.prescriptionStatus : "receptinis")
+    : (f.prescriptionStatus || existingInd?.prescriptionStatus || "");
+  const composed=typeof composeLegacyRxStatus==="function"
+    ? composeLegacyRxStatus(basePrescription,flags)
+    : {error:"",prescriptionStatus:basePrescription,controlFlags:flags,rxStatus:f.rxStatus};
+  const rxStatus=!composed.error&&composed.rxStatus ? composed.rxStatus : f.rxStatus;
+  const prescriptionStatus=!composed.error ? composed.prescriptionStatus : f.prescriptionStatus;
+  const controlFlags=!composed.error ? composed.controlFlags : flags;
+  const cl={
+    pharmaGroup:f.pharmaGroup,
+    pharmaLabel:typeof PHARMA_GROUP_MAP!=="undefined" ? (PHARMA_GROUP_MAP[f.pharmaGroup]||"") : "",
+    rxStatus,
+    rxLabel:typeof RX_STATUS_MAP!=="undefined" ? (RX_STATUS_MAP[rxStatus]||"") : "",
+    prescriptionStatus,
+    controlFlags,
+    atcvet:f.atcvet,
+    registryLegal:f.registryLegal,
+    classificationNeedsReview:!!(f.classificationNeedsReview||composed.error||(existingInd?.classificationNeedsReview)),
+    error:composed.error||""
+  };
+  cl.statusLabel=typeof formatClassificationStatus==="function" ? formatClassificationStatus(cl) : (cl.rxLabel||"");
+  return cl;
 }
 function invoiceRegIssue(line,db){
   if(line._regManual===invoiceRegAlias(line,draft.supplier_id)&&line._manualFields?.pharmaGroup&&line._manualFields?.rxStatus)return "";
   const selection=line._registry;
   if(!selection||selection.alias!==invoiceRegAlias(line,draft.supplier_id))return "patvirtink VMVT atitikmenį arba rankinę klasifikaciją";
-  const row=selection.row,fields=invoiceRegFields(row);
+  const row=selection.row,target=invoiceRegTarget(db,row,line),fields=invoiceEffectiveClassification(line,row,target.card);
   if(nk(row.status)!=="galioja")return "registracijos būsena nepatvirtinta";
+  if(fields.error)return fields.error;
   if(!fields.rxStatus)return "nežinomas receptinis statusas";
   if(!fields.pharmaGroup)return "nežinoma farmakologinė grupė";
   if(isPieceUnit(line.unit)&&!(Number(line.pack_size)>0))return "nurodyk pakuotės dydį (nepaversime nežinomo tūrio į kiekį)";
-  return invoiceRegTarget(db,row,line).error||"";
+  return target.error||"";
 }
 // Keep supplier quantities and prices independent of stock quantities and costs.
 function invoiceStockDefaults(name,rawUnit,card){
@@ -327,14 +397,12 @@ function invoiceStockUnitIssue(line){
 function invoiceRegSelect(line,row,snapshot,manual=false){
   const target=invoiceRegTarget(loadM(),row,line);
   if(target.error)return target.error;
-  const f=invoiceRegFields(row);
-  if(nk(row.status)!=="galioja"||!f.rxStatus||!f.pharmaGroup)return "Registracija, grupė arba receptinis statusas nepatvirtintas."
-  // Preserve controlled drug categories until separately reconciled.
-  const protectedKind=[target.card?.rxStatus,target.card?.kind,line._controlledSelection?.id===row.id?line._controlledSelection.kind:""].find(k=>k==="narkotinis"||k==="psichotropinis");
-  const kind=protectedKind||syncLegacyKindFromClassification(f.pharmaGroup,f.rxStatus,line.kind);
+  const eff=invoiceEffectiveClassification(line,row,target.card);
+  if(eff.error)return eff.error;
+  if(nk(row.status)!=="galioja"||!eff.rxStatus||!eff.pharmaGroup)return "Registracija, grupė arba receptinis statusas nepatvirtintas.";
+  const kind=syncLegacyKindFromClassification(eff.pharmaGroup,eff.rxStatus,line.kind);
   line._registry={row,alias:invoiceRegAlias(line,draft.supplier_id),signature:invoiceRegSignature(row),checkedAt:snapshot.fetchedAt,source:snapshot.source};
   line._regManual=null;line._manualFields=null;line.kind=kind;line.kind_src="VMVT";invoiceNormalizePackage(line);
-  
   return "";
 }
 let invoiceRegistrySnapshot=null,invoiceRegistryRequest=0;
@@ -357,10 +425,15 @@ function invoiceRegistryCandidates(line,records){
     .sort((a,b)=>invoiceRegCandidateScore(line,b)-invoiceRegCandidateScore(line,a)).slice(0,40);
 }
 function invoiceRegistryPreview(line,row,db){
-  const f=invoiceRegFields(row),target=invoiceRegTarget(db,row,line);
-  const protectedStatus=[target.card?.rxStatus,target.card?.kind].find(k=>["narkotinis","psichotropinis"].includes(k));
-  return {row,fields:{...f,rxStatus:protectedStatus||f.rxStatus},error:target.error||
+  const target=invoiceRegTarget(db,row,line);
+  const f=invoiceEffectiveClassification(line,row,target.card);
+  return {row,fields:f,error:target.error||f.error||
     (nk(row.status)!=="galioja"?"Registracija negalioja":!f.rxStatus?"Nežinomas receptinis statusas":!f.pharmaGroup?"Nežinoma farmakologinė grupė":"")};
+}
+function invoiceFormatControlFlags(flags){
+  const f=typeof normalizeControlFlags==="function"?normalizeControlFlags(flags):(flags||{});
+  const lab=v=>v===true?"Taip":v===false?"Ne":"Nenustatyta";
+  return "Kontrolės požymiai: Tik vet. gydytojui: "+lab(f.tik_vet)+" • Narkotinis: "+lab(f.narkotinis)+" • Psichotropinis: "+lab(f.psichotropinis);
 }
 function invoiceRegistryDraw(line){
   const box=line._regBox;if(!box)return;box.textContent="";
@@ -373,27 +446,46 @@ function invoiceRegistryDraw(line){
     if(ids.length===1){
       const row=snapshot.records.find(r=>r.id===ids[0]&&remembered.some(a=>a.id===r.id&&a.signature===invoiceRegSignature(r)));
       if(row){const target=invoiceRegTarget(db,row,line),f=invoiceRegFields(row),c=target.card;
-        if(!target.error&&c&&extractCardAtcvet(c)===f.atcvet&&c.pharmaGroup===f.pharmaGroup&&(c.rxStatus===f.rxStatus||["narkotinis","psichotropinis"].includes(c.rxStatus)))invoiceRegSelect(line,row,snapshot);
+        const cCl=c&&typeof deriveClassification==="function"?deriveClassification(c.kind,c):null;
+        if(!target.error&&c&&extractCardAtcvet(c)===f.atcvet&&c.pharmaGroup===f.pharmaGroup&&(!cCl?.prescriptionStatus||!f.prescriptionStatus||cCl.prescriptionStatus===f.prescriptionStatus)&&(c.rxStatus===f.rxStatus||["narkotinis","psichotropinis","tik_vet"].includes(c.rxStatus)))invoiceRegSelect(line,row,snapshot);
       }
     }
   }
+  const flagChoices=[{id:"",label:"Nenustatyta"},{id:"true",label:"Taip"},{id:"false",label:"Ne"}];
+  const flagToStr=v=>v===true?"true":v===false?"false":"";
+  const makeFlagSelect=(parent,title,val)=>{const lab=el("label",title),sel=el("select");for(const c of flagChoices)sel.appendChild(el("option",c.label)).value=c.id;sel.value=flagToStr(val);lab.appendChild(sel);parent.appendChild(lab);return sel;};
   if(line._registry){
-    const r=line._registry.row,f=invoiceRegFields(r);
+    const r=line._registry.row,target=invoiceRegTarget(db,r,line),eff=invoiceEffectiveClassification(line,r,target.card);
     box.appendChild(el("div",[r.name,r.code,r.atcvet,r.legal,r.status].filter(Boolean).join(" • "),"hint"));
     box.appendChild(el("div","VMVT patvirtinta • klinikinius duomenis tikrinti oficialiame PDF","hint"));
-    box.appendChild(el("div",formatClassificationBadge(line.kind,{pharmaGroup:f.pharmaGroup,rxStatus:["narkotinis","psichotropinis"].includes(line.kind)?line.kind:f.rxStatus,atcvet:f.atcvet}),"hint"));
-    if(!["narkotinis","psichotropinis"].includes(line.kind)){
-      const special=el("button","Patikslinti kontroliuojamą statusą","sec");special.type="button";special.onclick=()=>{
-        const panel=el("div"),select=el("select");
-        select.appendChild(el("option","— pasirink statusą —")).value="";
-        for(const v of RX_STATUSES.filter(v=>["narkotinis","psichotropinis"].includes(v.id)))select.appendChild(el("option",v.label)).value=v.id;
-        const apply=el("button","Patvirtinti statusą","sec");apply.type="button";apply.onclick=()=>{if(!select.value||!confirm("Patvirtink pagal oficialų preparato aprašą."))return;line.kind=select.value;line._controlledSelection={id:r.id,kind:select.value};invoiceRegistryDraw(line);checks();};
-        panel.appendChild(select);panel.appendChild(apply);box.appendChild(panel);special.disabled=true;
-      };box.appendChild(special);
-    }
+    box.appendChild(el("div",formatClassificationBadge(line.kind,{pharmaGroup:eff.pharmaGroup,rxStatus:eff.rxStatus,prescriptionStatus:eff.prescriptionStatus,controlFlags:eff.controlFlags,atcvet:eff.atcvet}),"hint"));
+    box.appendChild(el("div",invoiceFormatControlFlags(eff.controlFlags),"hint"));
+    const special=el("button","Patikslinti kontrolės požymius","sec");special.type="button";special.onclick=()=>{
+      const panel=el("div");
+      const sVet=makeFlagSelect(panel,"Tik veterinarijos gydytojui",eff.controlFlags.tik_vet);
+      const sNarc=makeFlagSelect(panel,"Narkotinis (II sąr.)",eff.controlFlags.narkotinis);
+      const sPsy=makeFlagSelect(panel,"Psichotropinis (III sąr.)",eff.controlFlags.psichotropinis);
+      const apply=el("button","Patvirtinti požymius","sec");apply.type="button";apply.onclick=()=>{
+        const nextFlags=normalizeControlFlags({tik_vet:sVet.value,narkotinis:sNarc.value,psichotropinis:sPsy.value});
+        const prevCardFlags=target.card?independentControlClassification(target.card,target.card.kind,target.card.rxStatus).controlFlags:{};
+        if(prevCardFlags.narkotinis===true&&nextFlags.narkotinis!==true){alert("Esamo narkotinio statuso čia nuimti negalima – koreguok vaisto kortelėje.");return;}
+        if(prevCardFlags.psichotropinis===true&&nextFlags.psichotropinis!==true){alert("Esamo psichotropinio statuso čia nuimti negalima – koreguok vaisto kortelėje.");return;}
+        const res=composeLegacyRxStatus(eff.prescriptionStatus||"receptinis",nextFlags);
+        if(res.error){alert(res.error);return;}
+        if(!confirm("Patvirtink kontrolės požymius pagal oficialų preparato aprašą."))return;
+        line._controlledSelection={id:r.id,controlFlags:res.controlFlags,kind:res.rxStatus==="narkotinis"||res.rxStatus==="psichotropinis"?res.rxStatus:""};
+        line.kind=syncLegacyKindFromClassification(eff.pharmaGroup,res.rxStatus,line.kind);
+        invoiceRegistryDraw(line);checks();
+      };
+      panel.appendChild(apply);box.appendChild(panel);special.disabled=true;
+    };box.appendChild(special);
     const edit=el("button","Keisti atitikmenį","sec");edit.type="button";edit.onclick=()=>{line._registry=null;line._regNoAuto=true;invoiceRegistryDraw(line);checks();};box.appendChild(edit);return;
   }
-  if(line._regManual){box.appendChild(el("div","Rankinė klasifikacija patvirtinta: "+formatClassificationBadge(line.kind,line._manualFields),"hint"));const edit=el("button","Ieškoti VMVT","sec");edit.type="button";edit.onclick=()=>{line._regManual=null;invoiceRegistryDraw(line);checks();};box.appendChild(edit);return;}
+  if(line._regManual){
+    box.appendChild(el("div","Rankinė klasifikacija patvirtinta: "+formatClassificationBadge(line.kind,line._manualFields),"hint"));
+    if(line._manualFields?.controlFlags)box.appendChild(el("div",invoiceFormatControlFlags(line._manualFields.controlFlags),"hint"));
+    const edit=el("button","Ieškoti VMVT","sec");edit.type="button";edit.onclick=()=>{line._regManual=null;invoiceRegistryDraw(line);checks();};box.appendChild(edit);return;
+  }
   if(!snapshot){
     box.appendChild(el("div","Vietinis katalogas kraunamas arba nepasiekiamas","hint"));
     const retry=el("button","Pakartoti katalogo paiešką","sec");retry.type="button";retry.onclick=()=>invoiceRegistryLoad();box.appendChild(retry);
@@ -415,7 +507,10 @@ function invoiceRegistryDraw(line){
       preview.appendChild(el("div",available.length>1?"Siūlomas VMVT atitikmuo • keli variantai, patikrink": "Siūlomas VMVT atitikmuo • patvirtink"));
       preview.appendChild(el("b",selected.name));
       preview.appendChild(el("div","Registracija: "+(selected.code||"—")+" • "+(selected.status||"nežinoma")));
-      preview.appendChild(el("div","Paskirtis: "+(PHARMA_GROUP_MAP[f.pharmaGroup]||"nežinoma")+" • Statusas: "+(RX_STATUS_MAP[f.rxStatus]||"nežinomas")));
+      preview.appendChild(el("div","Paskirtis: "+(PHARMA_GROUP_MAP[f.pharmaGroup]||"nežinoma")+" • Statusas: "+(f.statusLabel||RX_STATUS_MAP[f.rxStatus]||"nežinomas")));
+      preview.appendChild(el("div",invoiceFormatControlFlags(f.controlFlags)));
+      if(selected.legal)preview.appendChild(el("div","Oficialus VMVT statuso tekstas: "+selected.legal));
+      if(f.classificationNeedsReview)preview.appendChild(el("div","Pastaba: patikrink receptiškumą ir kontrolės požymius pagal oficialų preparato aprašą."));
       preview.appendChild(el("div","ATCvet: "+(f.atcvet||"—")+" • Forma: "+(selected.form||"—")));
       if(selected.packs)preview.appendChild(el("div","Registruotos pakuotės: "+selected.packs));
       if(result.error)preview.appendChild(el("div",result.error,"msg err"));
@@ -437,10 +532,11 @@ function invoiceRegistryDraw(line){
     const search=el("button","Ieškoti","sec");search.type="button";search.onclick=()=>{const result=window.vetRegistryCatalog.search(snapshot.records,query.value,40);fill(result.data,true);};box.appendChild(search);
     const use=el("button","Patvirtinti VMVT","sec");use.type="button";use.onclick=()=>{
       const row=snapshot.records.find(r=>r.id===select.value);if(!row)return;
-      const target=invoiceRegTarget(loadM(),row,line),f=invoiceRegFields(row);
+      const target=invoiceRegTarget(loadM(),row,line),eff=invoiceEffectiveClassification(line,row,target.card);
       if(target.error){alert(target.error);return;}
-      const old=target.card;
-      const changes=old?["ATCvet: "+(extractCardAtcvet(old)||"—")+" → "+(f.atcvet||"—"),"Statusas: "+(old.rxStatus||"—")+" → "+(f.rxStatus||"—"),"Grupė: "+(old.pharmaGroup||"—")+" → "+f.pharmaGroup].join("\n"):"Nauja vaisto kortelė";
+      if(eff.error){alert(eff.error);return;}
+      const old=target.card,oldCl=old?deriveClassification(old.kind,old):null;
+      const changes=old?["ATCvet: "+(extractCardAtcvet(old)||"—")+" → "+(eff.atcvet||"—"),"Statusas: "+(oldCl?.statusLabel||old.rxStatus||"—")+" → "+(eff.statusLabel||eff.rxStatus||"—"),"Grupė: "+(old.pharmaGroup||"—")+" → "+eff.pharmaGroup].join("\n"):"Nauja vaisto kortelė";
       if(!confirm("Patvirtink tikslų preparatą, koncentraciją, formą ir pakuotę:\n"+line.name+" → "+row.name+"\n"+row.code+"\n"+row.packs+"\n"+changes))return;
       const err=invoiceRegSelect(line,row,snapshot,true);if(err){alert(err);return;}invoiceRegistryDraw(line);checks();
     };box.appendChild(use);
@@ -450,17 +546,24 @@ function invoiceRegistryDraw(line){
     const panel=el("div"),prior=db.catalog[nk(line.name)],initial=prior?deriveClassification(prior.kind,prior):{};
     const makeSelect=(title,choices,value)=>{const label=el("label",title),sel=el("select");sel.appendChild(el("option","— pasirink —")).value="";for(const v of choices)sel.appendChild(el("option",v.label)).value=v.id;sel.value=value||"";label.appendChild(sel);panel.appendChild(label);return sel;};
     const group=makeSelect("Farmakologinė grupė / paskirtis",PHARMA_GROUPS,initial.pharmaGroup);
-    const status=makeSelect("Receptinis / specialus statusas",RX_STATUSES,initial.rxStatus);
+    const status=makeSelect("Receptiškumo statusas",PRESCRIPTION_STATUSES,initial.prescriptionStatus);
+    const flagVet=makeFlagSelect(panel,"Tik veterinarijos gydytojui",initial.controlFlags?.tik_vet);
+    const flagNarc=makeFlagSelect(panel,"Narkotinis (II sąr.)",initial.controlFlags?.narkotinis);
+    const flagPsy=makeFlagSelect(panel,"Psichotropinis (III sąr.)",initial.controlFlags?.psichotropinis);
     const extras=["dezinfekcinis / biocidas","rodenticidas (nuo graužikų)","insekticidas (nuo vabzdžių)","nagų priežiūra","reprodukcija / sėklinimas","diagnostika / testai","ženklinimas","priemonė","įranga / instrumentas"];
     const subtype=makeSelect("Priemonės potipis (jei taikoma)",extras.map(k=>({id:k,label:k})),extras.includes(prior?.kind)?prior.kind:"");
     const apply=el("button","Patvirtinti rankinę klasifikaciją","sec");apply.type="button";apply.onclick=()=>{
-      if(!group.value||!status.value){alert("Pasirink grupę ir statusą.");return;}
-      if(["narkotinis","psichotropinis"].includes(initial.rxStatus)&&status.value!==initial.rxStatus){alert("Esamo kontroliuojamo statuso čia keisti negalima.");return;}
+      if(!group.value||!status.value){alert("Pasirink grupę ir receptiškumo statusą.");return;}
+      const nextFlags=normalizeControlFlags({tik_vet:flagVet.value,narkotinis:flagNarc.value,psichotropinis:flagPsy.value});
+      if(initial.controlFlags?.narkotinis===true&&nextFlags.narkotinis!==true){alert("Esamo narkotinio statuso čia nuimti negalima.");return;}
+      if(initial.controlFlags?.psichotropinis===true&&nextFlags.psichotropinis!==true){alert("Esamo psichotropinio statuso čia nuimti negalima.");return;}
       const nonMed=["biocidas","priemone"].includes(group.value);
-      if((nonMed&&status.value!=="netaikoma")||(!nonMed&&group.value!=="vitaminai_mineralai"&&status.value==="netaikoma")){alert("Grupė ir statusas nesuderinami.");return;}
+      if((nonMed&&status.value!=="netaikoma")||(!nonMed&&group.value!=="vitaminai_mineralai"&&status.value==="netaikoma")){alert("Grupė ir receptiškumo statusas nesuderinami.");return;}
+      const composed=composeLegacyRxStatus(status.value,nextFlags);
+      if(composed.error){alert(composed.error);return;}
       if(!confirm("VMVT tapatybė nepatvirtinta. Išsaugoti su rankine klasifikacija?"))return;
-      line._manualFields={pharmaGroup:group.value,rxStatus:status.value};
-      line.kind=syncLegacyKindFromClassification(group.value,status.value,subtype.value||prior?.kind||"");line.kind_src="patvirtinta";
+      line._manualFields={pharmaGroup:group.value,prescriptionStatus:composed.prescriptionStatus,controlFlags:composed.controlFlags,rxStatus:composed.rxStatus};
+      line.kind=syncLegacyKindFromClassification(group.value,composed.rxStatus,subtype.value||prior?.kind||"");line.kind_src="patvirtinta";
       line._regManual=alias;line._registry=null;invoiceRegistryDraw(line);checks();
     };panel.appendChild(apply);box.appendChild(panel);
   };box.appendChild(manual);
@@ -473,10 +576,18 @@ async function invoiceRegistryLoad(){
 }
 function invoiceRegistryCard(old,line){
   if(!line._registry)return {};
-  const {row,alias,signature,source,checkedAt}=line._registry,f=invoiceRegFields(row);
-  const protectedStatus=old.rxStatus==="narkotinis"||old.rxStatus==="psichotropinis"?old.rxStatus:line.kind==="narkotinis"?"narkotinis":line.kind==="psichotropinis"?"psichotropinis":"";
+  const {row,alias,signature,source,checkedAt}=line._registry,eff=invoiceEffectiveClassification(line,row,old);
   const aliases=(Array.isArray(old.invoiceAliases)?old.invoiceAliases:[]).filter(a=>a.key!==alias);
-  return {registryId:row.id,regNumber:row.code,registryStatus:row.status,registryForm:row.form,registryIndications:row.indications||"",registryOfficialName:row.name,registryInvoiceStrength:old.registryInvoiceStrength||invoiceStrengths(line.name).join(" "),registryPackageIds:row.packIds||"",registryCatalog:{source,checkedAt,revision:row.revision,atcvet:row.atcvet,legal:row.legal},atcvet:f.atcvet,rxStatus:protectedStatus||f.rxStatus,pharmaGroup:f.pharmaGroup,invoiceAliases:[...aliases,{key:alias,id:row.id,signature}]};
+  return {
+    registryId:row.id,regNumber:row.code,registryStatus:row.status,registryForm:row.form,
+    registryIndications:row.indications||"",registryOfficialName:row.name,registryLegal:row.legal||"",
+    registryInvoiceStrength:old.registryInvoiceStrength||invoiceStrengths(line.name).join(" "),
+    registryPackageIds:row.packIds||"",
+    registryCatalog:{source,checkedAt,revision:row.revision,atcvet:row.atcvet,legal:row.legal},
+    atcvet:eff.atcvet,prescriptionStatus:eff.prescriptionStatus,controlFlags:eff.controlFlags,
+    rxStatus:eff.rxStatus,pharmaGroup:eff.pharmaGroup,
+    invoiceAliases:[...aliases,{key:alias,id:row.id,signature}]
+  };
 }
 
 function startReview(d){
@@ -692,14 +803,24 @@ $("commit").onclick = ()=>{
     touched.add(mk);
     const existingCard=db.catalog[mk]||{};
     const derivedCl = typeof deriveClassification === "function" ? deriveClassification(L.kind, existingCard) : null;
+    const manualPatch = L._regManual && L._manualFields ? {
+      pharmaGroup: L._manualFields.pharmaGroup,
+      prescriptionStatus: L._manualFields.prescriptionStatus || "",
+      controlFlags: typeof normalizeControlFlags === "function" ? normalizeControlFlags(L._manualFields.controlFlags) : (L._manualFields.controlFlags || {narkotinis:null,psichotropinis:null,tik_vet:null}),
+      rxStatus: L._manualFields.rxStatus
+    } : {};
     db.catalog[mk]={
       ...existingCard,
       name:existingCard.name||(L._registry?L._registry.row.name:L.name),kind:L.kind,pack_size:existingCard.pack_size??L.pack_size,pack_unit:existingCard.pack_unit||L.pack_unit,code:existingCard.code||L.code,
       pharmaGroup: existingCard.pharmaGroup || (derivedCl ? derivedCl.pharmaGroup : ""),
+      prescriptionStatus: existingCard.prescriptionStatus || (derivedCl ? derivedCl.prescriptionStatus : ""),
+      controlFlags: existingCard.controlFlags
+        ? (typeof normalizeControlFlags === "function" ? normalizeControlFlags(existingCard.controlFlags) : existingCard.controlFlags)
+        : (derivedCl && typeof normalizeControlFlags === "function" ? normalizeControlFlags(derivedCl.controlFlags) : {narkotinis:null,psichotropinis:null,tik_vet:null}),
       rxStatus: existingCard.rxStatus || (derivedCl ? derivedCl.rxStatus : ""),
       atcvet: existingCard.atcvet || (derivedCl ? derivedCl.atcvet : ""),
       withdrawalRules:Array.isArray(existingCard.withdrawalRules)?existingCard.withdrawalRules:[],
-      ...(L._regManual?L._manualFields:{}),
+      ...manualPatch,
       ...invoiceRegistryCard(existingCard,L),
       updated_at:existingCard.updated_at||now
     };
