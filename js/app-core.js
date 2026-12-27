@@ -446,7 +446,13 @@ function loadA(){
 function loadM(){
   let m;
   try{ m = JSON.parse(localStorage.getItem(STORE_M)) || {}; }catch(e){ m = {}; }
-  return { catalog: m.catalog || {}, batches: m.batches || {}, movements: m.movements || [], wasteLog: Array.isArray(m.wasteLog) ? m.wasteLog : [] };
+  return {
+    catalog: m.catalog || {},
+    batches: m.batches || {},
+    movements: m.movements || [],
+    wasteLog: Array.isArray(m.wasteLog) ? m.wasteLog : [],
+    paraiskos: Array.isArray(m.paraiskos) ? m.paraiskos : []
+  };
 }
 function loadT(){
   let t;
@@ -594,7 +600,7 @@ function syncFarmSelectors(){
   }
   if([...af.options].some(o=>o.value===prevAf)) af.value = prevAf;
 
-  for(const id of ["sowner", "jowner", "jdowner", "waste-owner"]){
+  for(const id of ["sowner", "jowner", "jdowner", "waste-owner", "paraiska-owner"]){
     const s = $(id);
     if(!s) continue;
     const prev = s.value;
@@ -644,6 +650,7 @@ $("active-farm").onchange = () => {
   $("jowner").value = v;
   $("jdowner").value = v;
   if($("waste-owner")) $("waste-owner").value = v;
+  if($("paraiska-owner")) $("paraiska-owner").value = v;
   $("bio-owner").value = v;
   if(v !== VET_OWNER){
     if([...$("t-farm").options].some(o=>o.value===v)) $("t-farm").value = v;
@@ -654,6 +661,7 @@ $("active-farm").onchange = () => {
   renderT();
   renderBio();
   if(typeof renderMedicalWaste === "function") renderMedicalWaste();
+  if(typeof renderParaiskos === "function") renderParaiskos();
 };
 
 function renderFarmsTable(){

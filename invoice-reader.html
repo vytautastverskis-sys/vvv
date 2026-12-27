@@ -20,9 +20,12 @@ function rows(items){
     return out;
   }).join("\n");
 }
+function isGarbledVvaisText(t){
+  return /9\(7\(5,1\$|9HWHULQDUL|6Ą6\.\$,726|JDOLRMD|SDUDLãN/i.test(String(t||""));
+}
 addEventListener("message",async e=>{
   if(e.source!==parent||e.data?.type!=="invoice-read"||running)return;
-  running=true;const {id,pdf,data}=e.data;
+  running=true;const {id,pdf,data,forceOcr}=e.data;
   const send=(type,more)=>parent.postMessage({type,id,...more},"*");
   let worker=null,doc=null;
   try{
@@ -44,8 +47,9 @@ addEventListener("message",async e=>{
       if(doc.numPages>30)throw Error("Daugiau nei 30 puslapių – padalink failą.");
       for(let i=1;i<=doc.numPages;i++){
         send("invoice-progress",{text:"Skaitomas PDF puslapis "+i+" iš "+doc.numPages});
-        const p=await doc.getPage(i);let t=rows((await p.getTextContent()).items);
-        if(t.replace(/\s/g,"").length<25){
+        const p=await doc.getPage(i);let t=forceOcr?"":rows((await p.getTextContent()).items);
+        if(forceOcr||t.replace(/\s/g,"").length<25||isGarbledVvaisText(t)){
+          send("invoice-progress",{text:"Atpažįstamas PDF puslapis "+i+" vietiniu OCR (be DI)…"});
           const v=p.getViewport({scale:2});const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
           if(c.width*c.height>18000000)throw Error("Per didelis PDF puslapis OCR skaitymui.");
           await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise;t=await ocr(c);

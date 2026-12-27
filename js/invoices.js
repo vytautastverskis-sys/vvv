@@ -594,7 +594,7 @@ function startReview(d){
   invoiceRegistrySnapshot=null;
   const cat=loadM().catalog;
   const activeOwner = $("active-farm").value || VET_OWNER;
-  draft={owner:activeOwner,fileName:inv.file?inv.file.name:"",supplier:d.supplier||"",supplier_code:d.supplier_company_code||"",supplier_id:"",number:d.invoice_number||"",invoice_date:d.invoice_date||"",received_at:todayStr(),totals:d.totals||{},
+  draft={owner:activeOwner,fileName:inv.file?inv.file.name:"",supplier:d.supplier||"",supplier_code:d.supplier_company_code||"",supplier_id:"",number:d.invoice_number||"",invoice_date:d.invoice_date||"",received_at:todayStr(),totals:d.totals||{},paraiska_ids:[],
     lines:d.lines.map(l=>{
       const name=norm(l.name), c=cat[nk(name)];
       let kind="",src="";
@@ -626,6 +626,28 @@ function renderReview(){
     s.value = draft.owner || VET_OWNER;
     s.onchange = ()=>{ draft.owner = s.value; checks(); };
     lab.appendChild(s); h.appendChild(lab);
+  }
+  if(window.vetParaiskos){
+    const avail=(loadM().paraiskos||[]).filter(p=>p&&(p.lines||[]).some(l=>window.vetParaiskos.paraiskaLineRemainingPacks(l)!==0));
+    if(avail.length){
+      const wrap=el("div"); wrap.style.cssText="grid-column:1/-1;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;";
+      wrap.appendChild(el("div","Susiejimas su VVAIS paraiška (B1-200 – galima pažymėti kelias, sandėlio papildomai nepajamuoja):","mut"));
+      const row=el("div"); row.style.cssText="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;";
+      if(!Array.isArray(draft.paraiska_ids)) draft.paraiska_ids=[];
+      for(const p of avail){
+        const lb=el("label"); lb.style.cssText="display:inline-flex;align-items:center;gap:5px;font-size:.86rem;";
+        const cb=el("input"); cb.type="checkbox"; cb.checked=draft.paraiska_ids.includes(p.id);
+        cb.onchange=()=>{
+          if(cb.checked){ if(!draft.paraiska_ids.includes(p.id)) draft.paraiska_ids.push(p.id); }
+          else draft.paraiska_ids=draft.paraiska_ids.filter(id=>id!==p.id);
+          checks();
+        };
+        lb.appendChild(cb);
+        lb.appendChild(el("span",`Nr. ${p.number} (${p.issue_date}, ${p.validity_days||"?"} d., ${(p.lines||[]).length} eil.)`));
+        row.appendChild(lb);
+      }
+      wrap.appendChild(row); h.appendChild(wrap);
+    }
   }
   {
     const lab=el("label"); lab.appendChild(el("span","Tiekėjas iš katalogo *"));
@@ -767,6 +789,15 @@ function checks(){
     blockers++;
   }
   if(!draft.received_at){ msg(box,"err","Nurodyk gavimo datą."); blockers++; }
+  draft._paraiskaMatch = null;
+  if(window.vetParaiskos && Array.isArray(draft.paraiska_ids) && draft.paraiska_ids.length){
+    const selected=(d.paraiskos||[]).filter(p=>draft.paraiska_ids.includes(p.id));
+    const pRes=window.vetParaiskos.matchInvoiceWithParaiskos(draft,selected,d.catalog);
+    draft._paraiskaMatch=pRes;
+    for(const e of pRes.errors){ msg(box,"err",e); blockers++; }
+    for(const w of pRes.warnings){ msg(box,"warn",w); }
+    if(pRes.ok && pRes.matches.length) msg(box,"ok",`VVAIS paraiškų sutikrinimas OK: susieta eilučių – ${pRes.matches.length}.`);
+  }
   draft._blockers=blockers; $("commit").disabled=!($("ok").checked&&blockers===0);
   return blockers;
 }
@@ -830,9 +861,26 @@ $("commit").onclick = ()=>{
       unit_price:Number.isFinite(num(L.unit_price))?num(L.unit_price):null,line_net:Number.isFinite(num(L.line_net))?num(L.line_net):null,
        invoice_original:L.invoice_original,invoice_qty:num(L.invoice_qty),invoice_unit:L.invoice_unit,invoice_unit_price:Number.isFinite(num(L.invoice_unit_price))?num(L.invoice_unit_price):null,stock_factor:num(L.stock_factor),container_size:L.container_size||null,container_unit:L.container_unit||"",invoice:{supplier:draft.supplier,supplier_id:draft.supplier_id,supplier_code:draft.supplier_code,number:draft.number,date:draft.invoice_date},source:"sąskaita: "+draft.fileName});
   }
+  if(window.vetParaiskos && Array.isArray(draft.paraiska_ids) && draft.paraiska_ids.length){
+    const selected=(db.paraiskos||[]).filter(p=>draft.paraiska_ids.includes(p.id));
+    const pRes=window.vetParaiskos.matchInvoiceWithParaiskos(draft,selected,db.catalog);
+    if(!pRes.ok){ msg($("invchecks"),"err",pRes.errors[0]||"Paraiškos sutikrinimo klaida."); return; }
+    try{
+      window.vetParaiskos.applyParaiskaInvoiceLinks(db,{supplier_id:draft.supplier_id,supplier:draft.supplier,number:draft.number,date:draft.invoice_date},pRes.matches);
+      const recent=db.movements.slice(-draft.lines.length);
+      for(const m of pRes.matches){
+        const mv=recent[m.invoice_line_index];
+        if(mv){
+          if(!Array.isArray(mv.paraiska_numbers)) mv.paraiska_numbers=[];
+          if(!mv.paraiska_numbers.includes(m.paraiska_number)) mv.paraiska_numbers.push(m.paraiska_number);
+        }
+      }
+    }catch(e){ msg($("invchecks"),"err",e.message||"Nepavyko susieti su VVAIS paraiška."); return; }
+  }
   try{ persist(STORE_M,db); }catch(e){ msg($("invmsgs"),"err","Nepavyko išsaugoti: "+e.message); return; }
   const n=draft.lines.length; draft=null; $("review").classList.add("hidden");
   msg($("invmsgs"),"ok",`Įrašyta ${n} eilučių į „${ownerLabel(owner)}“: naujos partijos ${nb}, papildytos esamos ${mb}.`); renderM();renderBio();
+  if(typeof renderParaiskos==="function") renderParaiskos();
   const emaPending=[...touched].filter(k=>db.catalog[k]?.registryId&&(!db.catalog[k].leafletData||!db.catalog[k].leafletPdf));
   if(emaPending.length&&typeof renderMedicineCards==="function"){
     const button=el("button","Papildyti EMA PDF ("+emaPending.length+")","sec");button.type="button";
