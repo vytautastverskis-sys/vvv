@@ -46,31 +46,99 @@ function checkNarcAutoReminders(){
   }
 }
 
-function getNarcEntries(medKeyFilter){
+// Keep different accounting units and recorded product variants out of the same ledger.
+function narcAccountingIdentity(db, record, batch = {}){
+  const medKey = record.med_key || batch.med_key || key(record.name || batch.name || "");
+  const card = (db.catalog || {})[medKey] || {};
+  const product = record.accountingProduct || batch.accountingProduct;
+  const name = product?.name || record.name || batch.name || card.name || "Nežinomas preparatas";
+  const unit = String(record.unit || batch.unit || "").trim();
+  const form = product ? product.form || "" : record.registryForm || batch.registryForm || card.registryForm ||
+    card.leafletData?.pharmaceutical_form || card.preparationDescription?.record?.extension?.name || "";
+  const strength = product?.strength || "";
+  const origin = product?.origin === "VET" ? "VET" : "";
+  const normalize = value => String(value || "").trim().replace(/\s+/g," ").toLowerCase();
+  const id = JSON.stringify([medKey, normalize(name), normalize(form), normalize(unit), normalize(strength), origin]);
+  return {id,med_key:medKey,name,unit,form,strength,origin};
+}
+function narcAccountingGroups(db, entries){
+  const groups = new Map();
+  for(const b of Object.values(db.batches)){
+    if(b.kind !== "narkotinis") continue;
+    const g = narcAccountingIdentity(db,b);
+    groups.set(g.id,g);
+  }
+  for(const e of entries){
+    if(!groups.has(e.accounting_id)) groups.set(e.accounting_id,{
+      id:e.accounting_id,med_key:e.med_key,name:e.name,unit:e.unit,form:e.form,strength:e.strength,origin:e.origin
+    });
+  }
+  return groups;
+}
+function narcAccountingLabel(g){
+  return [g.name,g.form,g.unit,g.origin].filter(Boolean).join(" | ");
+}
+
+// A stock package is useful for grouping draft turnover data. It is not
+// automatically a verified regulatory reporting dosage or official package.
+function narcStockPackage(record,batch={}){
+  const size=Number(record.pack_size ?? batch.pack_size);
+  const unit=String(record.pack_unit || batch.pack_unit || "").trim();
+  const containerSize=Number(record.container_size ?? batch.container_size);
+  const containerUnit=String(record.container_unit || batch.container_unit || "").trim();
+  if(!(size>0)||!unit)return {package_id:"",package_label:"Pakuotė nepatikslinta"};
+  const container=containerSize>0&&containerUnit ? ` po ${containerSize} ${containerUnit}` : "";
+  return {package_id:JSON.stringify([size,unit.toLowerCase(),container?containerSize:null,container?containerUnit.toLowerCase():""]),
+    package_label:`${size} ${unit}${container}`};
+}
+function narcReportGroupKey(entry,type){
+  return type==="quarter"?JSON.stringify([entry.accounting_id,entry.package_id||""]):entry.accounting_id;
+}
+function narcReportGroups(db,entries,type){
+  if(type!=="quarter")return narcAccountingGroups(db,entries);
+  const groups=new Map();
+  for(const b of Object.values(db.batches)){
+    if(b.kind!=="narkotinis")continue;
+    const g=narcAccountingIdentity(db,b),pack=narcStockPackage(b);
+    groups.set(narcReportGroupKey({accounting_id:g.id,...pack},type),{...g,...pack});
+  }
+  for(const e of entries){
+    const groupKey=narcReportGroupKey(e,type);
+    if(!groups.has(groupKey))groups.set(groupKey,{
+      name:e.name,form:e.form,origin:e.origin,unit:e.unit,
+      package_label:e.package_label||"Pakuotė nepatikslinta"
+    });
+  }
+  return groups;
+}
+
+function getNarcEntries(accountingFilter){
   const mDb = loadM(), nDb = loadN(), farms = loadA().farms;
   const rawEvents = [];
 
   for(const m of mDb.movements){
     if(m.kind !== "narkotinis") continue;
-    const mk = (mDb.batches[m.batch]||{}).med_key || key(m.name);
-    if(medKeyFilter && mk !== medKeyFilter) continue;
+    const identity = narcAccountingIdentity(mDb,m,mDb.batches[m.batch]);
+    const mk = identity.med_key;
+    const identityFields = {accounting_id:identity.id,form:identity.form,strength:identity.strength,origin:identity.origin,...narcStockPackage(m,mDb.batches[m.batch])};
+    if(accountingFilter && identity.id !== accountingFilter) continue;
     if(m.type === "užpajamavimas"){
       rawEvents.push({
-        sortDate: m.received_at || "", at: m.at || "", med_key: mk, name: m.name, unit: m.unit,
+        sortDate: m.received_at || "", at: m.at || "", med_key: mk, ...identityFields, name: identity.name, unit: identity.unit,
         in_date: m.received_at || "", supplier: (m.invoice && m.invoice.supplier) || ownerLabel(m.owner, farms),
         doc: `Sąskaita ${(m.invoice && m.invoice.number) || "–"}${(m.invoice && m.invoice.date) ? ", " + m.invoice.date : ""}`,
         qty_in: m.qty, expiry: m.expiry || "–", serial: m.serial || "–",
         use_date: "–", qty_out: 0, animal_reg: "–", vet: ""
       });
     } else if(m.type === "nuostolis"){
-      rawEvents.push({sortDate:m.received_at||"",at:m.at||"",med_key:mk,name:m.name,unit:m.unit,
+      rawEvents.push({sortDate:m.received_at||"",at:m.at||"",med_key:mk,...identityFields,name:identity.name,unit:identity.unit,
         in_date:"–",supplier:"Nurašytas nuostolis",doc:`${m.vial_code||"–"} | ${m.loss_reason||""}`,qty_in:0,qty_out:0,qty_adjustment:m.qty,
         expiry:m.expiry||"–",serial:m.serial||"–",use_date:"–",animal_reg:"–",vet:m.vet||""});
     } else if(m.type === "nurašymas"){
       const f = m.farm_id ? farms[m.farm_id] : null;
       const regText = `Gyd. žurn. Nr. ${m.seq_no || "?"} (${m.animal_num || ""}${f ? ", " + f.holder : ""})`;
       rawEvents.push({
-        sortDate: m.received_at || "", at: m.at || "", med_key: mk, name: m.name, unit: m.unit,
+        sortDate: m.received_at || "", at: m.at || "", med_key: mk, ...identityFields, name: identity.name, unit: identity.unit,
         in_date: "–", supplier: "–", doc: "–", qty_in: 0,
         expiry: m.expiry || "–", serial: m.serial || "–",
         use_date: m.received_at || "", qty_out: Math.abs(m.qty), animal_reg: regText, vet: m.vet || ""
@@ -79,9 +147,10 @@ function getNarcEntries(medKeyFilter){
   }
 
   for(const c of nDb.corrections){
-    if(medKeyFilter && c.med_key !== medKeyFilter) continue;
+    const identity = narcAccountingIdentity(mDb,c,mDb.batches[c.batchId]);
+    if(accountingFilter && identity.id !== accountingFilter) continue;
     rawEvents.push({
-      sortDate: c.date || "", at: c.at || "", med_key: c.med_key, name: c.name, unit: c.unit,
+      sortDate: c.date || "", at: c.at || "", med_key: identity.med_key, accounting_id:identity.id, form:identity.form, strength:identity.strength, origin:identity.origin, ...narcStockPackage(c,mDb.batches[c.batchId]), name:identity.name, unit:identity.unit,
       in_date: "–", supplier: "Korekcinis įrašas",
       doc: `${c.date || ""} | ${c.qty > 0 ? "+" : ""}${fmtQ(c.qty)} ${c.unit} | ${c.reason || "Tikslinimas"}`,
       qty_in: 0, qty_out: 0, qty_adjustment: c.qty, expiry: c.expiry || "–", serial: c.serial || "–",
@@ -92,8 +161,8 @@ function getNarcEntries(medKeyFilter){
   rawEvents.sort((a,b) => a.sortDate.localeCompare(b.sortDate) || a.at.localeCompare(b.at));
   const balByMed = {};
   for(const e of rawEvents){
-    balByMed[e.med_key] = Math.round(((balByMed[e.med_key] || 0) + e.qty_in - e.qty_out + (e.qty_adjustment || 0)) * 1000) / 1000;
-    e.balance = balByMed[e.med_key];
+    balByMed[e.accounting_id] = Math.round(((balByMed[e.accounting_id] || 0) + e.qty_in - e.qty_out + (e.qty_adjustment || 0)) * 1000) / 1000;
+    e.balance = balByMed[e.accounting_id];
   }
   return rawEvents;
 }
@@ -376,23 +445,21 @@ function renderN(){
     tbl.appendChild(tb);
   }
 
-  const narcDrugs = {};
-  for(const b of Object.values(mDb.batches)){
-    if(b.kind === "narkotinis" && !narcDrugs[b.med_key]) narcDrugs[b.med_key] = { name: b.name, unit: b.unit };
-  }
+  const allEntries = getNarcEntries();
+  const narcDrugs = narcAccountingGroups(mDb,allEntries);
   const dSel = $("narc-drug"), prevD = dSel.value;
   dSel.textContent = "";
-  const dKeys = Object.keys(narcDrugs).sort((a,b) => narcDrugs[a].name.localeCompare(narcDrugs[b].name));
-  for(const k of dKeys){ const o = el("option", narcDrugs[k].name); o.value = k; dSel.appendChild(o); }
+  const dKeys = [...narcDrugs.keys()].sort((a,b) => narcAccountingLabel(narcDrugs.get(a)).localeCompare(narcAccountingLabel(narcDrugs.get(b))));
+  for(const k of dKeys){ const o = el("option", narcAccountingLabel(narcDrugs.get(k))); o.value = k; dSel.appendChild(o); }
   if(dKeys.includes(prevD)) dSel.value = prevD;
 
   const activeKey = dSel.value;
   const f1 = $("narc-from").value || "0000-01", f2 = $("narc-to").value || "9999-12";
-  const entries = activeKey ? getNarcEntries(activeKey).filter(e => { const ym = e.sortDate.slice(0,7); return ym >= f1 && ym <= f2; }) : [];
+  const entries = activeKey ? allEntries.filter(e => { if(e.accounting_id !== activeKey) return false; const ym = e.sortDate.slice(0,7); return ym >= f1 && ym <= f2; }) : [];
   $("narc-cnt").textContent = entries.length ? `(${entries.length})` : "";
   $("narc-empty").classList.toggle("hidden", entries.length > 0);
   $("narc-tbl").classList.toggle("hidden", !entries.length);
-  $("narc-head").textContent = activeKey && narcDrugs[activeKey] ? `Preparatas: ${narcDrugs[activeKey].name} | Mato vienetas: ${narcDrugs[activeKey].unit}` : "";
+  $("narc-head").textContent = activeKey && narcDrugs.has(activeKey) ? `Preparatas: ${narcAccountingLabel(narcDrugs.get(activeKey))}` : "";
   tableOf($("narc-tbl"),
     ["1. Gavimo data","2. Tiekėjas","3. Dokumentas","4. Gautas kiekis","5. Tinkamumo laikas","6. Serija","7. Sunaudojimo data","8. Sunaudotas kiekis","9. Gyvūno reg. Nr. Gydymų žurn.","10. Likutis","11. Gydytojas"],
     entries.map(e => ({
@@ -469,11 +536,9 @@ function buildNarcReport(){
   const type = $("narc-rep-type").value;
   const ym = $("narc-rep-month").value || todayStr().slice(0, 7);
   const mDb = loadM();
-  const drugs = {};
-  for(const b of Object.values(mDb.batches)){
-    if(b.kind === "narkotinis" && !drugs[b.med_key]) drugs[b.med_key] = { name: b.name, unit: b.unit };
-  }
-  const dKeys = Object.keys(drugs).sort((a,b) => drugs[a].name.localeCompare(drugs[b].name));
+  const allEntries = getNarcEntries();
+  const drugs = narcReportGroups(mDb,allEntries,type);
+  const dKeys = [...drugs.keys()].sort((a,b) => narcAccountingLabel(drugs.get(a)).localeCompare(narcAccountingLabel(drugs.get(b))));
   if(!dKeys.length){ alert("Nėra narkotinių vaistų duomenų."); return; }
 
   let fromYm = ym, toYm = ym, title = "";
@@ -489,18 +554,18 @@ function buildNarcReport(){
 
   const rows = [];
   for(const mk of dKeys){
-    const all = getNarcEntries(mk);
+    const all = allEntries.filter(e => narcReportGroupKey(e,type) === mk);
     const before = all.filter(e => e.sortDate.slice(0, 7) < fromYm);
-    const startBal = before.length ? before[before.length - 1].balance : 0;
+    const startBal = Math.round(before.reduce((sum,e)=>sum+e.qty_in-e.qty_out+(e.qty_adjustment||0),0)*1000)/1000;
     const inPer = all.filter(e => { const d = e.sortDate.slice(0, 7); return d >= fromYm && d <= toYm; });
     const qIn = Math.round(inPer.reduce((s, e) => s + e.qty_in, 0) * 1000) / 1000;
     const qOut = Math.round(inPer.reduce((s, e) => s + e.qty_out, 0) * 1000) / 1000;
     const qAdj = Math.round(inPer.reduce((s, e) => s + (e.qty_adjustment || 0), 0) * 1000) / 1000;
     const endBal = Math.round((startBal + qIn - qOut + qAdj) * 1000) / 1000;
     rows.push({
-      med: drugs[mk].name, unit: drugs[mk].unit,
+      med: [drugs.get(mk).name,drugs.get(mk).form,drugs.get(mk).origin,drugs.get(mk).package_label].filter(Boolean).join(" | "), unit: drugs.get(mk).unit,
       start: fmtQ(startBal), qIn: fmtQ(qIn), qOut: fmtQ(qOut), qAdj: fmtQ(qAdj),
-      end: fmtQ(endBal), fact: fmtQ(endBal), note: ""
+      end: fmtQ(endBal), fact: "", note: ""
     });
   }
 
@@ -514,6 +579,8 @@ function buildNarcReport(){
     const tr = el("tr");
     ["med","unit","start","qIn","qOut","qAdj","end","fact","note"].forEach(f => {
       const td = el("td"), inp = el("input"); inp.value = r[f];
+      if(f==="fact") inp.placeholder="Įrašyk inventorizuotą kiekį";
+      if(f!=="fact" && f!=="note") inp.readOnly=true;
       inp.oninput = () => { r[f] = inp.value; };
       td.appendChild(inp); tr.appendChild(td);
     });
@@ -527,16 +594,19 @@ $("narc-gen-rep").onclick = buildNarcReport;
 $("narc-rep-close").onclick = () => $("narc-rep-wrap").classList.add("hidden");
 $("narc-rep-print").onclick = () => {
   if(!narcReportState) return;
+  if(narcReportState.rows.some(r=>String(r.fact||"").trim()!==""&&(!Number.isFinite(num(r.fact))||num(r.fact)<0))){
+    alert("Faktinis likutis turi būti neneigiamas skaičius arba likti tuščias, jei nepatikrintas.");return;
+  }
   const vet = localStorage.getItem(VETSTORE) || "______________________";
   let html = `<div class="p-page">
     <h1>${esc(narcReportState.title)}</h1>
     <div class="p-meta">Atsakingas veterinarijos gydytojas: <b>${esc(vet)}</b> &nbsp;|&nbsp; Data: <b>${todayStr()}</b> &nbsp;|&nbsp; <b>Puslapis 1 iš 1</b></div>
-    <p class="p-meta"><b>Programos suvestinės juodraštis, ne oficiali pateikimo forma.</b> Prieš naudodamas patikrink pakuočių kiekius, tiekėjo duomenis ir taikomą teisės akto formą.</p>
+    <p class="p-meta"><b>Programos suvestinės juodraštis, ne oficiali pateikimo forma.</b> Ketvirčio eilutės grupuojamos pagal sandėlio pakuotę; kiekiai tebėra sandėlio vienetais, ne patvirtintomis ataskaitos dozuotėmis. Prieš naudodamas patikrink oficialią pakuotę, dozuotes, tiekėjo duomenis ir taikomą formą.</p>
     <table><thead><tr>
       <th>Preparato pavadinimas</th><th>Mato vnt.</th><th class="num">Likutis pradžioje</th><th class="num">Gauta</th><th class="num">Panaudota pagal gydymus (programos duomenys)</th><th class="num">Korekcija (atskirai)</th><th class="num">Likutis pagal apskaitą</th><th class="num">Faktinis likutis</th><th>Pastabos</th>
     </tr></thead><tbody>`;
   for(const r of narcReportState.rows){
-    html += `<tr><td>${esc(r.med)}</td><td>${esc(r.unit)}</td><td class="num">${esc(r.start)}</td><td class="num">${esc(r.qIn)}</td><td class="num">${esc(r.qOut)}</td><td class="num">${esc(r.qAdj)}</td><td class="num">${esc(r.end)}</td><td class="num">${esc(r.fact)}</td><td>${esc(r.note)}</td></tr>`;
+    html += `<tr><td>${esc(r.med)}</td><td>${esc(r.unit)}</td><td class="num">${esc(r.start)}</td><td class="num">${esc(r.qIn)}</td><td class="num">${esc(r.qOut)}</td><td class="num">${esc(r.qAdj)}</td><td class="num">${esc(r.end)}</td><td class="num">${esc(String(r.fact||"").trim()===""?"Nepatikrinta":r.fact)}</td><td>${esc(r.note)}</td></tr>`;
   }
   html += `</tbody></table>
     <p style="margin-top:24px">Atsakingas veterinarijos gydytojas: <b>${esc(vet)}</b> &nbsp;&nbsp; Parašas: _____________________ &nbsp;&nbsp; A.V. (antspaudas)</p>
@@ -552,3 +622,4 @@ renderM();
 renderT();
 renderN();
 renderBio();
+
