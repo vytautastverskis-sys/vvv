@@ -499,11 +499,12 @@
     </section>
 
     <section class="card">
-      <h2>2. Narkotinių vaistų apskaitos žurnalo peržiūra <span class="mut" id="narc-cnt"></span></h2>
+      <h2>2. Narkotinių vaistų apskaitos žurnalo peržiūra (SAM V-753 / V-1099, 1 priedas) <span class="mut" id="narc-cnt"></span></h2>
       <div class="row" style="margin-bottom:10px">
         <select id="narc-drug"></select>
         <label class="mut">Nuo mėn.: <input type="month" id="narc-from"></label>
         <label class="mut">Iki mėn.: <input type="month" id="narc-to"></label>
+        <button type="button" class="sec" id="narc-journal-print">Spausdinti 1 priedo lapą / PDF (juodraštis)</button>
         <button type="button" class="sec" id="narc-corr-btn">+ Korekcinis įrašas (likučio tikslinimui)</button>
       </div>
       <div id="narc-corr-box" class="hidden" style="background:var(--bg);padding:12px;border-radius:8px;border:1px solid var(--line);margin-bottom:12px">
@@ -523,22 +524,22 @@
       <p id="narc-head" style="margin:6px 0"></p>
       <div class="tw" style="max-height:460px"><table id="narc-tbl"></table></div>
       <p class="mut" id="narc-empty">Kol kas narkotinių vaistų įrašų nėra.</p>
-      <p class="mut">Gavimų ir sunaudojimo skiltys rodo tikrus judėjimus; korekcijos atskirai pažymėtos dokumento skiltyje ir keičia likutį. Tai programos peržiūra, ne patvirtinta oficiali forma. Pagal taikomą teisės akto redakciją gali reikėti atskiro lapo pagal preparato pavadinimą, formą ir stiprumą bei kiekių dozuotėmis.</p>
+      <p class="mut">Gavimų ir sunaudojimo skiltys rodo tikrus judėjimus; korekcijos ir nuostoliai pažymėti atskirai ir keičia likutį. Tai programos juodraštis: pagal V-1099 1 priedą kiekvienam pavadinimui, formai ir stiprumui pildomas atskiras lapas su žyma „VET“ (kai tai veterinarinis vaistas) ir kiekiais dozuotėmis (daugiadoziams flakonams ml į dozuotes automatiškai neverčiami). Psichotropiniai (III sąrašas) registruojami bendrame vaistų žurnale tą pačią dieną (V-854 14 p.).</p>
     </section>
 
     <section class="card">
-      <h2>3. Ataskaitų juodraščiai</h2>
-      <p class="mut" style="margin-top:0">Tai redaguojamos programos suvestinės, ne paruoštos oficialios formos. Ketvirčio 2 priedui papildomai reikia patikrinti preparato pakuotės kiekį, tiekėjo duomenis ir reikiamą pateikimo tvarką.</p>
+      <h2>3. Ataskaitų juodraščiai (mėnesio sutikrinimas ir ketvirčio 2 priedas)</h2>
+      <p class="mut" style="margin-top:0">Ketvirčio II sąrašo apyvartos ataskaita (2 priedas) teikiama <b>iki kito po ketvirčio mėnesio 15 d.</b> VVKT (<b>vvkt@vvkt.lt</b>) ir VMVT (<b>info@vmvt.lt</b>) (SAM V-854 17 p.). Tai programos juodraštis: prieš teikiant patikrinkite išorinių/vidinių pakuočių skaičių, tiekėjo tipą (vaistinė ar didmenininkas), VET žymą ir galutinę V-1099 redakciją.</p>
       <div class="row" style="margin-bottom:10px">
         <select id="narc-rep-type">
           <option value="month">Mėnesio likučio sutikrinimo juodraštis</option>
-          <option value="quarter">Ketvirčio apyvartos juodraštis (VVKT, 2 priedo duomenims)</option>
+          <option value="quarter">Ketvirčio apyvartos juodraštis (VVKT / VMVT, 2 priedas)</option>
         </select>
         <label class="mut">Ataskaitos mėnuo (arba ketvirčio paskutinis mėn.): <input type="month" id="narc-rep-month"></label>
         <button type="button" id="narc-gen-rep">Paruošti redaguojamą ataskaitą</button>
       </div>
       <div id="narc-rep-wrap" class="hidden">
-        <div class="msg warn">Gali pataisyti bet kurį langelį lentelėje prieš spausdinant PDF.</div>
+        <div class="msg warn">Apskaitiniai skaičiai skaičiuojami automatiškai; prieš spausdinant PDF įrašyk faktinį inventorizuotą likutį ir pastabas.</div>
         <div class="tw" style="max-height:420px;margin-bottom:10px"><table id="narc-rep-tbl"></table></div>
         <div class="row">
           <button type="button" id="narc-rep-print">Patvirtinti ir išsaugoti PDF / Spausdinti</button>
@@ -764,7 +765,7 @@
 <script src="js/dosage-calculator.js?v=20261224o"></script>
 <script src="js/treatments.js?v=20261227-b1457-2"></script>
 <script src="js/settings-backup.js?v=20261227-b1457-2"></script>
-<script src="js/narcotics.js?v=20261227-reportpack1"></script>
+<script src="js/narcotics.js?v=20261227-v1099-1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js?v=20261226reset1"></script>
