@@ -584,3 +584,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: node --check OK; visi vietiniai .cjs testai PASS (42).
 - Nepatikrinta: tikras DI skaitymas su PDF, naršyklės vaizdas, CI.
 - Kitas žingsnis: 2 (DI pasiūlymai pakeičia vietinio skaitytuvo eilutes) ir 3 (dozavimo taisyklės į gydymo juodraštį). Į main nesujungta.
+
+## 2026-12-27 – 2 punktas: DI pakeičia vietinio skaitytuvo juodraštį, nesutapimų peržiūra ir neaiškūs radiniai prie PDF (šaka work/di-pakeicia-vietini-20261227, bazė main d99a220)
+- Pakeista:
+  - js/catalog-withdrawal-assist.js: parseLocalLeafletText grąžina unclearFindings (neaiškūs radiniai su PDF ištrauka) ir pažymi vietines eilutes _draftOrigin="local-pdf"; pridėtas localFindingsBox šalia PDF peržiūros; sėkmingas DI kviečia applyCatalogWithdrawalDraft su { replaceLocalDraft: true, draftOrigin: "ai" } ir išvalo neaiškius vietinius radinius; nepavykus DI lentelė neliečiama.
+  - js/medicine-ledgers.js: applyCatalogWithdrawalDraft su replaceLocalDraft pašalina neišsaugotas/neredaguotas vietinio skaitytuvo eilutes (įskaitant tuščias/neaiškias), palieka ranka patvirtintas ir oficialias eilutes; jei reikšmės skiriasi, ant esamos eilutės parodo abi reikšmes (_aiProposal) su mygtukais „Pritaikyti naują reikšmę“ / „Palikti esamą“ (oficialioms be perrašymo); ranka redaguojant nuimamas _draftOrigin; išsaugojant kortelę laikini laukai (_draftOrigin, _aiProposal) nuvalomi.
+  - tests/ai-replaces-local-draft.test.cjs: pridėti testai visai 2 punkto eigai.
+- Testai: node --check js/*.js OK; 43/43 vietiniai .cjs testai PASS (be *live* ir *browser*).
+- Nepatikrinta: tikras DI skaitymas su PDF, naršyklės vaizdas, CI.
+- Kitas žingsnis: 3 punktas (dozavimo taisyklių susiejimas su gydymo žurnalo juodraščiu). Į main nesujungta.

@@ -1,0 +1,107 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT = path.join(__dirname, "..");
+
+// 1. Test parseLocalLeafletText unclearFindings and _draftOrigin
+const assistCode = fs.readFileSync(path.join(ROOT, "js", "catalog-withdrawal-assist.js"), "utf8");
+const assistCtx = vm.createContext({ console, URL, Blob });
+vm.runInContext(assistCode, assistCtx);
+const api = assistCtx.vetCatalogWithdrawalAssist;
+
+{
+  const pdfText = [
+    "1. PAVADINIMAS",
+    "TestVet injekcinis tirpalas",
+    "4.11. Išlauka",
+    "Galvijams: mėsa ir subproduktai – 14 parų. Draudžiama naudoti melžiamoms karvėms, kurių pienas skirtas žmonių maistui."
+  ].join("\n");
+  const { withdrawalDraft, unclearFindings } = api.parseLocalLeafletText(pdfText, { fileName: "test.pdf" });
+  assert.ok(withdrawalDraft.length >= 2, "turi būti bent 2 vietinio skaitytuvo eilutės");
+  assert.ok(withdrawalDraft.every((r) => r._draftOrigin === "local-pdf"), "visos vietinės eilutės pažymėtos local-pdf");
+  assert.ok(unclearFindings.length >= 1, "draudimas pienui turi patekti į unclearFindings");
+  assert.ok(unclearFindings[0].snippet.includes("Draudžiama"), "unclearFindings turi PDF ištrauką");
+}
+
+// 2. Test applyCatalogWithdrawalDraft replacement & preservation rules
+const ledgersCode = fs.readFileSync(path.join(ROOT, "js", "medicine-ledgers.js"), "utf8");
+const m = ledgersCode.match(/window\.applyCatalogWithdrawalDraft\s*=\s*function\([\s\S]*?\n\};/);
+assert.ok(m, "applyCatalogWithdrawalDraft rastas");
+
+const msgs = [];
+let renderCount = 0;
+let seq = 1;
+const ledgerCtx = {
+  window: {},
+  medicineCardRules: [],
+  medicineCardDirty: false,
+  key: (v) => String(v || "").trim().toLowerCase(),
+  uid: () => "id-" + (seq++),
+  normalizeWithdrawalSpecies: (v) => String(v || "").trim().toLowerCase(),
+  $: () => ({ textContent: "" }),
+  msg: (_box, type, text) => msgs.push({ type, text }),
+  renderMedicineCardRules: () => { renderCount++; }
+};
+vm.createContext(ledgerCtx);
+vm.runInContext(m[0], ledgerCtx);
+const applyDraft = ledgerCtx.window.applyCatalogWithdrawalDraft;
+
+// Seed with one confirmed manual rule and one official registry rule
+ledgerCtx.medicineCardRules = [
+  { id: "m1", species: "Galvijas", route: "Į raumenis", production: "Mėsa", duration: "10", unit: "days", source: "manual" },
+  { id: "r1", species: "Galvijas", route: "Į veną", production: "Pienas", duration: "48", unit: "hours", source: "registry" }
+];
+
+// Local reader adds an unclear/empty row and a guessed row
+applyDraft([
+  { species: "Galvijas", route: "", production: "Pienas", duration: null, unit: "days", registryNote: "Draudimas" },
+  { species: "Galvijas", route: "Po oda", production: "Mėsa", duration: 7, unit: "days" }
+], "nemokamo PDF skaitytuvo", { draftOrigin: "local-pdf" });
+
+assert.equal(ledgerCtx.medicineCardRules.length, 4, "vietinis skaitytuvas pridėjo 2 eilutes");
+
+// Failed AI call (empty array) must not touch the table
+const snapshotBeforeFail = JSON.stringify(ledgerCtx.medicineCardRules);
+applyDraft([], "Gemini", { replaceLocalDraft: true, draftOrigin: "ai" });
+assert.equal(JSON.stringify(ledgerCtx.medicineCardRules), snapshotBeforeFail, "tuščias DI nekeičia lentelės");
+
+// Successful AI call replaces local-pdf rows, preserves confirmed manual + registry, attaches _aiProposal on diffs
+msgs.length = 0;
+applyDraft([
+  { species: "Galvijas", route: "Į raumenis", production: "Mėsa", duration: 14, unit: "days", quote: "Mėsa: 14 parų", page: 2 },
+  { species: "Galvijas", route: "Į veną", production: "Pienas", duration: 72, unit: "hours" },
+  { species: "Galvijas", route: "Į raumenis", production: "Pienas", duration: null, unit: "days", registryStatus: "prohibited", condition: "Melžiamoms karvėms", quote: "Draudžiama", page: 2 }
+], "Gemini", { replaceLocalDraft: true, draftOrigin: "ai" });
+
+// Local-pdf rows (route "" and route "Po oda") must be gone
+assert.ok(!ledgerCtx.medicineCardRules.some((r) => r._draftOrigin === "local-pdf"), "vietinio skaitytuvo eilutės pašalintos");
+assert.equal(ledgerCtx.medicineCardRules.length, 3, "liko 2 esamos + 1 nauja DI eilutė");
+
+// Existing manual rule preserved with _aiProposal
+const manualRule = ledgerCtx.medicineCardRules.find((r) => r.id === "m1");
+assert.equal(manualRule.duration, "10", "ranka patvirtinta reikšmė neperrašyta");
+assert.ok(manualRule._aiProposal, "uždėtas _aiProposal palyginimui");
+assert.equal(manualRule._aiProposal.duration, "14");
+assert.equal(manualRule._aiProposal.quote, "Mėsa: 14 parų");
+
+// Existing registry rule preserved with _aiProposal
+const regRule = ledgerCtx.medicineCardRules.find((r) => r.id === "r1");
+assert.equal(regRule.duration, "48", "oficiali reikšmė neperrašyta");
+assert.ok(regRule._aiProposal, "oficialiai eilutei irgi rodomas palyginimas");
+assert.equal(regRule._aiProposal.duration, "72");
+
+// New AI prohibited rule kept its extra fields
+const newAiRule = ledgerCtx.medicineCardRules.find((r) => r.route === "Į raumenis" && r.production === "Pienas");
+assert.ok(newAiRule, "nauja DI eilutė pridėta");
+assert.equal(newAiRule.registryStatus, "prohibited");
+assert.equal(newAiRule.condition, "Melžiamoms karvėms");
+assert.equal(newAiRule.needsConfirmation, true);
+assert.equal(newAiRule.quote, "Draudžiama");
+assert.equal(newAiRule.page, 2);
+
+assert.ok(msgs.some((x) => x.type === "warn" && x.text.includes("esama 10 par.") && x.text.includes("nauja 14 par.")), "įspėjimas rodo abi reikšmes");
+assert.ok(renderCount > 0, "lentelė perpiešta");
+
+console.log("PASS ai-replaces-local-draft");

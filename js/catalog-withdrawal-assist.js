@@ -208,7 +208,7 @@ Griežtos saugumo taisyklės:
   // Nemokamas vietinis lietuvisku VMVT / ES PDF aprasu (SPC / lapelio) skyriu analizatorius (0 EUR)
   function parseLocalLeafletText(fullText, options = {}) {
     const text = String(fullText || "");
-    if (!normSpaces(text)) return { leafletData: null, withdrawalDraft: [] };
+    if (!normSpaces(text)) return { leafletData: null, withdrawalDraft: [], unclearFindings: [] };
 
     const splitFallback = (raw) => {
       const out = [];
@@ -307,11 +307,30 @@ Griežtos saugumo taisyklės:
       || leafletData.dosing_text || leafletData.indications || leafletData.contraindications
     );
 
-    const withdrawalDraft = withdrawSec
+    const rawDraft = withdrawSec
       ? buildCatalogWithdrawalDraft({ species: "Galvijas", routes: "", withdrawalText: withdrawSec })
       : [];
+    const withdrawalDraft = rawDraft.map((r) => ({ ...r, _draftOrigin: "local-pdf" }));
+    const snippet = withdrawSec ? clip(withdrawSec, 260) : "";
+    const unclearFindings = [];
+    for (const r of withdrawalDraft) {
+      if (r.duration === null || r.duration === undefined || String(r.duration).trim() === "") {
+        unclearFindings.push({
+          production: r.production || "Išlauka",
+          note: r.registryNote || "Nepavyko vienareikšmiškai atpažinti – patikrink PDF",
+          snippet
+        });
+      }
+    }
+    if (withdrawSec && !unclearFindings.length && /(?:draudžiam|negalim|nenaudot|melžim|priklausom|sąlyg|išskyrus)/iu.test(withdrawSec)) {
+      unclearFindings.push({
+        production: "Pastaba iš PDF",
+        note: "Tekste minimas draudimas, melžimai arba papildoma sąlyga – patikrink PDF",
+        snippet
+      });
+    }
 
-    return { leafletData: hasAnyDetail ? leafletData : null, withdrawalDraft };
+    return { leafletData: hasAnyDetail ? leafletData : null, withdrawalDraft, unclearFindings };
   }
 
   function extractJsonObject(rawText) {
@@ -975,6 +994,40 @@ Griežtos saugumo taisyklės:
     container.appendChild(wrap);
   }
 
+  function renderLocalUnclearFindings(doc, container, findings) {
+    if (!container) return;
+    container.textContent = "";
+    if (!Array.isArray(findings) || !findings.length) return;
+    const wrap = doc.createElement("div");
+    wrap.className = "msg warn";
+    wrap.style.cssText = "margin:6px 0;padding:8px 10px;font-size:.86rem;";
+    const title = doc.createElement("div");
+    const b = doc.createElement("b");
+    b.textContent = "Vietinio skaitytuvo neaiškūs išlaukų radiniai (patikrink PDF arba paleisk DI):";
+    title.appendChild(b);
+    wrap.appendChild(title);
+    const ul = doc.createElement("ul");
+    ul.style.cssText = "margin:4px 0 0 18px;padding:0;";
+    for (const f of findings) {
+      const li = doc.createElement("li");
+      li.style.margin = "2px 0";
+      const head = doc.createElement("b");
+      head.textContent = (f.production || "Išlauka") + ": ";
+      li.appendChild(head);
+      li.appendChild(doc.createTextNode(f.note || "Patikrink PDF"));
+      if (f.snippet) {
+        const q = doc.createElement("div");
+        q.className = "mut";
+        q.style.cssText = "font-size:.8rem;font-style:italic;margin-top:2px;";
+        q.textContent = "PDF ištrauka: „" + f.snippet + "“";
+        li.appendChild(q);
+      }
+      ul.appendChild(li);
+    }
+    wrap.appendChild(ul);
+    container.appendChild(wrap);
+  }
+
   let renderSeq = 0;
   let lastRenderedCard = null;
 
@@ -1135,6 +1188,10 @@ Griežtos saugumo taisyklės:
     const savedPdfBox = doc.createElement("div");
     savedPdfBox.style.cssText = "margin:6px 0;";
     panel.appendChild(savedPdfBox);
+
+    const localFindingsBox = doc.createElement("div");
+    localFindingsBox.style.cssText = "margin:6px 0;";
+    panel.appendChild(localFindingsBox);
 
     const summaryBox = doc.createElement("div");
     panel.appendChild(summaryBox);
@@ -1297,7 +1354,8 @@ Griežtos saugumo taisyklės:
           if (typeof root.stageCatalogLeafletData === "function") root.stageCatalogLeafletData(leafletData);
         }
         if (withdrawalDraft.length && typeof root.applyCatalogWithdrawalDraft === "function") {
-          root.applyCatalogWithdrawalDraft(withdrawalDraft, providerLabel);
+          root.applyCatalogWithdrawalDraft(withdrawalDraft, providerLabel, { replaceLocalDraft: true, draftOrigin: "ai" });
+          renderLocalUnclearFindings(doc, localFindingsBox, []);
         }
         if (!leafletData && !withdrawalDraft.length) {
           setStatus("DI nepavyko atpažinti duomenų šiame faile.", "#975a16");
@@ -1372,15 +1430,16 @@ Griežtos saugumo taisyklės:
           setStatus(`PDF išsaugotas${r2Note}. Nemokamai nuskaitomas tekstas vietoje…`);
           try {
             const pdfText = verifiedLocalText??await root.prepExtractPdf(file);
-            const { leafletData, withdrawalDraft } = parseLocalLeafletText(pdfText, { fileName: file.name });
+            const { leafletData, withdrawalDraft, unclearFindings } = parseLocalLeafletText(pdfText, { fileName: file.name });
             if(token!==renderSeq)return;
             if(identity&&leafletData?.registration_number&&root.vetEmaDocuments?.reg(leafletData.registration_number)!==identity.base){setStatus("PDF teksto registracijos numeris nesutampa — klinikiniai duomenys nepriskirti.","#b91c1c");return;}
+            renderLocalUnclearFindings(doc, localFindingsBox, unclearFindings);
             if (leafletData) {
               renderLeafletDataSummary(doc, summaryBox, leafletData, true);
               if (typeof root.stageCatalogLeafletData === "function") root.stageCatalogLeafletData(leafletData);
             }
             if (withdrawalDraft.length && typeof root.applyCatalogWithdrawalDraft === "function") {
-              root.applyCatalogWithdrawalDraft(withdrawalDraft, "nemokamo PDF skaitytuvo");
+              root.applyCatalogWithdrawalDraft(withdrawalDraft, "nemokamo PDF skaitytuvo", { draftOrigin: "local-pdf" });
             }
             if (leafletData || withdrawalDraft.length) {
               setStatus(`PDF išsaugotas${r2Note} ir nemokamai nuskaitytas! Jei nori dar išsamesnio užpildymo, paspausk „Užpildyti viską su DI“, o pabaigęs spausk „Išsaugoti preparato kortelę“.`, "#1b6e32");
@@ -1445,10 +1504,11 @@ Griežtos saugumo taisyklės:
               setStatus("EMA PDF skaitomas vietoje…");
               const pdfText=await root.prepExtractPdf(file);
               if(!reviewIsCurrent())throw Error("Kortelė pasikeitė.");
-              const {leafletData,withdrawalDraft}=parseLocalLeafletText(pdfText,{fileName:file.name});
+              const {leafletData,withdrawalDraft,unclearFindings}=parseLocalLeafletText(pdfText,{fileName:file.name});
               if(leafletData?.registration_number&&root.vetEmaDocuments.reg(leafletData.registration_number)!==root.vetEmaDocuments.reg(emaRecord.code))throw Error("PDF teksto registracijos numeris nesutampa.");
+              renderLocalUnclearFindings(doc, localFindingsBox, unclearFindings);
               if(leafletData){renderLeafletDataSummary(doc,summaryBox,leafletData,true);root.stageCatalogLeafletData?.(leafletData);}
-              if(withdrawalDraft.length)root.applyCatalogWithdrawalDraft?.(withdrawalDraft,"EMA PDF vietinis nuskaitymas");
+              if(withdrawalDraft.length)root.applyCatalogWithdrawalDraft?.(withdrawalDraft,"EMA PDF vietinis nuskaitymas",{draftOrigin:"local-pdf"});
               if(leafletData||withdrawalDraft.length){stagePdf();setStatus("EMA PDF nuskaitytas. Patikrink siūlomus laukus ir išsaugok kortelę; trūkstamus laukus galima pildyti su DI.","#1b6e32");return true;}
             }catch(err){throw Error("Vietinis nuskaitymas nepavyko: "+(err?.message||"klaida"));}
           }

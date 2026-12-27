@@ -248,7 +248,8 @@ window.medCardCattleFilter = {
 function ruleInfoNode(rule){
   if(!rule) return null;
   const prohibited = rule.registryStatus === "prohibited";
-  if(!prohibited && !rule.condition && !rule.quote) return null;
+  const proposal = rule._aiProposal || null;
+  if(!prohibited && !rule.condition && !rule.quote && !proposal) return null;
   const wrap = el("div");
   wrap.style.cssText = "font-size:.8rem;margin-top:4px;";
   if(prohibited){
@@ -265,6 +266,7 @@ function ruleInfoNode(rule){
       cb.onchange = () => {
         rule.conditionConfirmed = cb.checked;
         rule.conditionConfirmedAt = cb.checked ? new Date().toISOString() : "";
+        delete rule._draftOrigin;
         medicineCardDirty = true;
       };
       lbl.appendChild(cb);
@@ -276,6 +278,75 @@ function ruleInfoNode(rule){
     const q = el("div", "„" + rule.quote + "“" + (rule.page ? " (p. " + rule.page + ")" : ""), "mut");
     q.style.fontStyle = "italic";
     wrap.appendChild(q);
+  }
+  if(proposal){
+    const fmt = (dur, unit, prohib) => {
+      if(prohib) return "DRAUDŽIAMA";
+      const s = dur === null || dur === undefined ? "" : String(dur).trim();
+      if(s === "") return "nežinoma";
+      return s + (unit === "hours" ? " val." : " par.");
+    };
+    const box = el("div");
+    box.style.cssText = "margin-top:5px;padding:6px 8px;background:#fefce8;border:1px solid #f59e0b;border-radius:5px;";
+    const head = el("div");
+    const hb = el("b", `Skiriasi reikšmė (${proposal.sourceTitle || "DI"}): `);
+    hb.style.color = "#92400e";
+    head.appendChild(hb);
+    head.appendChild(document.createTextNode(`esama ${fmt(rule.duration, rule.unit, prohibited)} • siūloma ${fmt(proposal.duration, proposal.unit, proposal.registryStatus === "prohibited")}`));
+    box.appendChild(head);
+    if(proposal.condition){
+      box.appendChild(el("div", "Siūloma sąlyga: " + proposal.condition));
+    }
+    if(proposal.quote){
+      const pq = el("div", "„" + proposal.quote + "“" + (proposal.page ? " (p. " + proposal.page + ")" : ""), "mut");
+      pq.style.fontStyle = "italic";
+      box.appendChild(pq);
+    }
+    if(rule.source === "registry"){
+      box.appendChild(el("div", "Oficiali registro reikšmė automatiškai nekeičiama.", "mut"));
+    } else {
+      const actions = el("div");
+      actions.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;";
+      const applyBtn = el("button", "Pritaikyti naują reikšmę");
+      applyBtn.type = "button";
+      applyBtn.style.cssText = "padding:3px 8px;font-size:.78rem;";
+      applyBtn.onclick = () => {
+        rule.duration = proposal.duration;
+        rule.unit = proposal.unit === "hours" ? "hours" : "days";
+        if(proposal.registryStatus === "prohibited") rule.registryStatus = "prohibited";
+        else delete rule.registryStatus;
+        if(proposal.condition){
+          rule.condition = proposal.condition;
+          rule.needsConfirmation = true;
+          rule.conditionConfirmed = false;
+          rule.conditionConfirmedAt = "";
+        } else {
+          delete rule.condition;
+          delete rule.needsConfirmation;
+          delete rule.conditionConfirmed;
+          delete rule.conditionConfirmedAt;
+        }
+        if(proposal.quote) rule.quote = proposal.quote; else delete rule.quote;
+        if(proposal.page) rule.page = proposal.page; else delete rule.page;
+        if(proposal.registryNote) rule.registryNote = proposal.registryNote;
+        if(proposal.sourceReference) rule.sourceReference = proposal.sourceReference;
+        delete rule._draftOrigin;
+        delete rule._aiProposal;
+        medicineCardDirty = true;
+        renderMedicineCardRules();
+      };
+      const keepBtn = el("button", "Palikti esamą", "sec");
+      keepBtn.type = "button";
+      keepBtn.style.cssText = "padding:3px 8px;font-size:.78rem;";
+      keepBtn.onclick = () => {
+        delete rule._aiProposal;
+        renderMedicineCardRules();
+      };
+      actions.appendChild(applyBtn);
+      actions.appendChild(keepBtn);
+      box.appendChild(actions);
+    }
+    wrap.appendChild(box);
   }
   return wrap;
 }
@@ -396,6 +467,7 @@ function renderMedicineCardRules(){
       durInp.oninput = () => {
         const r = ensureRule();
         r.duration = durInp.value;
+        delete r._draftOrigin;
         medicineCardDirty = true;
       };
       durLbl.appendChild(durInp);
@@ -411,6 +483,7 @@ function renderMedicineCardRules(){
       unitSel.onchange = () => {
         const r = ensureRule();
         r.unit = unitSel.value;
+        delete r._draftOrigin;
         medicineCardDirty = true;
       };
       unitLbl.appendChild(unitSel);
@@ -440,19 +513,19 @@ function renderMedicineCardRules(){
         const rRow = el("div"); rRow.className = "withdrawal-condition";
         const pLbl = el("label"); pLbl.appendChild(el("span", "Kita produkcija"));
         const pInp = el("input"); pInp.value = rule.production || ""; pInp.disabled = isReg;
-        pInp.oninput = () => { rule.production = pInp.value; medicineCardDirty = true; };
+        pInp.oninput = () => { rule.production = pInp.value; delete rule._draftOrigin; medicineCardDirty = true; };
         pLbl.appendChild(pInp); rRow.appendChild(pLbl);
 
         const dLbl = el("label"); dLbl.appendChild(el("span", "Išlauka"));
         const dInp = el("input"); dInp.type = "number"; dInp.value = rule.duration ?? ""; dInp.disabled = isReg;
-        dInp.oninput = () => { rule.duration = dInp.value; medicineCardDirty = true; };
+        dInp.oninput = () => { rule.duration = dInp.value; delete rule._draftOrigin; medicineCardDirty = true; };
         dLbl.appendChild(dInp); rRow.appendChild(dLbl);
 
         const uLbl = el("label"); uLbl.appendChild(el("span", "Vienetas"));
         const uSel = el("select"); uSel.disabled = isReg;
         [["days","paros"],["hours","val."]].forEach(([v,lbl]) => { const o = el("option", lbl); o.value = v; uSel.appendChild(o); });
         uSel.value = rule.unit === "hours" ? "hours" : "days";
-        uSel.onchange = () => { rule.unit = uSel.value; medicineCardDirty = true; };
+        uSel.onchange = () => { rule.unit = uSel.value; delete rule._draftOrigin; medicineCardDirty = true; };
         uLbl.appendChild(uSel); rRow.appendChild(uLbl);
 
         if(!isReg){
@@ -862,10 +935,11 @@ window.stageCatalogPdfMeta = function(pdfMeta){
   medicineCardDirty = true;
 };
 
-window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficialios ES bazės"){
+window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficialios ES bazės", options = {}){
   if(!Array.isArray(draftRules) || !draftRules.length) return;
   const spKey = v => typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies(v) : key(v);
-  const fmtVal = (dur, unit) => {
+  const fmtVal = (dur, unit, prohib = false) => {
+    if(prohib) return "DRAUDŽIAMA";
     const s = dur === null || dur === undefined ? "" : String(dur).trim();
     if(s === "") return "nežinoma";
     return s + (unit === "hours" ? " val." : " par.");
@@ -878,29 +952,59 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
     if(d.page) out.page = d.page;
     return out;
   };
+  let replacedLocal = 0;
+  if(options && options.replaceLocalDraft){
+    const before = medicineCardRules.length;
+    medicineCardRules = medicineCardRules.filter(r => r._draftOrigin !== "local-pdf");
+    replacedLocal = before - medicineCardRules.length;
+    medicineCardRules.forEach(r => { if(r._aiProposal) delete r._aiProposal; });
+  }
   let added = 0, updated = 0;
   const diffs = [];
   for(const d of draftRules){
+    const origin = (options && options.draftOrigin) || d._draftOrigin || "";
     const sig = [spKey(d.species), key(d.route), key(d.production)].join("|");
     const existing = medicineCardRules.find(r => [spKey(r.species), key(r.route), key(r.production)].join("|") === sig);
     const nextDur = d.duration === null || d.duration === undefined ? "" : String(d.duration).trim();
     const nextUnit = d.unit === "hours" ? "hours" : "days";
+    const nextProhib = d.registryStatus === "prohibited";
     if(existing){
       const curDur = existing.duration === null || existing.duration === undefined ? "" : String(existing.duration).trim();
       const curUnit = existing.unit === "hours" ? "hours" : "days";
-      if(existing.source !== "registry" && curDur === "" && (nextDur !== "" || d.registryStatus === "prohibited")){
+      const curProhib = existing.registryStatus === "prohibited";
+      const curEmpty = curDur === "" && !curProhib;
+      const nextHasVal = nextDur !== "" || nextProhib;
+      if(existing.source !== "registry" && curEmpty && nextHasVal){
         existing.duration = nextDur;
         existing.unit = nextUnit;
         existing.sourceReference = d.sourceReference || existing.sourceReference || "";
         existing.registryNote = d.registryNote || existing.registryNote || "";
         Object.assign(existing, extraFields(d));
+        if(origin === "local-pdf") existing._draftOrigin = "local-pdf";
+        else if(origin) existing._draftOrigin = origin;
         updated++;
-      } else if(curDur !== "" && (curDur !== nextDur || (nextDur !== "" && curUnit !== nextUnit))){
-        diffs.push(`${existing.species || d.species} (${existing.route || d.route}, ${existing.production || d.production}): sena ${fmtVal(curDur, curUnit)} → nauja ${fmtVal(nextDur, nextUnit)}`);
+      } else {
+        const valueDiffers = (curProhib !== nextProhib)
+          || (!curProhib && !nextProhib && curDur !== "" && (curDur !== nextDur || (nextDur !== "" && curUnit !== nextUnit)));
+        if(valueDiffers){
+          diffs.push(`${existing.species || d.species} (${existing.route || d.route}, ${existing.production || d.production}): esama ${fmtVal(curDur, curUnit, curProhib)} → nauja ${fmtVal(nextDur, nextUnit, nextProhib)}`);
+          existing._aiProposal = {
+            duration: nextDur,
+            unit: nextUnit,
+            registryStatus: nextProhib ? "prohibited" : (d.registryStatus || ""),
+            condition: d.condition ? String(d.condition) : "",
+            needsConfirmation: Boolean(d.condition || d.needsConfirmation),
+            quote: d.quote ? String(d.quote) : "",
+            page: d.page || "",
+            registryNote: d.registryNote || "",
+            sourceReference: d.sourceReference || "",
+            sourceTitle
+          };
+        }
       }
       continue;
     }
-    medicineCardRules.push({
+    const newRule = {
       id: uid(),
       species: d.species || "",
       route: d.route || "",
@@ -909,23 +1013,29 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
       unit: nextUnit,
       source: "manual",
       sourceReference: d.sourceReference || "",
-      registryNote: d.registryNote || ""
-    });
+      registryNote: d.registryNote || "",
+      ...extraFields(d)
+    };
+    if(origin) newRule._draftOrigin = origin;
+    medicineCardRules.push(newRule);
     added++;
   }
   const box = $("med-card-msg");
   box.textContent = "";
-  if(added > 0 || updated > 0){
+  if(added > 0 || updated > 0 || replacedLocal > 0){
     medicineCardDirty = true;
     renderMedicineCardRules();
     const parts = [];
+    if(replacedLocal > 0) parts.push(`pakeista vietinio skaitytuvo eilučių: ${replacedLocal}`);
     if(added > 0) parts.push(`pridėta eilučių: ${added}`);
     if(updated > 0) parts.push(`užpildyta tuščių trukmių: ${updated}`);
     msg(box, "ok", `Iš ${sourceTitle} į lentelę ${parts.join(", ")}. Peržiūrėk skaičius ir paspausk „Išsaugoti preparato kortelę“.`);
+  } else if(diffs.length){
+    renderMedicineCardRules();
   }
   if(diffs.length){
-    msg(box, "warn", `Dėmesio – naujame apraše rasti kitokie išlaukų skaičiai (seni neperrašyti, patikrink ir jei reikia pakeisk ranka): ${diffs.join("; ")}.`);
-  } else if(added === 0 && updated === 0){
+    msg(box, "warn", `Dėmesio – naujame apraše rasti kitokie išlaukų skaičiai (esami neperrašyti, žemiau rodomos abi reikšmės): ${diffs.join("; ")}.`);
+  } else if(added === 0 && updated === 0 && replacedLocal === 0){
     msg(box, "warn", "Šios išlaukų eilutės lentelėje jau įvestos (skaičiai sutampa).");
   }
 };
@@ -989,15 +1099,16 @@ $("med-card-save").onclick=async()=>{
     if(!species||!route||!production){msg(box,"err",`${i+1} išlaukoje nurodyk gyvūno rūšį, naudojimo būdą ir produkciją.`);return;}
     if(durationText!==""&&(!Number.isFinite(Number(durationText))||Number(durationText)<0)){msg(box,"err",`${i+1} išlaukoje trukmė turi būti 0 arba didesnis skaičius; jei nežinoma, palik tuščią.`);return;}
     const unit=rule.unit==="hours"?"hours":"days";
+    const { _draftOrigin, _aiProposal, ...cleanRule } = rule;
     if(rule.source==="registry"){
-      prepared.push({...rule,species,route,production});
+      prepared.push({...cleanRule,species,route,production});
       continue;
     }
     const signature=[species,route,production].map(key).join("|");
     if(prepared.some(item=>[item.species,item.route,item.production].map(key).join("|")===signature)){
       msg(box,"err",`${i+1} išlauka dubliuoja tą pačią rūšies, naudojimo būdo ir produkcijos kombinaciją.`);return;
     }
-    prepared.push({...rule,species,route,production,duration:durationText===""?null:Number(durationText),unit,source:"manual"});
+    prepared.push({...cleanRule,species,route,production,duration:durationText===""?null:Number(durationText),unit,source:"manual"});
   }
   const previousOpenCard=JSON.parse(JSON.stringify(card));
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet");
