@@ -527,11 +527,11 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Testai: `node --check js/*.js` OK; `tests/medical-waste-b1562.test.cjs` PASS; visa rinktinė 36/41 PASS (tie patys 5 ankstesni nesusiję gedimai).
 - Toliau: VVAIS paraiškų importas (#8) ir mėnesinis PDF archyvas (#7).
 
-2026-12-27 – VVAIS paraiškų importas ir sutikrinimas su sąskaitomis (bandomoji šaka `vvais-paraiska-2027`, dar nesujungta į `main`)
+2026-12-27 – VVAIS paraiškų importas ir sutikrinimas su sąskaitomis (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-vvais-paraiskas`)
 - Pakeisti: `js/paraiskos.js` (naujas), `invoice-reader.html`, `js/invoices.js`, `js/app-core.js`, `js/settings-backup.js`, `vetas3.html`, pridėtas sintetinis `tests/vvais-paraiska.test.cjs`.
 - Įgyvendinta: vietinis PDF/OCR skaitymas be DI (su automatiniu VVAIS paslinkto šrifto atpažinimu), galiojimo trukmės (5 ar 10 d.) skaitymas tik iš dokumento (nespėjant), atskira `db.paraiskos` saugykla be dvigubo užpajamavimo, 1:N ir N:1 sąskaitų–paraiškų sutikrinimas pagal pirmines pakuotes (faktiškai išduotas / norėtas kiekis, galiojimo langas, B1-200 23 p. laikytojo priminimas) ir atominis susiejimas užpajamuojant sąskaitą. Realus naudotojo PDF į GitHub neįkeltas.
 - Testai: `node --check js/*.js` OK; `tests/vvais-paraiska.test.cjs` PASS; visa rinktinė 37/42 PASS (tie patys 5 ankstesni nesusiję gedimai).
-- Liko: gyvas naršyklės bandymas su tikra paraiška, dienų skaičiavimo taisyklės patikra, naudotojo patvirtinimas sujungti į `main` (su atsargine šaka), toliau – mėnesinis PDF archyvas (#7).
+- Toliau: mėnesinis PDF žurnalų archyvas ir saugojimo kontrolė (B1-457, #7).
 
 
 

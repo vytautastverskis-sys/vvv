@@ -362,7 +362,7 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 - **Testai:** `node --check js/*.js` OK; naujas `tests/medical-waste-b1562.test.cjs` PASS; visi ankstesni `opened-vials`, `narc-*`, `medicine-ledgers-integrity`, `auto-backup` testai PASS; bendra rinktinė **36/41 PASS** (tie patys 5 ankstesni nesusiję aplinkos/seni gedimai).
 - **Liko / nepatikrinta:** gyvas naršyklės bandymas; ar po pateiktos B1-562 redakcijos buvo naujesnių pakeitimų (nepatikrinta dėl e-tar.lt 403).
 
-### 2026-12-27 — VVAIS paraiškų importas ir sutikrinimas su sąskaitomis (bandomoji šaka `vvais-paraiska-2027`, dar nesujungta į `main`)
+### 2026-12-27 — VVAIS paraiškų importas ir sutikrinimas su sąskaitomis (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-vvais-paraiskas`)
 - **Privatus VVAIS PDF nuskaitymas (`invoice-reader.html`, `js/paraiskos.js`):**
   - Pagal pateiktos realios VVAIS paraiškos PDF struktūrą nustatyta, kad dalyje VVAIS PDF tekstinio sluoksnio lietuviškas šriftas būna paslinktas kodavime (įskaitant skaitmenis eilutėje „paraiška galioja … d.“). `invoice-reader.html` pridėtas automatinis tokio sugadinto teksto atpažinimas ir `forceOcr` režimas, kad VVAIS PDF būtų skaitomas vietiniu naršyklės OCR (be išorinio DI, neperduodant asmens/ūkio duomenų).
   - Realus naudotojo PDF į repozitoriją neįkeltas; visi testai 100 % sintetiniai.
@@ -372,7 +372,7 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
   - Sąskaitos peržiūroje galima susieti vieną ar kelias paraiškas (1:N ir N:1): kiekiai lyginami **pirminėmis pakuotėmis** (pagal pakuotės koeficientą, niekada raw ml/g su vnt.), neleidžiama viršyti faktiškai išduoto (ar norėto) kiekio, tikrinamas galiojimo intervalas, tiekėjo kodas ir sandėlio priskyrimas (B1-200 23 p.). Nereceptinėms / biocidų eilutėms paraiškos nereikalaujama; jei pasirinktose paraiškose trūksta receptinės eilutės ar viršytas kiekis – patvirtinimas blokuojamas.
   - Patvirtinus sąskaitą, paraiškos eilučių `matched_packs` atnaujinami atomiškai kartu su užpajamavimu, ant gavimo judėjimo įrašomas `paraiska_numbers`, o susietos paraiškos neleidžiama ištrinti.
 - **Testai:** `node --check js/*.js` OK; naujas sintetinis `tests/vvais-paraiska.test.cjs` PASS; visi ankstesni sąskaitų, klasifikavimo, narkotikų ir atliekų testai PASS; bendra rinktinė **37/42 PASS** (tie patys 5 ankstesni nesusiję aplinkos/seni gedimai).
-- **Liko / nepatikrinta:** tiksli galiojimo dienų skaičiavimo taisyklė (įskaitant ar neįskaitant išrašymo dienos); gyvas realaus VVAIS PDF bandymas naršyklėje; sujungimas į `main` tik po naudotojo patvirtinimo ir atsarginės šakos sukūrimo.
+- **Liko / nepatikrinta:** tiksli galiojimo dienų skaičiavimo taisyklė (įskaitant ar neįskaitant išrašymo dienos); gyvas realaus VVAIS PDF bandymas naršyklėje.
 
 
 
