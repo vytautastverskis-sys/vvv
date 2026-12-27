@@ -456,6 +456,7 @@
       supplier_code: cleanStr(p.supplier_code),
       dispensed_date: validDate(p.dispensed_date),
       source_file: cleanStr(p.source_file),
+      source_saved: Boolean(p.source_saved),
       lines: lines.map((l, idx) => {
         const prevLine = existingIdx >= 0 ? (list[existingIdx].lines || []).find(x => x.id === l.id) : null;
         const pk = l.pack_size && l.pack_unit ? { pack_size: toNum(l.pack_size), pack_unit: cleanStr(l.pack_unit).toLowerCase() } : parsePackFromText(l.form_and_size || l.name);
@@ -541,6 +542,64 @@
   let paraiskaDraft = null;
   let paraiskaReaderFrame = null;
   let paraiskaPreviewUrl = null;
+  let paraiskaSelectedFile = null;
+
+  function paraiskaFileDb() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open("vet-paraiska-files-v1", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("files", { keyPath: "id" });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function paraiskaFileOperation(mode, action) {
+    const db = await paraiskaFileDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction("files", mode);
+        const request = action(tx.objectStore("files"));
+        let value;
+        request.onsuccess = () => { value = request.result; };
+        request.onerror = () => reject(request.error);
+        tx.oncomplete = () => resolve(value);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  }
+  const paraiskaFileGet = id => paraiskaFileOperation("readonly", store => store.get(id));
+  const paraiskaFilePut = entry => paraiskaFileOperation("readwrite", store => store.put(entry));
+  const paraiskaFileDelete = id => paraiskaFileOperation("readwrite", store => store.delete(id));
+  function downloadParaiskaBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  async function downloadParaiskaFile(record) {
+    const entry = await paraiskaFileGet(record.id);
+    if (!entry?.blob) throw new Error("Šio įrašo originalaus failo šiame įrenginyje nėra.");
+    downloadParaiskaBlob(entry.blob, entry.name || `${record.issue_date}_${record.number}.pdf`);
+  }
+  async function downloadParaiskosRange(from, to) {
+    if (from && to && from > to) throw new Error("Pradžios data vėlesnė už pabaigos datą.");
+    const records = (root.loadM().paraiskos || []).filter(p => p.source_saved && (!from || p.issue_date >= from) && (!to || p.issue_date <= to));
+    if (!records.length) throw new Error("Pasirinktame intervale paraiškų su išsaugotais failais nėra.");
+    const Zip = root.JSZip || (typeof root.loadJSZip === "function" ? await root.loadJSZip() : null);
+    if (!Zip) throw new Error("ZIP kūrimo biblioteka nepasiekiama.");
+    const zip = new Zip();
+    let count = 0;
+    for (const p of records) {
+      const entry = await paraiskaFileGet(p.id);
+      if (!entry?.blob) continue;
+      const extension = /\.([a-z0-9]{2,5})$/i.exec(entry.name || "")?.[1] || "pdf";
+      const safeNumber = String(p.number || p.id).replace(/[^a-z0-9_-]/gi, "_");
+      zip.file(`${p.issue_date}_${safeNumber}.${extension}`, entry.blob);
+      count++;
+    }
+    if (!count) throw new Error("Pasirinktų paraiškų failų šiame įrenginyje nėra.");
+    downloadParaiskaBlob(await zip.generateAsync({ type: "blob" }), `paraiskos_${from || "pradzia"}_${to || "pabaiga"}.zip`);
+    return count;
+  }
 
   function showParaiskaSource(file) {
     const wrap = document.getElementById("paraiska-source-preview");
@@ -692,24 +751,32 @@
     addLineBtn.onclick = () => { d.lines.push({ id: makeId(), line_no: d.lines.length + 1, name: "", reg_number: "", requested_packs: "", issued_packs: "", form_and_size: "", pack_size: "", pack_unit: "", serial: "", expiry: "", matched_packs: 0, links: [] }); renderParaiskaReview(); };
     const saveBtn = document.createElement("button"); saveBtn.type = "button"; saveBtn.textContent = "Išsaugoti paraišką (be užpajamavimo)";
     const msgEl = document.createElement("div");
-    saveBtn.onclick = () => {
+    saveBtn.onclick = async () => {
       msgEl.textContent = "";
       const live = root.loadM();
+      let storedFileId = null;
       try {
-        saveParaiska(live, d);
+        const file = paraiskaSelectedFile;
+        const record = saveParaiska(live, { ...d, source_saved: Boolean(file) });
+        if (file) {
+          await paraiskaFilePut({ id: record.id, name: file.name, blob: file, saved_at: new Date().toISOString() });
+          storedFileId = record.id;
+        }
         root.persist(root.STORE_M, live);
         paraiskaDraft = null;
+        paraiskaSelectedFile = null;
         showParaiskaSource(null);
         renderParaiskaReview();
         renderParaiskos();
         const pm = document.getElementById("paraiska-msg");
         if (pm) { pm.textContent = `Paraiška Nr. ${d.number} išsaugota. Dabar ją galima susieti su sąskaita.`; }
       } catch (e) {
+        if (storedFileId) await paraiskaFileDelete(storedFileId).catch(() => {});
         msgEl.className = "msg err"; msgEl.textContent = e.message || "Nepavyko išsaugoti paraiškos.";
       }
     };
     const cancelBtn = document.createElement("button"); cancelBtn.type = "button"; cancelBtn.className = "sec"; cancelBtn.textContent = "Atšaukti";
-    cancelBtn.onclick = () => { paraiskaDraft = null; showParaiskaSource(null); renderParaiskaReview(); };
+    cancelBtn.onclick = () => { paraiskaDraft = null; paraiskaSelectedFile = null; showParaiskaSource(null); renderParaiskaReview(); };
     row.appendChild(addLineBtn); row.appendChild(saveBtn); row.appendChild(cancelBtn);
     wrap.appendChild(row);
     wrap.appendChild(msgEl);
@@ -760,13 +827,18 @@
       td(invNums.length ? invNums.join(", ") : (p.invoice_number ? `Paraiškoje nurodyta: ${p.invoice_number} (dar nesusieta)` : "Dar nesusieta"));
 
       const actTd = document.createElement("td");
+      if (p.source_saved) {
+        const download = document.createElement("button"); download.type = "button"; download.className = "sec"; download.textContent = "Atsisiųsti originalą";
+        download.onclick = async () => { try { await downloadParaiskaFile(p); } catch (e) { alert(e.message || "Nepavyko atsisiųsti failo."); } };
+        actTd.appendChild(download);
+      }
       const hasLinks = (p.lines || []).some(l => (Number(l.matched_packs) || 0) > 0);
       if (!hasLinks) {
         const del = document.createElement("button"); del.type = "button"; del.className = "sec"; del.textContent = "Šalinti";
-        del.onclick = () => {
+        del.onclick = async () => {
           if (!confirm(`Pašalinti paraišką Nr. ${p.number}?`)) return;
           const live = root.loadM();
-          try { deleteParaiska(live, p.id); root.persist(root.STORE_M, live); renderParaiskos(); }
+          try { deleteParaiska(live, p.id); root.persist(root.STORE_M, live); if (p.source_saved) await paraiskaFileDelete(p.id); renderParaiskos(); }
           catch (e) { alert(e.message || "Nepavyko pašalinti."); }
         };
         actTd.appendChild(del);
@@ -781,6 +853,14 @@
 
   function wireParaiskosUI() {
     if (typeof document === "undefined") return;
+    const exportBtn = document.getElementById("paraiska-export-range");
+    if (exportBtn) exportBtn.onclick = async () => {
+      const st = document.getElementById("paraiska-msg");
+      try {
+        const n = await downloadParaiskosRange(document.getElementById("paraiska-export-from")?.value || "", document.getElementById("paraiska-export-to")?.value || "");
+        if (st) st.textContent = `Paruoštas ${n} paraiškų failų ZIP archyvas.`;
+      } catch (e) { if (st) st.textContent = e.message || "Nepavyko paruošti ZIP archyvo."; }
+    };
     const ownerSel = document.getElementById("paraiska-owner");
     if (ownerSel) ownerSel.onchange = renderParaiskos;
 
@@ -789,6 +869,7 @@
       fileInp.onchange = async e => {
         const f = e.target.files?.[0];
         if (!f) return;
+        paraiskaSelectedFile = f;
         showParaiskaSource(f);
         const st = document.getElementById("paraiska-msg");
         if (st) st.textContent = "Skaitoma paraiška vietiniu naršyklės OCR (be DI)…";
@@ -827,6 +908,8 @@
     const manualBtn = document.getElementById("paraiska-new-manual");
     if (manualBtn) {
       manualBtn.onclick = () => {
+        paraiskaSelectedFile = null;
+        showParaiskaSource(null);
         paraiskaDraft = {
           owner: document.getElementById("active-farm")?.value || root.VET_OWNER || "vet",
           number: "",
