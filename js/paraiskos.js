@@ -90,7 +90,7 @@
       const mNr = full.match(/(?:Paraišk(?:a|os)\s*)?Nr\.?\s*[:#]?\s*([A-Z0-9-]{4,32})/i);
       if (mNr) data.number = mNr[1].trim();
       const mIss = full.match(/(20\d{2}[-./]\d{2}[-./]\d{2})\s*(?:\n|\s)*\(išrašymo data\)/i) ||
-        full.match(/išrašymo data\s*[: ]*(20\d{2}[-./]\d{2}[-./]\d{2})/i);
+        full.match(/išrašymo data\s*:?\s*(20\d{2}[-./]\d{2}[-./]\d{2})/i);
       if (mIss) data.issue_date = validDate(mIss[1].replace(/[./]/g, "-"));
     }
 
@@ -104,11 +104,12 @@
     }
 
     // Invoice number (may be blank on paraiška)
-    m = full.match(/SĄSKAITOS\s+NR\.?\s*[:]?\s*([A-Z0-9/_-]{2,40})/i);
-    if (m && !/^(?:Veterinarini|išdavė|Licencijos)$/i.test(m[1])) data.invoice_number = m[1].trim();
+    m = full.match(/^\s*(?:PVM\s+)?SĄSKAITOS\s+(?:FAKTŪROS\s+)?NR\.?[ \t]*:?[ \t]*(?:\n[ \t]*)?([A-Z0-9][A-Z0-9/_.-]{1,39})[ \t]*$/im);
+    if (m && /\d/.test(m[1])) data.invoice_number = m[1];
 
     // Dispensed date ("išdavimo data: 2026-12-22")
-    m = full.match(/išdavimo\s+data\s*[: ]+(20\d{2}[-./]\d{2}[-./]\d{2})/i);
+    m = full.match(/išdavimo\s+data\s*:?\s*(20\d{2}[-./]\d{2}[-./]\d{2})/i) ||
+      full.match(/(20\d{2}[-./]\d{2}[-./]\d{2})(?:\s+00:00:00)?\s*\(išdavimo data\)/i);
     if (m) data.dispensed_date = validDate(m[1].replace(/[./]/g, "-"));
 
     // License number ("Licencijos Nr. VP - 1 2 3 4" -> "VP-1234")
@@ -118,9 +119,10 @@
     // Holder (before "VETERINARINIŲ VAISTŲ PARAIŠKA") and Supplier (after "išdavė:")
     const upperIdx = full.search(/VETERINARINIŲ\s+VAISTŲ\s+PARAIŠKA/i);
     const holderBlock = upperIdx > 0 ? full.slice(0, upperIdx) : "";
-    const hm = holderBlock.match(/pavadinimas,\s*kodas\s*\/\s*vardas,\s*pavardė\s*[: ]+(.+)/i);
-    if (hm) {
-      const hVal = cleanStr(hm[1]);
+    const hm = holderBlock.match(/pavadinimas,\s*kodas\s*\/\s*vardas,\s*pavardė[ \t]*:?[ \t]*([^\n]*)(?:\n([^\n]*))?/i);
+    const holderValue = cleanStr(hm?.[1] || hm?.[2]);
+    if (holderValue && !/^(?:adresas\b|telefonas\b|el\.\s*paštas\b)/i.test(holderValue)) {
+      const hVal = holderValue;
       const hCode = hVal.match(/,?\s*(\d{7,11})\s*$/);
       if (hCode) {
         data.holder_code = hCode[1];
@@ -586,6 +588,62 @@
     });
   }
 
+  function paraiskaFarms() {
+    return typeof root.loadA === "function" ? Object.values(root.loadA().farms || {}) : [];
+  }
+
+  function paraiskaSuppliers() {
+    return typeof root.loadSuppliers === "function" ? root.loadSuppliers() : [];
+  }
+
+  function uniqueParaiskaParty(rows, code, name, codeField, nameField) {
+    const matches = rows.filter(row => code
+      ? cleanStr(row[codeField]) === cleanStr(code)
+      : name && foldName(row[nameField]) === foldName(name));
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  function setParaiskaParty(draft, prefix, name, code) {
+    draft[prefix + "_name"] = cleanStr(name);
+    draft[prefix + "_code"] = cleanStr(code);
+  }
+
+  function fillParaiskaDraft(draft) {
+    const doctor = typeof VETSTORE !== "undefined" ? cleanStr(root.localStorage?.getItem(VETSTORE)) : "";
+    const license = typeof root.loadProviderProfile === "function" ? cleanStr(root.loadProviderProfile().providerLicense) : "";
+    for (const [field, label, value, normalize] of [
+      ["doctor_name", "Gydytojas", doctor, foldName],
+      ["doctor_license", "Licencijos Nr.", license, text => cleanStr(text).replace(/[\s-]/g, "").toUpperCase()]
+    ]) {
+      if (!value) continue;
+      if (draft[field] && normalize(draft[field]) !== normalize(value)) {
+        draft._warnings.push(label + " dokumente „" + draft[field] + "“, nustatymuose „" + value + "“. Patikrink lauką.");
+      }
+      draft[field] = value;
+    }
+
+    const farms = paraiskaFarms();
+    const farm = farms.find(item => item.id === draft.owner) ||
+      uniqueParaiskaParty(farms, draft.holder_code, draft.holder_name, "holder_code", "holder");
+    if (farm) {
+      if ((draft.holder_code && farm.holder_code && cleanStr(draft.holder_code) !== cleanStr(farm.holder_code)) ||
+          (draft.holder_name && foldName(draft.holder_name) !== foldName(farm.holder))) {
+        draft._warnings.push("Gavėjas dokumente „" + [draft.holder_name, draft.holder_code].filter(Boolean).join(", ") +
+          "“. Patikrink pasirinktą ūkį „" + farm.holder + "“.");
+      }
+      draft.owner = farm.id;
+      const sameName = foldName(draft.holder_name) === foldName(farm.holder);
+      setParaiskaParty(draft, "holder", farm.holder, farm.holder_code || (sameName ? draft.holder_code : ""));
+    }
+
+    const supplier = uniqueParaiskaParty(paraiskaSuppliers(), draft.supplier_code, draft.supplier_name, "company_code", "name");
+    if (supplier) {
+      draft._supplierId = supplier.id;
+      setParaiskaParty(draft, "supplier", supplier.name, supplier.company_code);
+    }
+    return draft;
+  }
+
   function renderParaiskaReview() {
     if (typeof document === "undefined") return;
     const wrap = document.getElementById("paraiska-review");
@@ -616,10 +674,17 @@
       const lab = document.createElement("label");
       const sp = document.createElement("span"); sp.textContent = label;
       const inp = document.createElement("input"); inp.type = type; inp.value = d[field] ?? ""; if (placeholder) inp.placeholder = placeholder;
-      inp.oninput = () => { d[field] = type === "number" ? (inp.value === "" ? null : Number(inp.value)) : inp.value; };
+      inp.oninput = () => {
+        d[field] = type === "number" ? (inp.value === "" ? null : Number(inp.value)) : inp.value;
+        if (field === "supplier_name" || field === "supplier_code") {
+          d._supplierId = "";
+          supplierSelect.value = "";
+        }
+      };
       lab.appendChild(sp); lab.appendChild(inp); kv.appendChild(lab);
     };
 
+    const farms = paraiskaFarms();
     // Owner selector
     {
       const lab = document.createElement("label");
@@ -627,12 +692,16 @@
       const sel = document.createElement("select");
       const vetOwn = typeof root.VET_OWNER !== "undefined" ? root.VET_OWNER : "vet";
       const o0 = document.createElement("option"); o0.value = vetOwn; o0.textContent = "Mano (veterinaro) sandėlis"; sel.appendChild(o0);
-      const farms = typeof root.loadA === "function" ? Object.values(root.loadA().farms || {}) : [];
       for (const f of farms) {
         const o = document.createElement("option"); o.value = f.id; o.textContent = "Ūkis: " + f.holder + (f.holding ? ` (${f.holding})` : ""); sel.appendChild(o);
       }
       sel.value = d.owner || vetOwn;
-      sel.onchange = () => { d.owner = sel.value; };
+      sel.onchange = () => {
+        d.owner = sel.value;
+        const farm = farms.find(item => item.id === sel.value);
+        setParaiskaParty(d, "holder", farm?.holder, farm?.holder_code);
+        renderParaiskaReview();
+      };
       lab.appendChild(sp); lab.appendChild(sel); kv.appendChild(lab);
     }
 
@@ -643,6 +712,31 @@
     addInp("Sąskaitos Nr. (jei nurodyta)", "invoice_number");
     addInp("Gavėjas / ūkio pavadinimas", "holder_name");
     addInp("Gavėjo įm. kodas", "holder_code");
+    const suppliers = paraiskaSuppliers();
+    const supplierLabel = document.createElement("label");
+    const supplierCaption = document.createElement("span");
+    supplierCaption.textContent = "Tiekėjo kortelė";
+    const supplierSelect = document.createElement("select");
+    const custom = document.createElement("option");
+    custom.value = "";
+    custom.textContent = "Pasirinkti tiekėją";
+    supplierSelect.appendChild(custom);
+    for (const supplier of suppliers) {
+      const option = document.createElement("option");
+      option.value = supplier.id;
+      option.textContent = supplier.name + " (" + supplier.company_code + ")";
+      supplierSelect.appendChild(option);
+    }
+    supplierSelect.value = d._supplierId || "";
+    supplierSelect.onchange = () => {
+      const supplier = suppliers.find(item => item.id === supplierSelect.value);
+      d._supplierId = supplier?.id || "";
+      if (supplier) setParaiskaParty(d, "supplier", supplier.name, supplier.company_code);
+      renderParaiskaReview();
+    };
+    supplierLabel.appendChild(supplierCaption);
+    supplierLabel.appendChild(supplierSelect);
+    kv.appendChild(supplierLabel);
     addInp("Tiekėjas (išdavė)", "supplier_name");
     addInp("Tiekėjo įm. kodas", "supplier_code");
     addInp("Paraišką surašęs gydytojas", "doctor_name");
@@ -797,12 +891,12 @@
           const txtArea = document.getElementById("paraiska-raw-text");
           if (txtArea) txtArea.value = text;
           const parsed = parseParaiskaText(text);
-          paraiskaDraft = {
+          paraiskaDraft = fillParaiskaDraft({
             ...parsed.data,
             owner: document.getElementById("active-farm")?.value || root.VET_OWNER || "vet",
             source_file: f.name,
             _warnings: parsed.warnings
-          };
+          });
           if (st) st.textContent = `Paraiška nuskaityta (${parsed.data.lines.length} eil.). Patikrink laukus ir patvirtink.`;
           renderParaiskaReview();
         } catch (err) {
@@ -815,19 +909,19 @@
       parseTextBtn.onclick = () => {
         const raw = document.getElementById("paraiska-raw-text")?.value || "";
         const parsed = parseParaiskaText(raw);
-        paraiskaDraft = {
+        paraiskaDraft = fillParaiskaDraft({
           ...parsed.data,
           owner: document.getElementById("active-farm")?.value || root.VET_OWNER || "vet",
           source_file: "įklijuotas tekstas",
           _warnings: parsed.warnings
-        };
+        });
         renderParaiskaReview();
       };
     }
     const manualBtn = document.getElementById("paraiska-new-manual");
     if (manualBtn) {
       manualBtn.onclick = () => {
-        paraiskaDraft = {
+        paraiskaDraft = fillParaiskaDraft({
           owner: document.getElementById("active-farm")?.value || root.VET_OWNER || "vet",
           number: "",
           issue_date: typeof root.todayStr === "function" ? root.todayStr() : new Date().toISOString().slice(0, 10),
@@ -835,7 +929,7 @@
           invoice_number: "",
           holder_name: "",
           holder_code: "",
-          doctor_name: typeof root.VETSTORE !== "undefined" ? (localStorage.getItem(root.VETSTORE) || "") : "",
+          doctor_name: "",
           doctor_license: "",
           supplier_name: "",
           supplier_code: "",
@@ -843,7 +937,7 @@
           source_file: "rankinis įvedimas",
           lines: [{ id: makeId(), line_no: 1, name: "", reg_number: "", requested_packs: "", issued_packs: "", form_and_size: "", pack_size: "", pack_unit: "", serial: "", expiry: "", matched_packs: 0, links: [] }],
           _warnings: []
-        };
+        });
         renderParaiskaReview();
       };
     }
