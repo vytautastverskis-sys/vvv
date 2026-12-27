@@ -18,6 +18,9 @@ const isoDate=v=>{
 /* --- 1. failas + užtamsinimas --- */
 let inv={file:null,bitmap:null,rects:[],isPdf:false,mime:""};
 const cv=$("cv"), ctx=cv.getContext("2d");
+function invoiceFileDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open("vet-invoice-files-v1",1);r.onupgradeneeded=()=>r.result.createObjectStore("files",{keyPath:"id"});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function invoiceFilePut(entry){const db=await invoiceFileDb();try{return await new Promise((resolve,reject)=>{const tx=db.transaction("files","readwrite");tx.objectStore("files").put(entry);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
+async function invoiceImageForStorage(file){if(!file||/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name))return file;try{const bmp=await createImageBitmap(file),scale=Math.min(1,2400/Math.max(bmp.width,bmp.height));const c=document.createElement("canvas");c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.84));return new File([blob],file.name.replace(/\.[^.]+$/i,".jpg"),{type:"image/jpeg"});}catch{return file;}}
 function redraw(extra){
   if(!inv.bitmap) return; ctx.drawImage(inv.bitmap,0,0,cv.width,cv.height); ctx.fillStyle="#000";
   for(const r of inv.rects) ctx.fillRect(r.x,r.y,r.w,r.h);
@@ -811,8 +814,14 @@ if($("invoice-add-row"))$("invoice-add-row").onclick=()=>{
 };
 $("ok").onchange = ()=>{ if(draft) checks(); };
 $("cancel").onclick = ()=>{ draft=null; $("review").classList.add("hidden"); };
-$("commit").onclick = ()=>{
+$("commit").onclick = async ()=>{
   if(!draft||checks()) return;
+  const invoiceFileId=`${key(draft.owner)}:${key(draft.number)}:${draft.invoice_date||draft.received_at}`;
+  let storedInvoiceFile=null;
+  if(inv.file){
+    try{const stored=await invoiceImageForStorage(inv.file);await invoiceFilePut({id:invoiceFileId,name:stored.name,mime:stored.type,blob:stored,storedAt:new Date().toISOString()});storedInvoiceFile={id:invoiceFileId,name:stored.name,mime:stored.type};}
+    catch(e){msg($("invchecks"),"err","Sąskaitos originalo nepavyko išsaugoti; sąskaita neužpajamuota.");return;}
+  }
   const db=loadM(), now=new Date().toISOString(); let nb=0,mb=0; const touched=new Set();
   const owner = draft.owner || VET_OWNER;
   if(!norm(draft.number)){
@@ -864,7 +873,7 @@ $("commit").onclick = ()=>{
     else{ db.batches[bk]=b={id:bk,owner,med_key:mk,...(accountingProduct?{accountingProduct}:{}),name:db.catalog[mk].name,code:L.code,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",unit:L.unit,pack_size:L.pack_size,pack_unit:L.pack_unit,stock_pack_mode:individual?"individual":"measured",container_size:L.container_size||null,container_unit:L.container_unit||"",qty_received:q,qty_left:q,created_at:now}; nb++; }
     db.movements.push({id:uid(),at:now,type:"užpajamavimas",owner,received_at:draft.received_at,batch:bk,med_key:mk,...(accountingProduct?{accountingProduct}:{}),name:db.catalog[mk].name,invoice_name:L.name,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",qty:q,unit:L.unit,
       unit_price:Number.isFinite(num(L.unit_price))?num(L.unit_price):null,line_net:Number.isFinite(num(L.line_net))?num(L.line_net):null,
-       invoice_original:L.invoice_original,invoice_qty:num(L.invoice_qty),invoice_unit:L.invoice_unit,invoice_unit_price:Number.isFinite(num(L.invoice_unit_price))?num(L.invoice_unit_price):null,stock_factor:num(L.stock_factor),container_size:L.container_size||null,container_unit:L.container_unit||"",invoice:{supplier:draft.supplier,supplier_id:draft.supplier_id,supplier_code:draft.supplier_code,number:draft.number,date:draft.invoice_date},source:"sąskaita: "+draft.fileName});
+       invoice_original:L.invoice_original,invoice_qty:num(L.invoice_qty),invoice_unit:L.invoice_unit,invoice_unit_price:Number.isFinite(num(L.invoice_unit_price))?num(L.invoice_unit_price):null,stock_factor:num(L.stock_factor),container_size:L.container_size||null,container_unit:L.container_unit||"",invoice:{supplier:draft.supplier,supplier_id:draft.supplier_id,supplier_code:draft.supplier_code,number:draft.number,date:draft.invoice_date,file:storedInvoiceFile},source:"sąskaita: "+draft.fileName});
   }
   if(window.vetParaiskos && Array.isArray(draft.paraiska_ids) && draft.paraiska_ids.length){
     const selected=(db.paraiskos||[]).filter(p=>draft.paraiska_ids.includes(p.id));
