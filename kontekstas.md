@@ -542,3 +542,6 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 
 
 
+2026-12-27 – VVAIS PDF teksto atpažinimo pataisa
+- Tikras naudotojo PDF išbandytas lokaliai, jo kopija į repozitoriją neįtraukta. PDF turi tekstinį sluoksnį su paslinktu šrifto kodavimu. Priverstinis OCR iškraipė lentelės registracijos numerius.
+- `invoice-reader.html` tokiam PDF naudoja tekstinio sluoksnio elementų tvarką. `js/paraiskos.js` ištaiso paslinktas raides bei skaitmenis. Pagal lokaliai ištrauktą tekstą atpažintos abi eilutės, kiekiai, serijos, galiojimo datos ir 10 d. paraiškos galiojimas. Pridėtas sintetinis regresijos bandymas. Naršyklės bandymas su tikru PDF dar neatliktas.

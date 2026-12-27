@@ -45,7 +45,7 @@
 
   // Decode VVAIS PDF shifted ASCII spans (+29 offset seen in some JasperReports/OpenPDF exports).
   function looksShiftedVvais(line) {
-    return /9\(7\(5,1\$|9HWHULQDUL|6Ą6\.\$,726|JDOLRMD|SDUDLãN|3DNHWơOLV|3LUPLQơV/i.test(String(line || ""));
+    return /9\(7\(5,1\$|9HWHULQDUL|6Ą6\.\$,726|JDOLRMD|SDUDLãN|3DNHWơOLV|3LUPLQơV|PJ.PO|LQMHNFLQơ/i.test(String(line || ""));
   }
   function decodeVvaisShiftedLine(line) {
     const s = String(line || "");
@@ -53,16 +53,17 @@
     const mapSpecial = { "ơ": "ė", "ǐ": "ų", "ǌ": "ū", "ã": "š", "þ": "č", "Ƴ": "į", "ä": "Ž", "â": "Š" };
     let out = "";
     for (const ch of s) {
+      if (ch === " ") { out += " "; continue; }
       if (mapSpecial[ch]) { out += mapSpecial[ch]; continue; }
       const c = ch.charCodeAt(0);
-      if (c >= 35 && c <= 95) out += String.fromCharCode(c + 29);
+      if (c >= 3 && c <= 95) out += String.fromCharCode(c + 29);
       else out += ch;
     }
     return out;
   }
 
   function parseParaiskaText(rawText) {
-    const rawLines = String(rawText || "").replace(/\r\n?/g, "\n").split("\n").map(l => decodeVvaisShiftedLine(l).trim()).filter(Boolean);
+    const rawLines = String(rawText || "").replace(/\r\n?/g, "\n").split("\n").map(l => decodeVvaisShiftedLine(l).replace(/[\x00-\x1f]/g, " ").trim()).filter(Boolean);
     const full = rawLines.join("\n");
     const warnings = [];
     const data = {
@@ -171,7 +172,7 @@
         return prevExp ? regMatches[i - 1].end + prevExp.index + prevExp[0].length : regMatches[i - 1].end;
       })();
       const nextBoundary = i + 1 < regMatches.length ? regMatches[i + 1].index : tableEndIdx;
-      const before = cleanStr(full.slice(prevBoundary, cur.index));
+      const before = cleanStr(full.slice(prevBoundary, cur.index)).replace(/^\d{2}:\d{2}:\d{2}\s*/, "");
       const afterRaw = full.slice(cur.end, nextBoundary);
       const expMatch = afterRaw.match(/(20\d{2}[-./]\d{2}[-./]\d{2})(?:\s+\d{2}:\d{2}:\d{2})?/);
       const expiry = expMatch ? validDate(expMatch[1].replace(/[./]/g, "-")) : "";
@@ -568,7 +569,7 @@
         else if (e.data.type === "invoice-error") { window.removeEventListener("message", onMsg); reject(new Error(e.data.text || "Nepavyko perskaityti failo.")); }
       };
       window.addEventListener("message", onMsg);
-      paraiskaReaderFrame.contentWindow.postMessage({ type: "invoice-read", id: reqId, pdf: isPdf, data: isPdf ? buf : file, forceOcr: isPdf }, "*", isPdf ? [buf] : []);
+      paraiskaReaderFrame.contentWindow.postMessage({ type: "invoice-read", id: reqId, pdf: isPdf, data: isPdf ? buf : file, forceOcr: false }, "*", isPdf ? [buf] : []);
     });
   }
 

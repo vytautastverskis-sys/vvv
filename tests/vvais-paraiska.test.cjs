@@ -76,6 +76,23 @@ function makeHarness() {
   const { ctx, run } = makeHarness();
   const vp = ctx.vetParaiskos;
 
+  // Reporting Services PDF text can use a shifted font encoding and place each cell on a separate line.
+  const shiftedPdfText = [
+    "2026-12-21 Nr. TEST2026", "9(7(5,1$5,1,Ǐ 9$,67Ǐ 3$5$,â.$",
+    "tinkamumo naudoti laikas", "1", "TESTCEF 200", "PJPO LQMHNFLQơ",
+    "suspensija", "EU/2/05/001/003, 1 1 1.00", "Flakonas", "100 ml", "SER001",
+    "2027-11-30", "00:00:00", "2", "TESTSULF", "geriamieji milteliai",
+    "LT/2/02/0002/004, 1 20 20.00", "3DNHWơOLV", "1000 g", "SER002",
+    "2027-11-30", "00:00:00", "9HWHULQDULQLǐ YDLVWǐ SDUDLãND JDOLRMD  G"
+  ].join("\n");
+  const shiftedParsed = vp.parseParaiskaText(shiftedPdfText).data;
+  assert.equal(shiftedParsed.validity_days, 10);
+  assert.equal(shiftedParsed.lines.length, 2);
+  assert.equal(shiftedParsed.lines[0].name, "TESTCEF 200 mg/ml, injekcinė suspensija");
+  assert.equal(shiftedParsed.lines[0].issued_packs, 1);
+  assert.equal(shiftedParsed.lines[1].issued_packs, 20);
+  assert.equal(shiftedParsed.lines[1].serial, "SER002");
+
   // 1. Parse synthetic 10-day VVAIS paraiška OCR text (all data 100% synthetic)
   const syntheticOcr10 = [
     "Veterinarijos paslaugų teikėjas / gyvūnų laikytojas:",

@@ -47,8 +47,10 @@ addEventListener("message",async e=>{
       if(doc.numPages>30)throw Error("Daugiau nei 30 puslapių – padalink failą.");
       for(let i=1;i<=doc.numPages;i++){
         send("invoice-progress",{text:"Skaitomas PDF puslapis "+i+" iš "+doc.numPages});
-        const p=await doc.getPage(i);let t=forceOcr?"":rows((await p.getTextContent()).items);
-        if(forceOcr||t.replace(/\s/g,"").length<25||isGarbledVvaisText(t)){
+        const p=await doc.getPage(i);const items=(await p.getTextContent()).items;
+        let t=rows(items);
+        if(isGarbledVvaisText(t)&&!forceOcr)t=items.map(item=>item.str||"").join("\n");
+        if(forceOcr||t.replace(/\s/g,"").length<25){
           send("invoice-progress",{text:"Atpažįstamas PDF puslapis "+i+" vietiniu OCR (be DI)…"});
           const v=p.getViewport({scale:2});const c=document.createElement("canvas");c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);
           if(c.width*c.height>18000000)throw Error("Per didelis PDF puslapis OCR skaitymui.");
