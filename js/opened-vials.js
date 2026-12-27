@@ -205,6 +205,10 @@
     const totalPhysical = Math.max(0, round3(Number(batch && batch.qty_left) || 0));
     const mfgMs = parseManufacturerExpiryMs(batch && batch.expiry);
     const mfgExpired = mfgMs !== null && evalMs > mfgMs;
+    // Calendar dates (local day), not 24-hour durations across DST.
+    const calendarDay=ms=>{const d=new Date(ms);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());};
+    const mfgDaysLeft=mfgMs===null?null:Math.round((calendarDay(mfgMs)-calendarDay(evalMs))/86400000);
+    const mfgWarning=mfgExpired||mfgDaysLeft===null?"":mfgDaysLeft<=14?"urgent":mfgDaysLeft<=30?"soon":"";
     const shelfLife = getCardOpenShelfLife(card);
     const integrityError = stockIntegrityError(batch);
     const invalidExpiry = Boolean(batch && batch.expiry && mfgMs === null);
@@ -249,7 +253,7 @@
     const usableQty = integrityError || invalidExpiry ? 0 : Math.min(totalPhysical, round3(openUsableQty + unopenedUsableQty));
     const blockedQty = Math.max(0, round3(totalPhysical - usableQty - expiredQty));
     return {totalPhysical, usableQty, expiredQty, blockedQty, unavailableQty:round3(expiredQty + blockedQty),
-      integrityError, invalidExpiry, mfgExpired, mfgMs, shelfLife, trackable, packSize, unopenedQty, unopenedUsableQty,
+      integrityError, invalidExpiry, mfgExpired, mfgMs, mfgDaysLeft, mfgWarning, shelfLife, trackable, packSize, unopenedQty, unopenedUsableQty,
       unopenedExpiredQty, unopenedFullPacks, untrackedRemainder, untrackedUsableQty, openUsableQty, openExpiredQty,
       openBlockedQty, openUsableVials, openExpiredVials, openBlockedVials};
   }
@@ -557,6 +561,20 @@
     return vial;
   }
 
+  function markDisposedVial(vial, qty, at, reason, actor) {
+    Object.assign(vial,{status:"disposed",disposed_qty:qty,qty_left:0,disposed_at:at,disposed_reason:reason,disposed_by:actor});
+  }
+
+  function stockLossMovement(batch, qty, at, reason, actor, options, extra) {
+    const makeId = typeof options.uidFn === "function" ? options.uidFn : fallbackUid;
+    return {
+      id: makeId(), at, type:"nuostolis", owner:batch.owner || "vet",
+      received_at:formatVialDateTime(at).slice(0,10), batch:batch.id, name:batch.name,
+      kind:batch.kind, serial:batch.serial || "", expiry:batch.expiry || "",
+      qty:-qty, unit:batch.unit || "", loss_reason:reason, vet:actor, ...extra
+    };
+  }
+
   function disposeOpenedVial(batch, vialId, opts) {
     const options = opts && typeof opts === "object" ? opts : {};
     const reason = String(options.reason || "").trim();
@@ -577,36 +595,41 @@
     if (Number(options.reservedQty) > 0) throw new Error("Pirmiausia sutvarkyk rezervuotus nurašymus.");
     const disposedAtIso = options.disposedAtIso || new Date().toISOString();
     if(!Number.isFinite(Date.parse(disposedAtIso)) || Date.parse(disposedAtIso)<Date.parse(vial.opened_at)) throw new Error("Nurašymo data negali būti ankstesnė už atidarymą.");
-    const makeId = typeof options.uidFn === "function" ? options.uidFn : fallbackUid;
+    const movement=stockLossMovement(batch,disposedQty,disposedAtIso,reason,actor,options,{
+      vial_id:vial.id,vial_code:vial.code,source:"pradaryto flakono nurašymas"
+    });
+    markDisposedVial(vial,disposedQty,disposedAtIso,reason,actor);
+    batch.qty_left = Math.max(0, round3(Number(batch.qty_left)-disposedQty));
+    return movement;
+  }
 
-    vial.status = "disposed";
-    vial.disposed_qty = disposedQty;
-    vial.qty_left = 0;
-    vial.disposed_at = disposedAtIso;
-    vial.disposed_reason = reason;
-    vial.disposed_by = actor;
-
-    batch.qty_left = Math.max(0, round3((Number(batch.qty_left) || 0) - disposedQty));
-
-    return {
-      id: makeId(),
-      at: disposedAtIso,
-      type: "nuostolis",
-      owner: (batch && batch.owner) || "vet",
-      received_at: disposedAtIso.slice(0, 10),
-      batch: batch.id,
-      name: batch.name,
-      kind: batch.kind,
-      serial: batch.serial || "",
-      expiry: batch.expiry || "",
-      qty: -disposedQty,
-      unit: batch.unit || "",
-      vial_id: vial.id,
-      vial_code: vial.code,
-      loss_reason: reason,
-      vet: actor,
-      source: "pradaryto flakono nurašymas"
-    };
+  // Entire ordinary expired batch, one movement; preserve the individual vial trail.
+  function disposeExpiredBatch(batch, card, opts) {
+    const options=opts || {};
+    const actor=String(options.actor || "").trim();
+    if(!actor) throw new Error("Nurodyk nurašiusį asmenį.");
+    const reason="Pasibaigė gamintojo nustatytas galiojimas";
+    const error=stockIntegrityError(batch);
+    if(error) throw new Error(error);
+    if(options.specialHandling || ["narkotinis","psichotropinis","dezinfekcinis / biocidas","rodenticidas (nuo graužikų)","insekticidas (nuo vabzdžių)"].includes(batch.kind) ||
+      ["narkotinis","psichotropinis"].includes(card?.rxStatus) || card?.controlFlags?.narkotinis===true || card?.controlFlags?.psichotropinis===true)
+      throw new Error("Šiai partijai reikia atskiros apskaitos nurašymo tvarkos.");
+    if(Number(options.reservedQty)>0) throw new Error("Pirmiausia sutvarkyk rezervuotus nurašymus.");
+    const at=options.disposedAtIso || new Date().toISOString();
+    const ms=Date.parse(at);
+    if(!Number.isFinite(ms) || ms>Date.now()) throw new Error("Neteisinga nurašymo data.");
+    const ev=evaluateBatchStock(batch,card,ms);
+    if(!ev.mfgExpired || ev.invalidExpiry || ev.totalPhysical<=EPS) throw new Error("Partija dar nepasibaigusi, nepatikslinta arba jau tuščia.");
+    const open=(batch.openedVials||[]).filter(v=>v.status==="open");
+    if(open.some(v=>!Number.isFinite(Date.parse(v.opened_at)) || Date.parse(v.opened_at)>ms)) throw new Error("Patikslink faktinį flakonų atidarymo laiką.");
+    const disposedVials=open.map(v=>({id:v.id,code:v.code,qty:round3(v.qty_left)}));
+    const movement=stockLossMovement(batch,ev.totalPhysical,at,reason,actor,options,{
+      used_at:at,source:"pasibaigusios partijos nurašymas",disposedVials,unopened_qty:ev.unopenedQty,
+      manufacture_date:batch.manufacture_date||""
+    });
+    for(const v of open)markDisposedVial(v,round3(v.qty_left),at,reason,actor);
+    batch.qty_left=0;
+    return movement;
   }
 
   // Fizinis koregavimas privalo nurodyti konkrečią pakuotę; niekada nekeisti vien bendro kiekio.
@@ -740,6 +763,7 @@
     applyVialConsumption,
     openNewVialManually,
     disposeOpenedVial,
+    disposeExpiredBatch,
     formatBatchStockCell,
     formatVialDateTime
   });
