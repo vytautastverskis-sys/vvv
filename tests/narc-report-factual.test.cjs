@@ -16,3 +16,23 @@ fields[7].value="0";fields[7].oninput();$("narc-rep-print").onclick();assert.equ
 fields[7].value="-2";fields[7].oninput();$("narc-rep-print").onclick();assert.equal(printed,2);assert.equal(alerts.length,1);
 console.log("PASS: actual inventory remains unverified until explicitly entered; calculated figures are read-only.");
 
+const accounting_id=JSON.stringify(["m","test","","ml","",""]);
+const packs=[100,50];
+ctx.loadM=()=>({batches:Object.fromEntries(packs.map(size=>[size,{kind:"narkotinis",med_key:"m",name:"Test",unit:"ml",pack_size:size,pack_unit:"ml"}]))});
+ctx.getNarcEntries=()=>packs.flatMap(size=>[
+ {accounting_id,package_id:JSON.stringify([size,"ml",null,""]),package_label:size+" ml",name:"Test",unit:"ml",form:"",sortDate:"2026-09-01",qty_in:size,qty_out:0,qty_adjustment:0,balance:150},
+ {accounting_id,package_id:JSON.stringify([size,"ml",null,""]),package_label:size+" ml",name:"Test",unit:"ml",form:"",sortDate:"2026-12-01",qty_in:0,qty_out:size/10,qty_adjustment:0,balance:135}
+]);
+vm.runInContext("buildNarcReport()",ctx);
+const rows=vm.runInContext("narcReportState.rows",ctx);
+assert.equal(rows.length,2);
+assert.equal(rows.find(r=>r.med.endsWith("100 ml")).start,"100");
+assert.equal(rows.find(r=>r.med.endsWith("100 ml")).end,"90");
+assert.equal(rows.find(r=>r.med.endsWith("50 ml")).start,"50");
+assert.equal(rows.find(r=>r.med.endsWith("50 ml")).end,"45");
+$("narc-rep-type").value="month";
+vm.runInContext("buildNarcReport()",ctx);
+assert.equal(vm.runInContext("narcReportState.rows.length",ctx),1);
+assert.equal(state().start,"150");
+assert.equal(state().end,"135");
+console.log("PASS: quarterly draft separates known stock package sizes and recomputes opening balance per package; monthly check still groups by medicine.");
