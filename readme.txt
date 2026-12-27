@@ -652,3 +652,10 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Testai: JS sintaksė OK, tests/invoice-classification-stage3.test.cjs PASS, visi ankstesni sąskaitų ir klasifikavimo testai PASS; visa rinktinė 35/40 PASS (5 ankstesni nesusiję gedimai).
 - Liko: gyvas naršyklės bandymas.
 
+2026-12-27 – pasibaigę vaistai ir medicininės atliekos pagal VMVT B1-562 (bandomoji šaka waste-2027-b1-562, dar nesujungta į main)
+- Pridėtas VMVT B1-562 medicininių atliekų žurnalas (js/medical-waste.js), atskiriantis 3 žingsnius: 1) nurašymas sandėlyje (laukiama perdavimo), 2) perdavimas atliekų tvarkytojui (kodas 18 02 07 / 18 02 08 ir kt., svoris kg, dokumento Nr. ir data), 3) sunaikinimas (patvirtintas sunaikinimo aktu).
+- Pridėti atskiri pasibaigusių partijų nurašymai biocidams, psichotropikams (III sąr.) ir narkotikams (II sąr., tik kai nėra laukiančių rezervacijų, išsaugant V-1099 grupavimą), laikino laikymo ribų (6 mėn. / 1 m.) įspėjimai, kitų atliekų įvedimas ir spausdinamas B1-562 42 p. žurnalas.
+- Testai: JS sintaksė OK, tests/medical-waste-b1562.test.cjs PASS, visa rinktinė 36/41 PASS (5 ankstesni nesusiję gedimai).
+- Liko: gyvas naršyklės bandymas ir patvirtinimas sujungti į main.
+
+

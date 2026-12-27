@@ -921,10 +921,15 @@ $("med-card-save").onclick=()=>{
   if(typeof renderTreatMedRows==="function") renderTreatMedRows();
 };
 
-function expiredBatchSpecialHandling(batch,card){
+function expiredBatchSpecialCategory(batch,card){
   const cl=typeof deriveClassification==="function"?deriveClassification(batch.kind,card):null;
-  return ["narkotinis","psichotropinis"].includes(batch.kind)||isBiocideKind(batch.kind)||
-    cl?.controlFlags?.narkotinis===true||cl?.controlFlags?.psichotropinis===true;
+  if(batch.kind==="narkotinis"||cl?.controlFlags?.narkotinis===true) return "narkotinis";
+  if(batch.kind==="psichotropinis"||cl?.controlFlags?.psichotropinis===true) return "psichotropinis";
+  if(isBiocideKind(batch.kind)) return "biocidas";
+  return "";
+}
+function expiredBatchSpecialHandling(batch,card){
+  return Boolean(expiredBatchSpecialCategory(batch,card));
 }
 function renderM(){
   const db=loadM(), farms=loadA().farms;
@@ -983,8 +988,15 @@ function renderM(){
             $("stock-vials-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
           };
           rowDiv.appendChild(btn);
-          if(ev.mfgExpired && !ev.integrityError && !ev.invalidExpiry && !expiredBatchSpecialHandling(b,db.catalog[b.med_key])){
-            const writeOff=el("button","Nurašyti visą partiją","danger");
+          const specialCat = expiredBatchSpecialCategory(b, db.catalog[b.med_key]);
+          if(ev.mfgExpired && !ev.integrityError && !ev.invalidExpiry){
+            const labelMap = {
+              "": "Nurašyti visą partiją",
+              biocidas: "Nurašyti pasibaigusį biocidą",
+              psichotropinis: "Nurašyti pasibaigusį psichotropinį (III sąr.)",
+              narkotinis: "Nurašyti pasibaigusį narkotinį (II sąr.)"
+            };
+            const writeOff=el("button", labelMap[specialCat] || "Nurašyti visą partiją", "danger");
             writeOff.type="button";
             writeOff.onclick=()=>{
               const live=loadM(),current=live.batches[b.id],card=live.catalog[current?.med_key];
@@ -992,14 +1004,35 @@ function renderM(){
               if(Number(current.qty_left)!==Number(b.qty_left)||current.expiry!==b.expiry||current.unit!==b.unit){alert("Partija pasikeitė. Atnaujink peržiūrą.");renderM();return;}
               const actor=norm(localStorage.getItem(VETSTORE)||"");
               if(!actor){alert("Pirmiausia nurodyk gydytoją programos nustatymuose.");return;}
-              if(!confirm(`Patvirtinti faktinį visos pasibaigusios partijos nurašymą: ${current.name}, serija ${current.serial||"–"}, ${fmtQ(current.qty_left)} ${current.unit}?`))return;
+              const liveCat = expiredBatchSpecialCategory(current, card);
+              if(liveCat==="narkotinis" && pendingNarcQty(current.id)>0){
+                alert("Šioje narkotinio vaisto partijoje yra laukiančių (rezervuotų) nurašymų. Pirmiausia sutvarkyk juos Narkotinių vaistų lape.");
+                return;
+              }
+              const extraNote = liveCat==="narkotinis"
+                ? "\n\nĮrašas pateks į Narkotinių vaistų (II sąr.) žurnalą bei atliekų žurnalą (B1-562) su būsena „Laukiama perdavimo“. Perdavimą tvarkytojui ir sunaikinimo aktą registruok atskirai."
+                : liveCat==="psichotropinis"
+                ? "\n\nĮrašas pateks į bendrą vaistų žurnalą (III sąr.) bei atliekų žurnalą (B1-562) su būsena „Laukiama perdavimo“. Perdavimą tvarkytojui ir sunaikinimą registruok atskirai."
+                : liveCat==="biocidas"
+                ? "\n\nĮrašas pateks į Biocidų apskaitos žurnalą bei atliekų žurnalą (B1-562) su būsena „Laukiama perdavimo“."
+                : "\n\nPo nurašymo įrašas pateks į medicininių atliekų žurnalą (B1-562) su būsena „Laukiama perdavimo tvarkytojui“.";
+              if(!confirm(`Patvirtinti faktinį visos pasibaigusios partijos nurašymą: ${current.name}, serija ${current.serial||"–"}, ${fmtQ(current.qty_left)} ${current.unit}?${extraNote}`))return;
               try{
                 const at=new Date().toISOString();
                 if(ov.laterStockMovement(live.movements,current.id,Date.parse(at),todayStr()))throw new Error("Yra vėlesnis partijos judėjimas.");
-                const mv=ov.disposeExpiredBatch(current,card,{actor,disposedAtIso:at,reservedQty:pendingNarcQty(current.id),specialHandling:expiredBatchSpecialHandling(current,card),uidFn:uid});
-                live.movements.push(mv);persist(STORE_M,live);
+                const mv = liveCat
+                  ? ov.disposeSpecialExpiredBatch(current,card,{actor,disposedAtIso:at,reservedQty:pendingNarcQty(current.id),specialCategory:liveCat,uidFn:uid})
+                  : ov.disposeExpiredBatch(current,card,{actor,disposedAtIso:at,reservedQty:pendingNarcQty(current.id),specialHandling:false,uidFn:uid});
+                live.movements.push(mv);
+                if(window.vetMedicalWaste?.createWasteEntryFromLoss){
+                  window.vetMedicalWaste.createWasteEntryFromLoss(live, mv, current, card, { actor });
+                }
+                persist(STORE_M,live);
               }catch(e){alert(e.message||"Nepavyko nurašyti partijos.");return;}
               renderM();
+              if(typeof renderBio==="function")renderBio();
+              if(typeof renderN==="function")renderN();
+              if(typeof renderMedicalWaste==="function")renderMedicalWaste();
               if(typeof renderTreatMedRows==="function")renderTreatMedRows();
             };
             rowDiv.appendChild(writeOff);
@@ -1009,6 +1042,18 @@ function renderM(){
         warnBox.appendChild(listDiv);
         expiredAlertBox.appendChild(warnBox);
       }
+    }
+    const pendingWaste=(db.wasteLog||[]).filter(w=>w&&w.status==="laukiama_perdavimo"&&(!sOwn||(w.owner||VET_OWNER)===sOwn));
+    if(pendingWaste.length && window.vetMedicalWaste?.evaluateWasteStorage){
+      const overdueCnt=pendingWaste.filter(w=>window.vetMedicalWaste.evaluateWasteStorage(w,today).overdue).length;
+      const wBar=el("div",null,overdueCnt?"msg err":"msg warn");
+      wBar.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;";
+      wBar.appendChild(el("span",`Nurašytos atliekos, laukiančios perdavimo tvarkytojui (B1-562): ${pendingWaste.length} įr.${overdueCnt?` (viršyta laikymo riba: ${overdueCnt})`:""}.`));
+      const goWaste=el("button","Atidaryti atliekų žurnalą","sec");
+      goWaste.type="button";
+      goWaste.onclick=()=>$("medical-waste-section")?.scrollIntoView({behavior:"smooth",block:"start"});
+      wBar.appendChild(goWaste);
+      expiredAlertBox.appendChild(wBar);
     }
     const losses=db.movements.filter(m=>m.type==="nuostolis"&&(!sOwn||(m.owner||VET_OWNER)===sOwn)).slice().sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
     if(losses.length){
@@ -1140,6 +1185,7 @@ function renderM(){
       const remCell = met.showSummary && met.balance !== null ? (fmtQ(met.balance)+" "+m.unit) : "–";
       return {cells:[m.received_at||"","Sąskaita "+(m.invoice.number||"–")+(m.invoice.date?", "+m.invoice.date:"")+(m.invoice.supplier?" ("+m.invoice.supplier+")":""),fmtQ(m.qty)+" "+m.unit,m.expiry||"be galiojimo",m.serial||"–", usedCell, remCell]};
     }));
+  if(typeof renderMedicalWaste === "function") renderMedicalWaste();
 }
 ["sq","skind","szero","jdrug","sowner","jowner","jdowner"].forEach(i=>{ $(i).oninput = renderM; $(i).onchange = renderM; });
 
@@ -1318,6 +1364,9 @@ function renderStockVialsPanel(){
               uidFn: uid
             });
             mDb.movements.push(mv);
+            if(window.vetMedicalWaste?.createWasteEntryFromLoss){
+              window.vetMedicalWaste.createWasteEntryFromLoss(mDb, mv, curBatch, mDb.catalog[curBatch.med_key], { actor: norm(aInp.value) });
+            }
             persist(STORE_M, mDb);
           }catch(e){
             alert(e.message || "Nepavyko nurašyti flakono.");
@@ -1325,6 +1374,9 @@ function renderStockVialsPanel(){
           }
           disposingVialId = "";
           renderM();
+          if(typeof renderBio === "function") renderBio();
+          if(typeof renderN === "function") renderN();
+          if(typeof renderMedicalWaste === "function") renderMedicalWaste();
           if(typeof renderTreatMedRows === "function") renderTreatMedRows();
         };
         dForm.appendChild(rInp); dForm.appendChild(aInp); dForm.appendChild(confBtn);

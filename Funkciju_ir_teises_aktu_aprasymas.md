@@ -345,3 +345,21 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 - **Testai:** `node --check js/*.js` OK; naujas `tests/invoice-classification-stage3.test.cjs` PASS (5 scenarijai); visi ankstesni sąskaitų, klasifikavimo ir narkotikų testai (`invoice-vmvt-flow`, `invoice-vmvt-identity`, `invoice-private-import`, `invoice-stock-review`, `control-classification`, `narc-accounting-groups`) PASS; bendra rinktinė 35/40 PASS (tie patys 5 ankstesni nesusiję aplinkos/seni gedimai).
 - **Liko / nepatikrinta:** gyvas naršyklės bandymas su bandoma sąskaita; teisės aktų redakcijos šiame techniniame klasifikavimo etape netikrintos.
 
+### 2026-12-27 — Pasibaigę vaistai ir veterinarinės medicininės atliekos pagal VMVT B1-562 (bandomoji šaka `waste-2027-b1-562`, dar nesujungta į `main`)
+- **Atskirti 3 teisiniai etapai (`js/medical-waste.js`, `db.wasteLog` saugomas `STORE_M`):**
+  1. **Nurašymas (apskaita / nuostolis sandėlyje):** nurašius pasibaigusią partiją ar pradarytą flakoną sukuriamas susietas atliekų įrašas su būsena `laukiama_perdavimo` (be dubliavimo pagal judėjimo ID); nurašymas niekada nepažymi atliekų kaip perduotų ar sunaikintų.
+  2. **Perdavimas atliekų tvarkytojui (B1-562 11 ir 42.1–42.10 p.):** atskiras veiksmas su privalomais duomenimis – atliekų kodu (`18 02 07*`, `18 02 08`, `18 02 05*`, `18 02 06`, `18 02 01`, `18 02 02*`, `18 02 03`, `15 01 10*`, `15 01 02`), svoriu kilogramais (> 0), atliekų tvarkytoju, vežėju, perdavimo data (ne ankstesne už susidarymo datą), perdavimo dokumento Nr. ir data bei atsakingu asmeniu (`laukiama_perdavimo → perduota`). Sandėlio likučių antrą kartą nekeičia.
+  3. **Sunaikinimas:** atskiras patvirtinimas tik po perdavimo (`perduota → sunaikinta`) su sunaikinimo data (ne ankstesne už perdavimo datą), sunaikinimo akto / pažymos Nr. ir pastabomis.
+- **Atskirų apskaitos grupių pasibaigusios partijos (`js/opened-vials.js`, `js/medicine-ledgers.js`):**
+  - Įprastas `disposeExpiredBatch` toliau blokuoja specialias partijas; pridėta atskira `disposeSpecialExpiredBatch` su privalomu kategorijos patvirtinimu ir 0 rezervacijų apsauga:
+    - **Biocidai:** nurašomi kaip atskiras `nuostolis` (rodomas biocidų žurnale ir PDF) ir patenka į atliekų žurnalą (`18 02 05*`).
+    - **Psichotropiniai (III sąr.):** nurašomi į bendrą vaistų žurnalą ir patenka į atliekų žurnalą su būsena `laukiama_perdavimo`.
+    - **Narkotiniai (II sąr.):** leidžiami tik kai nėra laukiančių (rezervuotų) nurašymų; išsaugo `accountingProduct` ir `med_key` (patenka į V-1099 žurnalą ir 2 priedo 6 st. „Nurašytas kiekis“) bei atliekų žurnalą.
+- **Laikino laikymo ribos, spausdinimas ir atsarginės kopijos (`js/medical-waste.js`, `js/app-core.js`, `js/settings-backup.js`, `vetas3.html`):**
+  - Įspėjimai apie laikino laikymo ribas (`180 d.` / 6 mėn. pavojingoms, `365 d.` / 1 m. nepavojingoms; išankstinis perspėjimas likus ≤ 30 d.).
+  - Rankinis kitų atliekų (adatų, švirkštų, tuščių pakuočių) įvedimas ir spausdinamas B1-562 42 p. žurnalas (visos 42.1–42.10 skiltys + sunaikinimo aktas + paslaugų teikėjo rekvizitai + 5 m. / 3 m. saugojimo priminimas).
+  - `wasteLog` saugomas `STORE_M` ir patikrinamas atsarginių kopijų atkūrime (išlaikant suderinamumą su senesnėmis kopijomis).
+- **Testai:** `node --check js/*.js` OK; naujas `tests/medical-waste-b1562.test.cjs` PASS; visi ankstesni `opened-vials`, `narc-*`, `medicine-ledgers-integrity`, `auto-backup` testai PASS; bendra rinktinė **36/41 PASS** (tie patys 5 ankstesni nesusiję aplinkos/seni gedimai).
+- **Liko / nepatikrinta:** gyvas naršyklės bandymas; ar po pateiktos B1-562 redakcijos buvo naujesnių pakeitimų (nepatikrinta dėl e-tar.lt 403); sujungimas į `main` tik po naudotojo patvirtinimo ir atsarginės šakos sukūrimo.
+
+

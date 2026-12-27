@@ -446,7 +446,7 @@ function loadA(){
 function loadM(){
   let m;
   try{ m = JSON.parse(localStorage.getItem(STORE_M)) || {}; }catch(e){ m = {}; }
-  return { catalog: m.catalog || {}, batches: m.batches || {}, movements: m.movements || [] };
+  return { catalog: m.catalog || {}, batches: m.batches || {}, movements: m.movements || [], wasteLog: Array.isArray(m.wasteLog) ? m.wasteLog : [] };
 }
 function loadT(){
   let t;
@@ -594,8 +594,10 @@ function syncFarmSelectors(){
   }
   if([...af.options].some(o=>o.value===prevAf)) af.value = prevAf;
 
-  for(const id of ["sowner", "jowner", "jdowner"]){
-    const s = $(id), prev = s.value;
+  for(const id of ["sowner", "jowner", "jdowner", "waste-owner"]){
+    const s = $(id);
+    if(!s) continue;
+    const prev = s.value;
     s.textContent = "";
     s.appendChild(el("option", "Visi sandėliai (Mano + Ūkių)")).value = "";
     s.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
@@ -641,6 +643,7 @@ $("active-farm").onchange = () => {
   $("sowner").value = v;
   $("jowner").value = v;
   $("jdowner").value = v;
+  if($("waste-owner")) $("waste-owner").value = v;
   $("bio-owner").value = v;
   if(v !== VET_OWNER){
     if([...$("t-farm").options].some(o=>o.value===v)) $("t-farm").value = v;
@@ -650,6 +653,7 @@ $("active-farm").onchange = () => {
   renderM();
   renderT();
   renderBio();
+  if(typeof renderMedicalWaste === "function") renderMedicalWaste();
 };
 
 function renderFarmsTable(){
