@@ -620,3 +620,8 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 2026-12-27 – Sprendimas: kuriant paraiškų importą kol kas taikyti 10 kalendorinių dienų galiojimą (5 d. sąlyga nepatikrinta).
 
 2026-12-27 – Patikslinimas: paraiškos galiojimas (5 ar 10 d.) surašytas pačioje įkeliamoje paraiškoje – importuojant imti iš dokumento, nespėti; dienų skaičiavimas nepatikrintas.
+
+2026-12-27 – metinės antimikrobinių ataskaitos 1 etapas (šaka annual-report-2027-stage1, nepublikuota)
+- Atnaujinti js/annual-report.js ir vetas3.html pagal B1-457 46–48 p. ir 6 priedą: atskiros eilutės pagal preparatą/reg. Nr., pakuotę, gyvūno rūšį/kategoriją/etapą (įsk. 2026–2028 m. 48.2 rūšis: antys/žąsys, avys, ožkos, pelekinės žuvys, arkliai, maistiniai triušiai), atskiri 3 („paskirta“) ir 4 („sunaudota“) stulpeliai, 6 st. veiklioji medžiaga iš lapelio, sandėlio filtras ir vietinis .xlsx eksportas.
+- Testai: tests/annual-report.test.cjs PASS, tests/drug-classification.test.cjs PASS, .xlsx ZIP/CRC/XML OK; 32/37 visų testų PASS (5 ankstesni nesusiję gedimai).
+- Dar liko (2 etapas): gydymo formos kategorijos / recepto laukai, teikėjo rekvizitai nustatymuose, palyginimas su oficialia VMVT .xlsx forma (nepatikrinta).
