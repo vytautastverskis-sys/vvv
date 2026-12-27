@@ -591,3 +591,5 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 2026-12-27 – narkotinių vaistų ataskaitos juodraščio pataisymas (bandomoji šaka):
 - Apskaitinis likutis skaičiuojamas iš judėjimų ir ataskaitoje neredaguojamas. Faktinis inventorizacijos likutis įvedamas atskirai, automatiškai nekopijuojamas; neįvestas spausdinant žymimas „Nepatikrinta“. Nulis yra galimas faktinis likutis.
 - Aštuoni vietiniai testų rinkiniai praėjo. Oficialios 2027 m. formos, VET žyma ir kiti patikros plano punktai dar nebaigti. Bandomieji apskaitos duomenys nekeisti.
+
+2026-12-27 – narkotinių vaistų apskaitos grupavimas: žurnalas ir suvestinė naudoja bendrą grupavimo funkciją pagal kortelės tapatybę, įraše užfiksuotą pavadinimą, žinomą farmacinę formą ir matavimo vienetą. Įtraukiamos korekcijos ir nuostoliai, nekeičiami sandėlio įrašai. 9 vietiniai testų rinkiniai praėjo. Dar reikia išsaugoti patvirtintus stiprumo ir formos duomenis kaip nekintamus partijos duomenis, patvirtinti VET kilmę bei oficialias 2027 m. formas; iš nežinomų duomenų nedaryti spėjimų.
