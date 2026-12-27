@@ -1,4 +1,15 @@
-NAUJAUSIOS UŽDUOTYS – 2026-12-24 (NEĮGYVENDINTA / NEPATIKRINTA)
+NAUJAUSIA BŪSENA – 2026-12-27
+
+Visi 9 2027 m. atitikties programos etapai sujungti į `main`. Vietiniai testai ir
+`node --check` patikros atliktos pagal kiekvieno etapo įrašus. Dar nepatikrinti
+oficialus galutinis V-1099 TAR tekstas ir įsigaliojimo data, V-753 III–IV skyriai
+bei oficialus VMVT `.xlsx` šablonas. Šių šaltinių atsiradus 2027 m., juos reikia
+atsisiųsti, išsaugoti atskiroje patikros medžiagoje ir palyginti su kodu.
+
+Žemiau pateiktas 2026-12-24 darbų sąrašas yra istorinis planas, o ne dabartinis
+įgyvendinimo statusas.
+
+ISTORINIS DARBŲ SĄRAŠAS – 2026-12-24
 
 1. Gauti aktualų oficialaus registro JSON ir naudotojo apskaitos eksportą saugioje aplinkoje. Sutikrinti kiekvieną naudojamą preparatą pagal stabilų registro ID, registracijos numerį, stiprumą, formą, pakuotę. Nesieti vien pagal panašų pavadinimą. Pateikti neatitikimų lentelę: esama reikšmė, oficiali reikšmė, šaltinis, siūloma pataisa, neaiškumai. Nieko automatiškai nekeisti.
 2. Atskirti farmakologinę grupę (ATCvet), receptinį statusą ir apskaitos kategoriją. Išsaugoti esamus filtrus ir istorinius įrašus. Metinei ataskaitai nustatyti oficialiai reikalaujamą antimikrobinių preparatų apimtį, nepasikliauti vien rankiniu kind=antibiotikas. ATCvet naudoti kartu su oficialiais duomenimis, ne kaip vienintelį kriterijų. Atskirti įsigyta, faktiškai sunaudota, perduota; patikrinti metus, vienetus, atšaukimus, dublikatus, oficialią XLSX formą.
