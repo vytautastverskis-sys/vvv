@@ -50,13 +50,16 @@ function checkNarcAutoReminders(){
 function narcAccountingIdentity(db, record, batch = {}){
   const medKey = record.med_key || batch.med_key || key(record.name || batch.name || "");
   const card = (db.catalog || {})[medKey] || {};
-  const name = record.name || batch.name || card.name || "Nežinomas preparatas";
+  const product = record.accountingProduct || batch.accountingProduct;
+  const name = product?.name || record.name || batch.name || card.name || "Nežinomas preparatas";
   const unit = String(record.unit || batch.unit || "").trim();
-  const form = record.registryForm || batch.registryForm || card.registryForm ||
+  const form = product ? product.form || "" : record.registryForm || batch.registryForm || card.registryForm ||
     card.leafletData?.pharmaceutical_form || card.preparationDescription?.record?.extension?.name || "";
+  const strength = product?.strength || "";
+  const origin = product?.origin === "VET" ? "VET" : "";
   const normalize = value => String(value || "").trim().replace(/\s+/g," ").toLowerCase();
-  const id = JSON.stringify([medKey, normalize(name), normalize(form), normalize(unit)]);
-  return {id,med_key:medKey,name,unit,form};
+  const id = JSON.stringify([medKey, normalize(name), normalize(form), normalize(unit), normalize(strength), origin]);
+  return {id,med_key:medKey,name,unit,form,strength,origin};
 }
 function narcAccountingGroups(db, entries){
   const groups = new Map();
@@ -67,13 +70,13 @@ function narcAccountingGroups(db, entries){
   }
   for(const e of entries){
     if(!groups.has(e.accounting_id)) groups.set(e.accounting_id,{
-      id:e.accounting_id,med_key:e.med_key,name:e.name,unit:e.unit,form:e.form
+      id:e.accounting_id,med_key:e.med_key,name:e.name,unit:e.unit,form:e.form,strength:e.strength,origin:e.origin
     });
   }
   return groups;
 }
 function narcAccountingLabel(g){
-  return [g.name,g.form,g.unit].filter(Boolean).join(" | ");
+  return [g.name,g.form,g.unit,g.origin].filter(Boolean).join(" | ");
 }
 
 function getNarcEntries(accountingFilter){
@@ -84,7 +87,7 @@ function getNarcEntries(accountingFilter){
     if(m.kind !== "narkotinis") continue;
     const identity = narcAccountingIdentity(mDb,m,mDb.batches[m.batch]);
     const mk = identity.med_key;
-    const identityFields = {accounting_id:identity.id,form:identity.form};
+    const identityFields = {accounting_id:identity.id,form:identity.form,strength:identity.strength,origin:identity.origin};
     if(accountingFilter && identity.id !== accountingFilter) continue;
     if(m.type === "užpajamavimas"){
       rawEvents.push({
@@ -114,7 +117,7 @@ function getNarcEntries(accountingFilter){
     const identity = narcAccountingIdentity(mDb,c,mDb.batches[c.batchId]);
     if(accountingFilter && identity.id !== accountingFilter) continue;
     rawEvents.push({
-      sortDate: c.date || "", at: c.at || "", med_key: identity.med_key, accounting_id:identity.id, form:identity.form, name:identity.name, unit:identity.unit,
+      sortDate: c.date || "", at: c.at || "", med_key: identity.med_key, accounting_id:identity.id, form:identity.form, strength:identity.strength, origin:identity.origin, name:identity.name, unit:identity.unit,
       in_date: "–", supplier: "Korekcinis įrašas",
       doc: `${c.date || ""} | ${c.qty > 0 ? "+" : ""}${fmtQ(c.qty)} ${c.unit} | ${c.reason || "Tikslinimas"}`,
       qty_in: 0, qty_out: 0, qty_adjustment: c.qty, expiry: c.expiry || "–", serial: c.serial || "–",
@@ -527,7 +530,7 @@ function buildNarcReport(){
     const qAdj = Math.round(inPer.reduce((s, e) => s + (e.qty_adjustment || 0), 0) * 1000) / 1000;
     const endBal = Math.round((startBal + qIn - qOut + qAdj) * 1000) / 1000;
     rows.push({
-      med: [drugs.get(mk).name,drugs.get(mk).form].filter(Boolean).join(" | "), unit: drugs.get(mk).unit,
+      med: [drugs.get(mk).name,drugs.get(mk).form,drugs.get(mk).origin].filter(Boolean).join(" | "), unit: drugs.get(mk).unit,
       start: fmtQ(startBal), qIn: fmtQ(qIn), qOut: fmtQ(qOut), qAdj: fmtQ(qAdj),
       end: fmtQ(endBal), fact: "", note: ""
     });
