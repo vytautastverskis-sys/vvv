@@ -413,15 +413,18 @@ function renderMedicineCards(db=loadM()){
 let activeVialBatchId = "";
 let disposingVialId = "";
 
+let medicineCardRegistryLegalDraft = null;
+
 function ensureClassificationSelectOptions(){
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status");
   if(pgEl && !pgEl.options.length && typeof PHARMA_GROUPS !== "undefined"){
     pgEl.appendChild(el("option", "— pasirink paskirties grupę —")).value = "";
     PHARMA_GROUPS.forEach(g => { const o = el("option", g.label); o.value = g.id; pgEl.appendChild(o); });
   }
-  if(rxEl && !rxEl.options.length && typeof RX_STATUSES !== "undefined"){
-    rxEl.appendChild(el("option", "— pasirink statusą —")).value = "";
-    RX_STATUSES.forEach(s => { const o = el("option", s.label); o.value = s.id; rxEl.appendChild(o); });
+  if(rxEl && !rxEl.options.length){
+    const list = typeof PRESCRIPTION_STATUSES !== "undefined" ? PRESCRIPTION_STATUSES : (typeof RX_STATUSES !== "undefined" ? RX_STATUSES : []);
+    rxEl.appendChild(el("option", "— nenustatyta (reikia patikrinti) —")).value = "";
+    list.forEach(s => { const o = el("option", s.label); o.value = s.id; rxEl.appendChild(o); });
   }
 }
 
@@ -444,17 +447,23 @@ function renderMedCardControlPreview(cl, source){
 
 function syncMedCardClassificationInputs(card, draftLeaflet){
   ensureClassificationSelectOptions();
+  medicineCardRegistryLegalDraft = null;
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet"), hintEl = $("med-card-class-hint");
+  const vetEl = $("med-card-flag-vet-only"), narcEl = $("med-card-flag-narcotic"), psyEl = $("med-card-flag-psychotropic");
   if($("med-card-catalog-class-box")) $("med-card-catalog-class-box").textContent = "";
   if(!pgEl || !rxEl || !atcEl) return;
   const mergedCard = draftLeaflet ? { ...card, leafletData: draftLeaflet } : card;
-  const cl = typeof deriveClassification === "function" ? deriveClassification(card?.kind || "", mergedCard) : { pharmaGroup: "", rxStatus: "", atcvet: "" };
+  const cl = typeof deriveClassification === "function" ? deriveClassification(card?.kind || "", mergedCard) : { pharmaGroup: "", rxStatus: "", prescriptionStatus: "", controlFlags: { narkotinis: null, psichotropinis: null, tik_vet: null }, atcvet: "" };
   pgEl.value = cl.pharmaGroup || "";
-  rxEl.value = cl.rxStatus || "";
+  rxEl.value = cl.prescriptionStatus || "";
   atcEl.value = cl.atcvet || "";
+  const flagStr = v => v === true ? "true" : v === false ? "false" : "";
+  if(vetEl) vetEl.value = flagStr(cl.controlFlags?.tik_vet);
+  if(narcEl) narcEl.value = flagStr(cl.controlFlags?.narkotinis);
+  if(psyEl) psyEl.value = flagStr(cl.controlFlags?.psichotropinis);
   renderMedCardControlPreview(cl, draftLeaflet ? "Juodraščio peržiūra" : "Kortelės peržiūra");
   if(hintEl){
-    const hasExplicit = Boolean(card?.pharmaGroup || card?.rxStatus || card?.atcvet);
+    const hasExplicit = Boolean(card?.pharmaGroup || card?.prescriptionStatus || card?.rxStatus || card?.atcvet || card?.controlFlags);
     const antiNote = typeof isAntimicrobialAtcvet === "function" && isAntimicrobialAtcvet(cl.atcvet)
       ? " • Atpažinta antimikrobinė ATCvet grupė (įtraukiama į metinę ataskaitą)."
       : "";
@@ -462,6 +471,38 @@ function syncMedCardClassificationInputs(card, draftLeaflet){
       ? "Naudojama preparato kortelėje išsaugota klasifikacija."
       : "Parinkta automatiškai pagal esamą rūšį / lapelį — patikrink ir išsaugok kortelę.") + antiNote;
   }
+}
+
+function readMedCardControlFlagsFromInputs(){
+  const parse = elRef => {
+    const v = elRef ? elRef.value : "";
+    return v === "true" ? true : v === "false" ? false : null;
+  };
+  return {
+    tik_vet: parse($("med-card-flag-vet-only")),
+    narkotinis: parse($("med-card-flag-narcotic")),
+    psichotropinis: parse($("med-card-flag-psychotropic"))
+  };
+}
+
+function renderMedCardLiveClassificationPreview(){
+  const rxEl = $("med-card-rx-status");
+  if(!rxEl || typeof composeLegacyRxStatus !== "function"){
+    renderMedCardControlPreview(null);
+    return;
+  }
+  const flags = readMedCardControlFlagsFromInputs();
+  const composed = composeLegacyRxStatus(rxEl.value || "", flags);
+  if(composed.error){
+    const box = $("med-card-control-preview");
+    if(box) box.textContent = "⚠ " + composed.error;
+    return;
+  }
+  renderMedCardControlPreview({
+    prescriptionStatus: composed.prescriptionStatus,
+    controlFlags: composed.controlFlags,
+    classificationNeedsReview: !composed.prescriptionStatus
+  }, "Pakeitimų peržiūra (neišsaugota)");
 }
 
 function cleanCatalogClassQuery(name){
@@ -477,25 +518,46 @@ function cleanCatalogClassQuery(name){
 function applyVmvtCatalogRowToClassification(row){
   ensureClassificationSelectOptions();
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet"), hintEl = $("med-card-class-hint"), outBox = $("med-card-catalog-class-box");
+  const vetEl = $("med-card-flag-vet-only"), narcEl = $("med-card-flag-narcotic"), psyEl = $("med-card-flag-psychotropic");
   if(!pgEl || !rxEl || !atcEl) return;
   const atc = norm(row.atcvet || "").toUpperCase();
   const mappedGroup = typeof pharmaGroupFromAtcvet === "function" ? pharmaGroupFromAtcvet(atc) : "";
-  const mappedRx = typeof rxStatusFromLegalText === "function" ? rxStatusFromLegalText(row.legal || "") : "";
+  const legalText = norm(row.legal || "");
+  if(legalText) medicineCardRegistryLegalDraft = legalText;
+  const preview = typeof independentControlClassification === "function"
+    ? independentControlClassification({registryLegal: legalText}, "", "") : null;
   if(atc) atcEl.value = atc;
   if(mappedGroup) pgEl.value = mappedGroup;
-  if(mappedRx) rxEl.value = mappedRx;
-  const preview = typeof independentControlClassification === "function"
-    ? independentControlClassification({registryLegal:row.legal || ""}, "", "") : null;
+  if(preview){
+    if(preview.prescriptionStatus) rxEl.value = preview.prescriptionStatus;
+    const applyFlag = (elRef, val) => {
+      if(!elRef) return;
+      // Oficialus teigiamas požymis užpildomas; nežinomas (null) neištrina anksčiau patvirtinto pasirinkimo.
+      if(val === true) elRef.value = "true";
+      else if(val === false && !elRef.value) elRef.value = "false";
+    };
+    applyFlag(vetEl, preview.controlFlags?.tik_vet);
+    applyFlag(narcEl, preview.controlFlags?.narkotinis);
+    applyFlag(psyEl, preview.controlFlags?.psichotropinis);
+  }
   renderMedCardControlPreview(preview, "VMVT pasiūlymo peržiūra");
   medicineCardDirty = true;
   if(hintEl){
-    hintEl.textContent = `Paimta iš VMVT katalogo: ${row.name}${row.code ? " (" + row.code + ")" : ""}${row.legal ? " • " + row.legal : ""}${atc ? " • ATCvet: " + atc : ""}. Peržiūrėk ir paspausk „Išsaugoti preparato kortelę“.`;
+    hintEl.textContent = `Paimta iš VMVT katalogo: ${row.name}${row.code ? " (" + row.code + ")" : ""}${legalText ? " • " + legalText : ""}${atc ? " • ATCvet: " + atc : ""}. Peržiūrėk ir paspausk „Išsaugoti preparato kortelę“.`;
   }
   if(outBox) outBox.textContent = "";
 }
 
-["med-card-pharma-group", "med-card-rx-status"].forEach(id => {
-  if($(id)) $(id).onchange = () => { medicineCardDirty = true; renderMedCardControlPreview(null); };
+["med-card-pharma-group", "med-card-rx-status", "med-card-flag-vet-only", "med-card-flag-narcotic", "med-card-flag-psychotropic"].forEach(id => {
+  if($(id)) $(id).onchange = () => {
+    medicineCardDirty = true;
+    const rxEl = $("med-card-rx-status");
+    // Jei pažymimas narkotinis / psichotropinis / tik vet. gydytojui ir receptiškumas dar tuščias, parinkti „Receptinis“.
+    if(["med-card-flag-vet-only", "med-card-flag-narcotic", "med-card-flag-psychotropic"].includes(id) && $(id).value === "true" && rxEl && !rxEl.value){
+      rxEl.value = "receptinis";
+    }
+    renderMedCardLiveClassificationPreview();
+  };
 });
 if($("med-card-atcvet")){
   $("med-card-atcvet").oninput = () => {
@@ -760,11 +822,27 @@ $("med-card-save").onclick=()=>{
   const previousOpenCard=JSON.parse(JSON.stringify(card));
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet");
   if(pgEl && rxEl && atcEl){
+    const rawFlags = readMedCardControlFlagsFromInputs();
+    if(typeof composeLegacyRxStatus === "function"){
+      const composed = composeLegacyRxStatus(rxEl.value || "", rawFlags);
+      if(composed.error){
+        msg(box, "err", composed.error);
+        return;
+      }
+      card.prescriptionStatus = composed.prescriptionStatus;
+      card.controlFlags = composed.controlFlags;
+      card.rxStatus = composed.rxStatus;
+    } else {
+      card.rxStatus = rxEl.value || "";
+    }
     card.pharmaGroup = pgEl.value || "";
-    card.rxStatus = rxEl.value || "";
     card.atcvet = norm(atcEl.value).toUpperCase();
-    if((card.pharmaGroup || card.rxStatus) && typeof syncLegacyKindFromClassification === "function"){
-      card.kind = syncLegacyKindFromClassification(card.pharmaGroup, card.rxStatus, card.kind);
+    if(medicineCardRegistryLegalDraft){
+      card.registryLegal = medicineCardRegistryLegalDraft;
+    }
+    if((card.pharmaGroup || card.rxStatus || card.prescriptionStatus) && typeof syncLegacyKindFromClassification === "function"){
+      const safeFallbackKind = (card.kind === "narkotinis" || card.kind === "psichotropinis") && card.rxStatus !== card.kind ? "" : card.kind;
+      card.kind = syncLegacyKindFromClassification(card.pharmaGroup, card.rxStatus, safeFallbackKind);
     }
   }
   const openModeEl = $("med-card-open-mode"), openValEl = $("med-card-open-val");
@@ -797,6 +875,7 @@ $("med-card-save").onclick=()=>{
   medicineCardRules=JSON.parse(JSON.stringify(prepared));
   medicineCardLeafletDraft=null;
   medicineCardPdfMetaDraft=null;
+  medicineCardRegistryLegalDraft=null;
   medicineCardDirty=false;
   syncMedCardClassificationInputs(card, null);
   syncMedCardOpenShelfInputs(card, null);
@@ -914,7 +993,7 @@ function renderM(){
       const card = db.catalog[b.med_key];
       const cl = typeof deriveClassification === "function" ? deriveClassification(b.kind, card) : null;
       const groupCell = (cl && cl.pharmaLabel) ? (cl.atcvet ? `${cl.pharmaLabel} (${cl.atcvet})` : cl.pharmaLabel) : (b.kind || "–");
-      const statusCell = (cl && cl.rxLabel) ? cl.rxLabel : "–";
+      const statusCell = (cl && (cl.statusLabel || cl.rxLabel)) ? (cl.statusLabel || cl.rxLabel) : "–";
       const physText = ov
         ? ov.formatBatchStockCell(b, card, nowMs)
         : (typeof fmtStockWithPacks==="function"?fmtStockWithPacks(b.qty_left,b.unit,b.pack_size,b.pack_unit):fmtQ(b.qty_left));

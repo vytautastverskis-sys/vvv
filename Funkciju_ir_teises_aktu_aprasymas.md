@@ -309,3 +309,14 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 - **Receptiniai paskyrimai (6 priedo 3 st.):** `js/annual-report.js`, `js/app-core.js` (`loadT()` išsaugo `prescriptions`), `vetas3.html` – atskiras įvedimas ir šalinimas ataskaitos kortelėje be nurašymo iš sandėlio likučių.
 - **Dar nepatikrinta:** oficialus VMVT `.xlsx` šablonas iš vmvt.lrv.lt.
 - **Testai:** `tests/annual-report.test.cjs`, `tests/drug-classification.test.cjs`, `tests/vial-treatment-integration.test.cjs`, `tests/auto-backup.test.cjs`, `tests/cloud-backup-first.test.cjs` – visi PASS; bendra rinktinė 32/37 PASS (tie patys 5 ankstesni nesusiję gedimai).
+
+### 2026-12-27 — Klasifikavimo pertvarkymo 2B etapas (šaka `classification-2027-stage2b`, dar nepublikuota)
+- **3 receptiškumo statusai + 3 atskiri kontrolės požymiai** (`js/app-core.js`, `js/medicine-ledgers.js`, `vetas3.html`):
+  - Preparato kortelėje receptiškumo sąraše palikti tik trys pagrindiniai pasirinkimai: `Receptinis`, `Nereceptinis`, `Netaikoma (biocidas / priemonė / papildas)` (ir `Nenustatyta`, kai reikia patikrinti).
+  - Pridėti trys atskiri trijų būsenų (`Nenustatyta` / `Taip` / `Ne`) pasirinkimai: `Tik veterinarijos gydytojui`, `Narkotinis (II sąrašas)`, `Psichotropinis (III sąrašas)`.
+  - Išsaugant tikrinamos prieštaros: narkotiniai, psichotropiniai ir „tik veterinarijos gydytojui“ preparatai negali būti išsaugoti kaip `Nereceptinis` ar `Netaikoma`, o vienas preparatas negali būti kartu ir II, ir III sąraše.
+  - Oficialus `tik veterinarijos gydytojui` požymis saugomas nepriklausomai – nepriskiriamas automatiškai vien dėl to, kad preparatas narkotinis (vidinė perdavimo laikytojui apsauga narkotiniams veikia atskirai).
+  - Pasiimant duomenis iš VMVT katalogo saugomas originalus teisinis tekstas (`registryLegal`), o nežinomas VMVT požymis neištrina anksčiau gydytojo patvirtinto pasirinkimo.
+  - Išsaugoti visi 6 filtrai, `legacy kind` ir `rxStatus` suderinamumas, senieji sandėlio judėjimai ir žurnalai neliečiami, papildai nenukreipiami į biocidų žurnalą.
+- **Testai:** `node --check js/*.js` OK; `tests/control-classification.test.cjs` PASS (10 ankstesnių + nauji 2B scenarijai); `tests/drug-classification.test.cjs` PASS; `tests/annual-report.test.cjs` PASS; visa rinktinė 32/37 PASS (tie patys 5 ankstesni nesusiję gedimai).
+- **Liko:** 3 etapas – tuos pačius 3+3 laukus pritaikyti sąskaitų importo peržiūroje; gyvas naršyklės bandymas.

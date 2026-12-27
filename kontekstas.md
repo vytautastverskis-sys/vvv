@@ -497,3 +497,9 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Įgyvendinta: paslaugų teikėjo rekvizitai nustatymuose (įtraukti į kopijas ir 6 priedo `.xlsx`/PDF antraštę); gyvūno kategorijos / etapo pasirinkimas ir tęstinio perdavimo laikytojui žyma gydymuose su B1-457 43.9 p. draudimu narkotikams ir „tik vet. gydytojui“; receptinių paskyrimų (6 priedo 3 st.) įvedimas ir šalinimas be sandėlio likučių mažinimo.
 - Testai: `annual-report.test.cjs`, `drug-classification.test.cjs`, `vial-treatment-integration.test.cjs`, `auto-backup.test.cjs`, `cloud-backup-first.test.cjs` PASS; bendra rinktinė 32/37 PASS.
 - Nepatikrinta: oficiali VMVT `.xlsx` forma.
+
+2026-12-27 – Klasifikavimo pertvarkymo 2B etapas (šaka `classification-2027-stage2b`, dar nesujungta į `main`)
+- Pakeisti: `js/app-core.js`, `js/medicine-ledgers.js`, `vetas3.html`, `tests/control-classification.test.cjs`.
+- Įgyvendinta: kortelėje atskirti 3 receptiškumo statusai (`receptinis`, `nereceptinis`, `netaikoma` + nenustatyta) ir 3 atskirai redaguojami trijų būsenų požymiai (`tik veterinarijos gydytojui`, `narkotinis`, `psichotropinis`), jų išsaugojimas (`prescriptionStatus`, `controlFlags`, `registryLegal`), prieštarų blokavimas, gyva peržiūra ir atvaizdavimas likučių lentelėje. Išlaikyti 6 filtrai, `legacy kind` / `rxStatus`, seni judėjimai ir papildų atskyrimas nuo biocidų.
+- Testai: `node --check js/*.js` OK; `control-classification.test.cjs`, `drug-classification.test.cjs`, `annual-report.test.cjs` PASS; visa rinktinė 32/37 PASS.
+- Toliau: sujungus 2B etapą – sąskaitų importo peržiūra arba narkotikų / psichotropikų žurnalo (V-854 / V-1099) pataisos.
