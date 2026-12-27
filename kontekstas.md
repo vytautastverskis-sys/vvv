@@ -509,7 +509,7 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Įgyvendinta: biocidų žurnale ir PDF rodomos atskiros `nuostolis` ir `korekcija` eilutės (likutis sutampa su matomais įrašais); vaistų žurnaluose (`#journal`, `#jdtable`, `#uzprint`, `#jprint`) per `buildReceiptLedgerMetrics` nebedubliuojama mėnesio / laikotarpio sunaudojimo suma esant keliems tos pačios partijos gavimams; kelių mėn. spausdinime perkeltoms partijoms naudojama `usedBatchInPeriod`.
 - Testai: `node --check js/*.js` OK, `tests/medicine-ledgers-integrity.test.cjs` PASS, visa rinktinė 33/38 PASS.
 
-2026-12-27 – Narkotikų ir psichotropikų 1 etapas pagal V-854 / V-1099 (šaka `narcotics-v854-v1099-stage1`, dar nesujungta į `main`)
+2026-12-27 – Narkotikų ir psichotropikų 1 etapas pagal V-854 / V-1099 (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-narkotiku-v1099`)
 - Pakeisti: `js/narcotics.js`, `vetas3.html`, pridėtas `tests/narc-v854-v1099.test.cjs`.
 - Įgyvendinta: V-854 17 p. ketvirčio ataskaitos terminas (iki kito mėn. 15 d., VVKT ir VMVT), 13/14 p. tos pačios dienos priminimai; V-1099 1 priedo lapo antraštė su `VET` žyma, forma, stiprumu, dozuotės pastaba ir PDF spausdinimu (`#narc-journal-print`); 2 priedo ketvirčio suvestinės stulpeliai (gauta iš vaistinių / didmenininkų, išduota gydyti, nurašyta, likutis, faktinis likutis) ir paslaugų teikėjo antraštė.
 - Testai: `node --check js/*.js` OK; `narc-v854-v1099`, `narc-accounting-groups`, `narc-report-factual` PASS; visa rinktinė 34/39 PASS.

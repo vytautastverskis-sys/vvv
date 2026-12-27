@@ -326,7 +326,7 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 - **Vaistų žurnalai (`js/medicine-ledgers.js`, `buildReceiptLedgerMetrics`):** jei ta pati partija tą patį mėnesį (arba tame pačiame laikotarpyje) buvo užpajamuota kelis kartus, mėnesio / laikotarpio sunaudojimo suma (6 sk.) ir pabaigos likutis (7 sk.) rodomi tik vieną kartą (paskutinėje chronologinėje tos partijos eilutėje), o ankstesnėse eilutėse nedubliuojami (`#journal`, `#jdtable`, `#uzprint`, `#jprint`). Kelių mėnesių spausdinime perkeltoms partijoms (be naujo gavimo laikotarpyje) pataisyta skaičiuoti viso laikotarpio sunaudojimą (`usedBatchInPeriod`).
 - **Testai:** `node --check js/*.js` OK; naujas `tests/medicine-ledgers-integrity.test.cjs` PASS; visa rinktinė 33/38 PASS (tie patys 5 ankstesni nesusiję gedimai).
 
-### 2026-12-27 — Narkotikų ir psichotropikų žurnalo bei ketvirčio ataskaitos 1 etapas (šaka `narcotics-v854-v1099-stage1`, dar nepublikuota)
+### 2026-12-27 — Narkotikų ir psichotropikų žurnalo bei ketvirčio ataskaitos 1 etapas (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-narkotiku-v1099`)
 - **SAM V-854 13, 14 ir 17 p.** (`js/narcotics.js`, `vetas3.html`):
   - ketvirčio priminime ir ketvirčio ataskaitos antraštėje nurodytas konkretus pateikimo terminas **iki kito mėnesio 15 d.** bei adresatai **VVKT (`vvkt@vvkt.lt`) ir VMVT (`info@vmvt.lt`)**;
   - pridėti įspėjimai apie ankstesnių dienų nepatvirtintus narkotinių vaistų nurašymus (V-854 13 p. – pildyti tą pačią gydymo dieną) ir vėliau nei gavimo dieną suvestus psichotropinių (III sąr.) gavimus (V-854 14 p. – į bendrą vaistų žurnalą tą pačią dieną).
