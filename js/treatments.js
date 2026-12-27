@@ -530,11 +530,12 @@ function renderTreatMedRows(){
     if(norm(row.dose)) sumParts.push(norm(row.dose));
     if(row.courseDays) sumParts.push(`${row.courseDays} d.`);
     if(row.intervalHours) sumParts.push(`kas ${row.intervalHours} val.`);
+    if(row.usageType === "testinis") sumParts.push("perduota tęstiniam gydymui (43.9 p.)");
     const extraSum = document.createElement("summary");
     extraSum.style.cssText = "cursor:pointer;font-size:.84rem;color:#475569;";
     extraSum.textContent = sumParts.length
       ? `Dozavimas / kursas: ${sumParts.join(" • ")} (spausk koreguoti)`
-      : "Papildomi kurso ir dozavimo laukai (jei pildai ranka)";
+      : "Papildomi kurso, dozavimo ir tęstinio perdavimo laukai";
     extraDet.appendChild(extraSum);
 
     const extraGrid = el("div");
@@ -553,6 +554,15 @@ function renderTreatMedRows(){
     const iinterval=el("input"); iinterval.type="number"; iinterval.min="0.01"; iinterval.step="0.01"; iinterval.placeholder="pvz. 24 arba 12";
     iinterval.value=row.intervalHours??""; iinterval.oninput=()=>{row.intervalHours=iinterval.value;};
     l6.appendChild(iinterval); extraGrid.appendChild(l6);
+
+    const l7 = el("label"); l7.appendChild(el("span", "Panaudojimo pobūdis (B1-457)"));
+    const iusage = el("select");
+    const optUse = el("option", "Sunaudota gydytojo gydymui"); optUse.value = "sunaudota";
+    const optHand = el("option", "Perduota laikytojui tęstiniam gydymui (43.9 p.)"); optHand.value = "testinis";
+    iusage.appendChild(optUse); iusage.appendChild(optHand);
+    iusage.value = row.usageType === "testinis" ? "testinis" : "sunaudota";
+    iusage.onchange = () => { row.usageType = iusage.value; };
+    l7.appendChild(iusage); extraGrid.appendChild(l7);
 
     extraDet.appendChild(extraGrid);
     wrap.appendChild(extraDet);
@@ -815,6 +825,18 @@ $("t-to-review").onclick = () => {
       }
       withdrawalRules.push(nextRule);
     }
+    const isHandover = r.usageType === "testinis";
+    if(isHandover){
+      const card = mDb.catalog[b.med_key] || {};
+      const ctrl = typeof independentControlClassification === "function"
+        ? independentControlClassification(card, b.kind, card.rxStatus)
+        : null;
+      const isVetOnly = card.rxStatus === "tik_vet" || Boolean(card.leafletData && card.leafletData.vet_only) || Boolean(ctrl && ctrl.vetOnly);
+      if(b.kind === "narkotinis" || isVetOnly){
+        errs.push(`${idx+1} eilutėje „${b.name}“ negali būti perduodamas laikytojui tęstiniam gydymui (B1-457 43.9 p.: draudžiama perduoti narkotinius ar pažymėtus „tik veterinarijos gydytojui“).`);
+        return;
+      }
+    }
     medItems.push({
       batchId: b.id,
       owner: b.owner || VET_OWNER,
@@ -829,6 +851,8 @@ $("t-to-review").onclick = () => {
       dose: norm(r.dose),
       course: "",
       route: norm(r.route),
+      usageType: isHandover ? "testinis" : "sunaudota",
+      handoverToKeeper: isHandover,
       vialChoice: r.vialChoice || "auto",
       vialOpenedAt: openedAtIso,
       vialPlanSummary,
@@ -862,6 +886,7 @@ $("t-to-review").onclick = () => {
   const year = date.slice(0, 4);
   const existingForYear = loadT().treatments.filter(x => x.farm_id === farmId && (x.date||"").startsWith(year));
   const nextSeq = existingForYear.length + 1;
+  const animalCategory = $("t-animal-category") ? norm($("t-animal-category").value) : "";
 
   tDraft = {
     seq_no: nextSeq,
@@ -872,6 +897,7 @@ $("t-to-review").onclick = () => {
     animal_num: animalNum,
     species_sex: norm($("t-species-sex").value),
     withdrawalSpecies,
+    animalCategory,
     age: norm($("t-age").value),
     onset: $("t-onset").value || "",
     state: norm($("t-state").value),
@@ -896,12 +922,16 @@ $("t-to-review").onclick = () => {
     for(const m of tDraft.meds){
       const courseText=m.courseDays?`${m.courseDays} d., kas ${m.intervalHours||"?"} val.`:"kurso pabaiga nežinoma";
       const vialText = m.vialPlanSummary ? ` | flakonai: ${m.vialPlanSummary}` : "";
-      const li = el("li", `${m.name} (ser. ${m.serial||"–"}) — nurašyti ${fmtQ(m.qty)} ${m.unit} iš [${m.ownerName}]${m.dose ? " | dozė: " + m.dose : ""} | kursas: ${courseText}${vialText} | ${formatMedicationWithhold(m)}`);
+      const handText = m.handoverToKeeper ? " | perduota tęstiniam gydymui (43.9 p.)" : "";
+      const li = el("li", `${m.name} (ser. ${m.serial||"–"}) — nurašyti ${fmtQ(m.qty)} ${m.unit} iš [${m.ownerName}]${m.dose ? " | dozė: " + m.dose : ""} | kursas: ${courseText}${vialText}${handText} | ${formatMedicationWithhold(m)}`);
       ul.appendChild(li);
     }
     sumBox.appendChild(ul);
     if(tDraft.meds.some(m => m.owner === VET_OWNER)){
       msg(chkBox, "ok", "Naudojami Mano (veterinaro) sandėlio vaistai – įrašas bus matomas tiek šio ūkio, tiek tavo bendrame gydymų žurnale.");
+    }
+    if(tDraft.meds.some(m => m.handoverToKeeper)){
+      msg(chkBox, "ok", "Pažymėtas perdavimas laikytojui tęstiniam gydymui (B1-457 43.9 p.): perduokite tik kurso kiekį ir su pakuotės lapeliu; kiekis apskaitomas žurnale ir 6 priedo 4 stulpelyje.");
     }
     if(tDraft.meds.some(m => m.kind === "narkotinis")){
       msg(chkBox, "warn", "Narkotinio vaisto kiekis bus rezervuotas. Po gydymo išsaugojimo nurašymą galėsi patvirtinti arba atverti šios eilutės taisymą.");
@@ -1091,6 +1121,7 @@ $("t-commit").onclick = () => {
     $("t-animal-num").value = "";
     $("t-species-sex").value = "";
     $("t-withhold-species").value = "";
+    if($("t-animal-category")) $("t-animal-category").value = "";
     $("t-age").value = "";
     $("t-state").value = "";
     $("t-tests").value = "";
@@ -1123,6 +1154,7 @@ function formatTreatmentMeds(meds){
           : m.narcoticStatus === "cancelled"
             ? " [narkotinio nurašymas atšauktas]"
             : "";
+    const handoverTag = m.handoverToKeeper ? " [perduota tęstiniam gydymui]" : "";
     const course=m.courseDays
       ? `${m.courseDays} d., kas ${m.intervalHours||"?"} val.`
       : (m.course||"");
@@ -1131,7 +1163,7 @@ function formatTreatmentMeds(meds){
     const totalPart = detailParts
       ? ` – ${detailParts} (iš viso ${fmtQ(m.qty)} ${m.unit})`
       : ` – ${fmtQ(m.qty)} ${m.unit}`;
-    return `${m.name} (ser. ${m.serial||"–"})${routePart}${totalPart}${status}`;
+    return `${m.name} (ser. ${m.serial||"–"})${routePart}${totalPart}${handoverTag}${status}`;
   }).join("; ");
 }
 

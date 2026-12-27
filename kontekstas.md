@@ -491,3 +491,9 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Įgyvendinta pagal B1-457 46–48 p. ir 6 priedą: eilučių skaidymas pagal preparatą/reg. Nr., pakuotę, rūšį/kategoriją/etapą (48.1, 48.2 2026–2028 m., 48.3 nuo 2029 m.), 3 st. („paskirta“) ir 4 st. („sunaudota“, įsk. tęstinį perdavimą) atskyrimas, 6 st. nesutrumpintas veikliosios medžiagos pavadinimas iš lapelio, sandėlio filtras ir vietinis `.xlsx` eksportas be išorinių bibliotekų.
 - Testai: `annual-report.test.cjs` PASS, `drug-classification.test.cjs` PASS, `.xlsx` ZIP/CRC/XML patikra OK, bendra rinktinė 32/37 PASS (tie patys 5 ankstesni gedimai).
 - Liko 2 etape: gyvūno kategorijos / recepto-perdavimo laukai gydymo formoje, teikėjo rekvizitai nustatymuose, sutikrinimas su oficialiu VMVT `.xlsx` šablonu (nepatikrinta).
+
+2026-12-27 – Metinės antimikrobinių ataskaitos 2 etapas (šaka `annual-report-2027-stage2`, dar nesujungta į `main`)
+- Pakeisti: `js/app-core.js`, `js/settings-backup.js`, `js/treatments.js`, `js/annual-report.js`, `vetas3.html`, `tests/annual-report.test.cjs`.
+- Įgyvendinta: paslaugų teikėjo rekvizitai nustatymuose (įtraukti į kopijas ir 6 priedo `.xlsx`/PDF antraštę); gyvūno kategorijos / etapo pasirinkimas ir tęstinio perdavimo laikytojui žyma gydymuose su B1-457 43.9 p. draudimu narkotikams ir „tik vet. gydytojui“; receptinių paskyrimų (6 priedo 3 st.) įvedimas ir šalinimas be sandėlio likučių mažinimo.
+- Testai: `annual-report.test.cjs`, `drug-classification.test.cjs`, `vial-treatment-integration.test.cjs`, `auto-backup.test.cjs`, `cloud-backup-first.test.cjs` PASS; bendra rinktinė 32/37 PASS.
+- Nepatikrinta: oficiali VMVT `.xlsx` forma.

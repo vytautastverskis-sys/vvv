@@ -512,11 +512,19 @@
     const tKey = (typeof STORE_T !== "undefined") ? STORE_T : "vet_gydymai_v1";
     const aKey = (typeof STORE_A !== "undefined") ? STORE_A : "vet_gyvuliai_v1";
     const vKey = (typeof VETSTORE !== "undefined") ? VETSTORE : "vet_doctor_name";
+    const pKey = (typeof PROVIDER_STORE !== "undefined") ? PROVIDER_STORE : "vet_provider_profile_v1";
 
     const medsDb = safeJson(mKey, {});
     const treatDb = safeJson(tKey, {});
     const animDb = safeJson(aKey, {});
     const vetName = norm(localStorage.getItem(vKey) || "");
+    const rawProvider = safeJson(pKey, {});
+    const providerProfile = {
+      providerName: norm(rawProvider && rawProvider.providerName),
+      providerCode: norm(rawProvider && rawProvider.providerCode),
+      providerPhone: norm(rawProvider && rawProvider.providerPhone),
+      providerLicense: norm(rawProvider && rawProvider.providerLicense)
+    };
 
     const catalog = (medsDb && medsDb.catalog && typeof medsDb.catalog === "object") ? medsDb.catalog : {};
     const batchesRaw = (medsDb && medsDb.batches && typeof medsDb.batches === "object") ? medsDb.batches : {};
@@ -761,15 +769,16 @@
       }
     }
 
-    // 2b. Atskiri receptiniai paskyrimai (jei saugomi treatDb.prescriptions)
+    // 2b. Atskiri receptiniai paskyrimai (saugomi treatDb.prescriptions, be nurašymo iš sandėlio)
+    const prescriptionsForYear = [];
     for(const rx of prescriptions){
       if(!rx || typeof rx !== "object") continue;
       if(getYearFromDate(rx.date || rx.issuedAt) !== y) continue;
 
       const medKey = resolveMedKey(rx, null);
       const card = catalog[medKey] || null;
-      const kind = rx.kind || (card && card.kind) || "";
-      if(!isAntimicrobialEntry(kind, card)) continue;
+      const kind = rx.kind || (card && card.kind) || "antibiotikas";
+      if(!rx.isAntimicrobial && !isAntimicrobialEntry(kind, card)) continue;
 
       const ownerId = norm(rx.owner || "vet") || "vet";
       if(!scopeSet.has(ownerId)) scopeSet.set(ownerId, ownerScopeLabel(ownerId, farms));
@@ -782,13 +791,32 @@
       const nameFallback = norm(rx.name || (card && card.name) || "");
       if(!medKey || !nameFallback) continue;
 
-      const reg = extractRegistryFields(card);
-      const pk = resolvePackSize(rx, null, card, reg);
+      const baseReg = extractRegistryFields(card);
+      const reg = {
+        ...baseReg,
+        regNo: norm(rx.regNo) || baseReg.regNo,
+        activeSubstanceFull: norm(rx.activeSubstanceFull || rx.activeSubstance) || baseReg.activeSubstanceFull,
+        activeSubstance: norm(rx.activeSubstanceFull || rx.activeSubstance) || baseReg.activeSubstance
+      };
+      const rxPackText = norm(rx.packSize);
+      const pk = rxPackText
+        ? { packSize: rxPackText, packSizeMissing: false }
+        : resolvePackSize(rx, null, card, reg);
       const animalClass = classifyAnimalForB1457({
         explicitCategory: norm(rx.animalCategory),
         species: norm(rx.species || rx.withdrawalSpecies),
         speciesSex: norm(rx.species_sex),
         ageText: norm(rx.age)
+      });
+
+      prescriptionsForYear.push({
+        ...rx,
+        ownerId,
+        ownerScope: ownerScopeLabel(ownerId, farms),
+        animalGroupLabel: animalClass.label,
+        qty,
+        unit,
+        packSize: pk.packSize
       });
 
       const row = getOrCreateUsageRow({
@@ -917,7 +945,22 @@
     if(deferredSpeciesRows.length > 0){
       globalWarnings.push(`Dar ${deferredSpeciesRows.length} eil. priklauso vėlesniam etapui (pvz., šunys / katės / kailiniai privalomi nuo 2029 m.) ir į ${y} m. 6 priedą neįtrauktos.`);
     }
-    globalWarnings.push("Nustatymuose dar nėra paslaugų teikėjo rekvizitų (įmonės / asmens kodo, tel. Nr.) – 6 priedo antraštę užpildykite Excel faile prieš siunčiant.");
+    const headerParts = [];
+    const primaryProvider = providerProfile.providerName || vetName;
+    if(primaryProvider) headerParts.push(primaryProvider);
+    if(providerProfile.providerName && vetName && normKey(providerProfile.providerName) !== normKey(vetName)){
+      headerParts.push(`vet. gyd. ${vetName}`);
+    }
+    if(providerProfile.providerCode) headerParts.push(`kodas ${providerProfile.providerCode}`);
+    if(providerProfile.providerPhone) headerParts.push(`tel. ${providerProfile.providerPhone}`);
+    if(providerProfile.providerLicense) headerParts.push(`patvirt. / lic. Nr. ${providerProfile.providerLicense}`);
+
+    const missingHeader = [];
+    if(!primaryProvider) missingHeader.push("teikėjo / gydytojo pavadinimo");
+    if(!providerProfile.providerPhone) missingHeader.push("telefono numerio");
+    if(missingHeader.length){
+      globalWarnings.push(`Nustatymuose trūksta paslaugų teikėjo rekvizitų (${missingHeader.join(", ")}) – įveskite juos skiltyje „Ūkiai ir nustatymai“, kad automatiškai užsipildytų 6 priedo antraštė.`);
+    }
     if(!vetName) globalWarnings.push("Nustatymuose neįvestas veterinarijos gydytojo vardas.");
     if(annex6Rows.length === 0 && purchasedOnlyRows.length === 0){
       globalWarnings.push(`Už ${y} m. pasirinktame sandėlyje nerasta antimikrobinių vaistų skyrimo, sunaudojimo ar įsigijimo įrašų.`);
@@ -927,14 +970,20 @@
       { id: "all", label: "Visi sandėliai (peržiūrai)" },
       ...Array.from(scopeSet.entries()).map(([id, label]) => ({ id, label }))
     ];
+    const ownerFilterLabel = ownerFilter === "all" ? "Visi sandėliai" : (scopeSet.get(ownerFilter) || ownerScopeLabel(ownerFilter, farms));
+    const providerHeaderLine = headerParts.length
+      ? `${headerParts.join(", ")} | Sandėlis: ${ownerFilterLabel}`
+      : `(įrašyti paslaugų teikėjo pavadinimą / vardą, pavardę, kodą, tel. Nr.) | Sandėlis: ${ownerFilterLabel}`;
 
     return {
       year: y,
       deadline: `${y + 1}-02-01`,
       submitEmail: "vaistuataskaitos@vmvt.lt",
       vetName,
+      providerProfile,
+      providerHeaderLine,
       ownerFilter,
-      ownerFilterLabel: ownerFilter === "all" ? "Visi sandėliai" : (scopeSet.get(ownerFilter) || ownerScopeLabel(ownerFilter, farms)),
+      ownerFilterLabel,
       includeFutureSpecies,
       availableScopes,
       columns: ANNEX6_COLUMNS.slice(),
@@ -943,6 +992,7 @@
       annex6Rows,
       deferredSpeciesRows,
       purchasedSummary,
+      prescriptionsForYear,
       warnings: globalWarnings
     };
   }
@@ -1106,9 +1156,10 @@
   }
 
   function buildAnnualReportXlsx(rep){
-    const providerLine = rep.vetName
-      ? `Veterinarijos paslaugų teikėjas / gydytojas: ${rep.vetName} | Sandėlis: ${rep.ownerFilterLabel} (įrašyti juridinio asmens kodą ir tel. Nr.)`
-      : `Veterinarijos paslaugų teikėjas / gydytojas: (įrašyti pavadinimą / vardą, pavardę, kodą, tel. Nr.) | Sandėlis: ${rep.ownerFilterLabel}`;
+    const providerLine = rep.providerHeaderLine
+      || (rep.vetName
+        ? `Veterinarijos paslaugų teikėjas / gydytojas: ${rep.vetName} | Sandėlis: ${rep.ownerFilterLabel}`
+        : `(įrašyti paslaugų teikėjo pavadinimą / vardą, pavardę, kodą, tel. Nr.) | Sandėlis: ${rep.ownerFilterLabel}`);
 
     const sheet1Rows = [
       ["Reikalavimų veterinarijos paslaugų teikėjams (VMVT B1-457) 6 priedas"],
@@ -1328,6 +1379,7 @@
     }
 
     outEl.innerHTML = html;
+    renderPrescriptionList(rep);
   }
 
   function downloadAnnualReportXlsx(){
@@ -1390,7 +1442,7 @@
     const sheet = document.getElementById("print-sheet");
     if(!sheet) return;
     let html = `<h1>${rep.year} m. antimikrobinių veterinarinių vaistų, vaistinių preparatų skyrimo ir sunaudojimo gyvūnams gydyti ataskaita (VMVT B1-457, 6 priedas)</h1>
-      <p>Gydytojas / paslaugų teikėjas: <b>${esc(rep.vetName || "nenurodytas")}</b> | Sandėlis: <b>${esc(rep.ownerFilterLabel)}</b> | Teikti iki <b>${esc(rep.deadline)}</b> el. paštu <b>${esc(rep.submitEmail)}</b></p>
+      <p><b>${esc(rep.providerHeaderLine)}</b> | Teikti iki <b>${esc(rep.deadline)}</b> el. paštu <b>${esc(rep.submitEmail)}</b></p>
       <table><thead><tr>
         <th>1. Preparatas / reg. Nr.*</th>
         <th>2. Pakuotės dydis</th>
@@ -1418,6 +1470,144 @@
     window.print();
   }
 
+  function persistTreatmentsDb(tDb){
+    const tKey = (typeof STORE_T !== "undefined") ? STORE_T : "vet_gydymai_v1";
+    if(typeof save === "function"){
+      save(tKey, tDb);
+    }else{
+      localStorage.setItem(tKey, JSON.stringify(tDb));
+    }
+  }
+
+  function addAnnualPrescriptionEntry(input){
+    const data = input && typeof input === "object" ? input : {};
+    const date = norm(data.date);
+    const name = norm(data.name);
+    const packSize = norm(data.packSize);
+    const qty = toNum(data.qty);
+    const unit = norm(data.unit) || "ml";
+    const animalCategory = norm(data.animalCategory);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Nurodykite teisingą recepto datą (MMMM-MM-DD).");
+    if(!name) throw new Error("Įrašykite preparato pavadinimą.");
+    if(!packSize) throw new Error("Įrašykite pakuotės dydį (pvz. 100 ml).");
+    if(!(qty > 0)) throw new Error("Nurodykite teigiamą paskirtą kiekį.");
+    if(!animalCategory || !B1457_CATEGORIES[animalCategory]) throw new Error("Pasirinkite gyvūno rūšį / kategoriją (B1-457).");
+
+    const tKey = (typeof STORE_T !== "undefined") ? STORE_T : "vet_gydymai_v1";
+    const rawT = safeJson(tKey, {});
+    const tDb = {
+      treatments: Array.isArray(rawT && rawT.treatments) ? rawT.treatments : [],
+      prescriptions: Array.isArray(rawT && rawT.prescriptions) ? rawT.prescriptions.slice() : []
+    };
+
+    const rec = {
+      id: "rx_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7),
+      created_at: new Date().toISOString(),
+      date,
+      owner: norm(data.owner) || "vet",
+      name,
+      regNo: norm(data.regNo),
+      packSize,
+      qty: roundQty(qty),
+      unit,
+      animalCategory,
+      activeSubstanceFull: norm(data.activeSubstanceFull),
+      kind: "antibiotikas",
+      isAntimicrobial: true
+    };
+    tDb.prescriptions.push(rec);
+    persistTreatmentsDb(tDb);
+    return rec;
+  }
+
+  function deleteAnnualPrescriptionEntry(id){
+    const targetId = norm(id);
+    if(!targetId) return false;
+    const tKey = (typeof STORE_T !== "undefined") ? STORE_T : "vet_gydymai_v1";
+    const rawT = safeJson(tKey, {});
+    const list = Array.isArray(rawT && rawT.prescriptions) ? rawT.prescriptions : [];
+    const next = list.filter(x => x && x.id !== targetId);
+    if(next.length === list.length) return false;
+    persistTreatmentsDb({
+      treatments: Array.isArray(rawT && rawT.treatments) ? rawT.treatments : [],
+      prescriptions: next
+    });
+    return true;
+  }
+
+  function populateRxCatalogDatalist(){
+    const dl = document.getElementById("ar-rx-catalog-list");
+    if(!dl) return;
+    const mKey = (typeof STORE_M !== "undefined") ? STORE_M : "vet_vaistai_v1";
+    const medsDb = safeJson(mKey, {});
+    const catalog = (medsDb && medsDb.catalog && typeof medsDb.catalog === "object") ? medsDb.catalog : {};
+    dl.innerHTML = "";
+    const names = [];
+    for(const card of Object.values(catalog)){
+      if(!card || !card.name) continue;
+      if(!isAntimicrobialEntry(card.kind, card)) continue;
+      names.push(norm(card.name));
+    }
+    names.sort((a, b) => a.localeCompare(b, "lt"));
+    for(const n of names){
+      const opt = document.createElement("option");
+      opt.value = n;
+      dl.appendChild(opt);
+    }
+  }
+
+  function autofillRxFromCatalog(nameInput){
+    const q = normKey(nameInput);
+    if(!q) return;
+    const mKey = (typeof STORE_M !== "undefined") ? STORE_M : "vet_vaistai_v1";
+    const medsDb = safeJson(mKey, {});
+    const catalog = (medsDb && medsDb.catalog && typeof medsDb.catalog === "object") ? medsDb.catalog : {};
+    const card = Object.values(catalog).find(c => c && normKey(c.name) === q);
+    if(!card) return;
+    const reg = extractRegistryFields(card);
+    const regEl = document.getElementById("ar-rx-regno");
+    const packEl = document.getElementById("ar-rx-pack");
+    const subEl = document.getElementById("ar-rx-substance");
+    const unitEl = document.getElementById("ar-rx-unit");
+    if(regEl && !norm(regEl.value) && reg.regNo) regEl.value = reg.regNo;
+    if(packEl && !norm(packEl.value) && card.pack_size && card.pack_unit) packEl.value = `${fmtNum(card.pack_size)} ${norm(card.pack_unit)}`;
+    if(subEl && !norm(subEl.value) && reg.activeSubstanceFull) subEl.value = reg.activeSubstanceFull;
+    if(unitEl && card.pack_unit && ["ml", "g", "vnt"].includes(normKey(card.pack_unit))) unitEl.value = normKey(card.pack_unit);
+  }
+
+  function renderPrescriptionList(rep){
+    const box = document.getElementById("ar-rx-list");
+    if(!box || !rep) return;
+    const list = Array.isArray(rep.prescriptionsForYear) ? rep.prescriptionsForYear : [];
+    if(!list.length){
+      box.innerHTML = `<p class="mut">Už ${rep.year} m. receptinių paskyrimų (3 st.) neįvesta.</p>`;
+      return;
+    }
+    let html = `<div style="overflow-x:auto"><table><thead><tr>
+      <th>Data</th><th>Preparatas</th><th>Pakuotė</th><th>Paskirtas kiekis</th><th>Gyvūnų grupė</th><th>Veiklioji medž.</th><th></th>
+    </tr></thead><tbody>`;
+    for(const rx of list){
+      html += `<tr>
+        <td>${esc(rx.date || "")}</td>
+        <td>${esc(rx.name || "")}${rx.regNo ? ` (${esc(rx.regNo)})` : ""}</td>
+        <td>${esc(rx.packSize || "–")}</td>
+        <td>${esc(fmtQtyWithUnit(rx.qty, rx.unit))}</td>
+        <td>${esc(rx.animalGroupLabel || "")}</td>
+        <td>${esc(rx.activeSubstanceFull || "–")}</td>
+        <td><button type="button" class="sec ar-rx-del" data-rx-id="${esc(rx.id || "")}">Šalinti</button></td>
+      </tr>`;
+    }
+    html += `</tbody></table></div>`;
+    box.innerHTML = html;
+    box.querySelectorAll(".ar-rx-del").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if(deleteAnnualPrescriptionEntry(btn.getAttribute("data-rx-id"))){
+          renderAnnualReport();
+        }
+      });
+    });
+  }
+
   function initAnnualReport(){
     const yearEl = document.getElementById("ar-year");
     if(yearEl && !yearEl.value){
@@ -1425,12 +1615,21 @@
       const now = new Date();
       yearEl.value = String(now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear());
     }
+    const rxDateEl = document.getElementById("ar-rx-date");
+    if(rxDateEl && !rxDateEl.value){
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      rxDateEl.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
     const btnGen = document.getElementById("ar-gen");
     const btnXlsx = document.getElementById("ar-xlsx");
     const btnCsv = document.getElementById("ar-csv");
     const btnPrint = document.getElementById("ar-print");
     const scopeEl = document.getElementById("ar-scope");
     const futureEl = document.getElementById("ar-include-future");
+    const rxNameEl = document.getElementById("ar-rx-name");
+    const rxAddBtn = document.getElementById("ar-rx-add");
 
     if(btnGen) btnGen.addEventListener("click", renderAnnualReport);
     if(btnXlsx) btnXlsx.addEventListener("click", downloadAnnualReportXlsx);
@@ -1438,17 +1637,50 @@
     if(btnPrint) btnPrint.addEventListener("click", printAnnualReport);
     if(scopeEl) scopeEl.addEventListener("change", renderAnnualReport);
     if(futureEl) futureEl.addEventListener("change", renderAnnualReport);
+    if(rxNameEl) rxNameEl.addEventListener("change", () => autofillRxFromCatalog(rxNameEl.value));
+    if(rxAddBtn){
+      rxAddBtn.addEventListener("click", () => {
+        const msgEl = document.getElementById("ar-rx-msg");
+        if(msgEl) msgEl.textContent = "";
+        try{
+          const scopeVal = scopeEl && scopeEl.value && scopeEl.value !== "all" ? scopeEl.value : "vet";
+          addAnnualPrescriptionEntry({
+            date: rxDateEl ? rxDateEl.value : "",
+            owner: scopeVal,
+            name: rxNameEl ? rxNameEl.value : "",
+            regNo: (document.getElementById("ar-rx-regno") || {}).value || "",
+            packSize: (document.getElementById("ar-rx-pack") || {}).value || "",
+            qty: (document.getElementById("ar-rx-qty") || {}).value || "",
+            unit: (document.getElementById("ar-rx-unit") || {}).value || "ml",
+            animalCategory: (document.getElementById("ar-rx-category") || {}).value || "",
+            activeSubstanceFull: (document.getElementById("ar-rx-substance") || {}).value || ""
+          });
+          if(rxNameEl) rxNameEl.value = "";
+          ["ar-rx-regno", "ar-rx-pack", "ar-rx-qty", "ar-rx-substance"].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) el.value = "";
+          });
+          if(msgEl) msgEl.textContent = "Receptinis paskyrimas išsaugotas.";
+          renderAnnualReport();
+        }catch(e){
+          if(msgEl) msgEl.textContent = "Klaida: " + (e.message || e);
+        }
+      });
+    }
 
-    // Pradinis sandėlių sąrašo užpildymas
+    populateRxCatalogDatalist();
     if(scopeEl){
       const initRep = buildAnnualAntimicrobialReport(yearEl ? yearEl.value : new Date().getFullYear(), { ownerScope: "all" });
       syncScopeSelector(initRep);
+      renderPrescriptionList(initRep);
     }
   }
 
   window.vetBuildAnnualAntimicrobialReport = buildAnnualAntimicrobialReport;
   window.vetClassifyAnimalForB1457 = classifyAnimalForB1457;
   window.vetBuildAnnualReportXlsx = buildAnnualReportXlsx;
+  window.vetAddAnnualPrescriptionEntry = addAnnualPrescriptionEntry;
+  window.vetDeleteAnnualPrescriptionEntry = deleteAnnualPrescriptionEntry;
 
   if(document.readyState === "loading"){
     document.addEventListener("DOMContentLoaded", initAnnualReport);

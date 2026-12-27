@@ -390,6 +390,30 @@
         <label><span>4. Gyvulio ženklinimo Nr. (arba tvarto/gardo Nr.) *</span><input type="text" id="t-animal-num" placeholder="pvz. LT000012345678"></label>
         <label><span>5. Rūšis ir lytis</span><input type="text" id="t-species-sex" placeholder="pvz. Galvijas, patelė (karvė)"></label>
         <label><span>Gyvūno rūšis (preparato kortelei)</span><input type="text" id="t-withhold-species" list="t-withhold-species-options" placeholder="pvz. Galvijas"><datalist id="t-withhold-species-options"></datalist></label>
+        <label><span>Gyvūno kategorija / etapas (B1-457 ataskaitai)</span>
+          <select id="t-animal-category">
+            <option value="">Automatiškai pagal rūšį ir amžių</option>
+            <option value="cattle_dairy">Galvijai – pieniniai</option>
+            <option value="cattle_beef">Galvijai – mėsiniai</option>
+            <option value="cattle_under_1y">Galvijai – jaunesni nei 1 metų</option>
+            <option value="pigs_fattening">Kiaulės – penimos kiaulės</option>
+            <option value="pigs_other">Kiaulės – kitos kiaulės</option>
+            <option value="chickens_broilers">Vištos – broileriai</option>
+            <option value="chickens_layers">Vištos – dedeklės</option>
+            <option value="chickens_other">Vištos – kitos vištos</option>
+            <option value="turkeys_fattening">Kalakutai – mėsiniai kalakutai</option>
+            <option value="turkeys_other">Kalakutai – kiti kalakutai</option>
+            <option value="poultry_ducks_geese">Kiti naminiai paukščiai (antys, žąsys)</option>
+            <option value="sheep">Avys</option>
+            <option value="goats">Ožkos</option>
+            <option value="finfish">Pelekinės žuvys</option>
+            <option value="equines">Arklinių šeimos gyvūnai</option>
+            <option value="rabbits_food">Triušiai (maistiniai)</option>
+            <option value="dogs">Šunys (nuo 2029 m.)</option>
+            <option value="cats">Katės (nuo 2029 m.)</option>
+            <option value="fur_animals">Kailiniai gyvūnai (audinės, lapės, nuo 2029 m.)</option>
+          </select>
+        </label>
         <label><span>6. Amžius</span><input type="text" id="t-age" placeholder="pvz. 36 mėn."></label>
         <label><span>7. Pirmųjų ligos požymių data</span><input type="date" id="t-onset"></label>
         <label><span>8. Sveikatos būklė</span><input type="text" id="t-state" placeholder="pvz. Vidutinė, t 39.8 °C"></label>
@@ -504,10 +528,17 @@
   <!-- ================= ŪKIAI IR NUSTATYMAI ================= -->
   <div id="tab-settings" class="hidden">
     <section class="card">
-      <h2>Veterinarijos gydytojo duomenys (įrašomi į žurnalus)</h2>
-      <div class="row">
-        <input id="vetname" placeholder="Vardas, pavardė (pvz. Vet. gyd. Vytas ...)" style="min-width:280px">
-        <button type="button" id="vetsave">Išsaugoti vardą</button>
+      <h2>Veterinarijos gydytojo ir paslaugų teikėjo duomenys (žurnalams ir ataskaitoms)</h2>
+      <p class="mut" style="margin-top:0">Įrašomi į žurnalus ir VMVT B1-457 6 priedo metinės antimikrobinių ataskaitos antraštę.</p>
+      <div class="kv">
+        <label><span>Veterinarijos gydytojo vardas, pavardė</span><input id="vetname" placeholder="pvz. Vet. gyd. Vardenis Pavardenis"></label>
+        <label><span>Paslaugų teikėjo pavadinimas (įmonė / vardas, pavardė)</span><input id="provider-name" placeholder="pvz. MB Vetklinika arba individuali veikla"></label>
+        <label><span>Juridinio asmens kodas (jeigu taikoma)</span><input id="provider-code" placeholder="pvz. 301234567"></label>
+        <label><span>Telefono numeris</span><input id="provider-phone" type="tel" placeholder="pvz. +370 600 00000"></label>
+        <label><span>Veterinarinės praktikos / patvirtinimo Nr. (nebūtina)</span><input id="provider-license" placeholder="pvz. VPL-1234"></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="vetsave">Išsaugoti duomenis</button>
         <span class="mut" id="vetmsg"></span>
       </div>
     </section>
@@ -639,13 +670,60 @@
       </div>
       <div id="ar-warnings"></div>
       <div id="ar-output"></div>
+      <details id="ar-rx-details" style="margin-top:14px;border:1px solid var(--bd);border-radius:8px;padding:8px 10px">
+        <summary style="cursor:pointer;font-weight:600">Receptiniai paskyrimai (6 priedo 3 stulpelis – kai laikytojas vaistą įsigyja pats, be nurašymo iš sandėlio)</summary>
+        <p class="mut" style="margin:6px 0 10px">Čia įrašomi tik antimikrobiniai vaistai, paskirti veterinariniu receptu (VVAIS), pagal kurį vaistą vaistinėje įsigyja pats gyvūno laikytojas. Sandėlio likučiai nemažinami.</p>
+        <div class="kv">
+          <label><span>Recepto data *</span><input type="date" id="ar-rx-date"></label>
+          <label><span>Preparato pavadinimas *</span><input type="text" id="ar-rx-name" list="ar-rx-catalog-list" placeholder="pvz. Synulox RTU"><datalist id="ar-rx-catalog-list"></datalist></label>
+          <label><span>Registracijos Nr. (jei nėra kortelėje)</span><input type="text" id="ar-rx-regno" placeholder="pvz. LT/2/99/0999/001"></label>
+          <label><span>Pakuotės dydis *</span><input type="text" id="ar-rx-pack" placeholder="pvz. 100 ml arba 24 vnt"></label>
+          <label><span>Paskirtas kiekis *</span><input type="number" id="ar-rx-qty" min="0.001" step="any" placeholder="pvz. 100"></label>
+          <label><span>Mato vnt. *</span>
+            <select id="ar-rx-unit">
+              <option value="ml">ml</option>
+              <option value="g">g</option>
+              <option value="vnt">vnt</option>
+            </select>
+          </label>
+          <label><span>Gyvūno rūšis, kategorija ir etapas (B1-457) *</span>
+            <select id="ar-rx-category">
+              <option value="cattle_dairy">Galvijai – pieniniai</option>
+              <option value="cattle_beef">Galvijai – mėsiniai</option>
+              <option value="cattle_under_1y">Galvijai – jaunesni nei 1 metų</option>
+              <option value="pigs_fattening">Kiaulės – penimos kiaulės</option>
+              <option value="pigs_other">Kiaulės – kitos kiaulės</option>
+              <option value="chickens_broilers">Vištos – broileriai</option>
+              <option value="chickens_layers">Vištos – dedeklės</option>
+              <option value="chickens_other">Vištos – kitos vištos</option>
+              <option value="turkeys_fattening">Kalakutai – mėsiniai kalakutai</option>
+              <option value="turkeys_other">Kalakutai – kiti kalakutai</option>
+              <option value="poultry_ducks_geese">Kiti naminiai paukščiai (antys, žąsys)</option>
+              <option value="sheep">Avys</option>
+              <option value="goats">Ožkos</option>
+              <option value="finfish">Pelekinės žuvys</option>
+              <option value="equines">Arklinių šeimos gyvūnai</option>
+              <option value="rabbits_food">Triušiai (maistiniai)</option>
+              <option value="dogs">Šunys (nuo 2029 m.)</option>
+              <option value="cats">Katės (nuo 2029 m.)</option>
+              <option value="fur_animals">Kailiniai gyvūnai (audinės, lapės, nuo 2029 m.)</option>
+            </select>
+          </label>
+          <label><span>Antimikrobinės medžiagos pilnas pavadinimas (lapelis)</span><input type="text" id="ar-rx-substance" placeholder="pvz. amoksicilino trihidratas"></label>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="ar-rx-add">Pridėti receptinį paskyrimą</button>
+          <span class="mut" id="ar-rx-msg"></span>
+        </div>
+        <div id="ar-rx-list" style="margin-top:10px"></div>
+      </details>
     </section>
   </div>
 </main>
 
 <div id="print-sheet"></div>
 
-<script src="js/app-core.js?v=20261227-control1"></script>
+<script src="js/app-core.js?v=20261227-b1457-2"></script>
 <script src="js/animals.js?v=20261224q"></script>
 <script src="js/invoices.js?v=20261227-product1"></script>
 <script src="js/preparation-documents.js"></script>
@@ -661,10 +739,10 @@
 <script src="js/registry-reconcile.js?v=20261225c"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
-<script src="js/treatments.js?v=20261226-cost1"></script>
-<script src="js/settings-backup.js?v=20261226reset1"></script>
+<script src="js/treatments.js?v=20261227-b1457-2"></script>
+<script src="js/settings-backup.js?v=20261227-b1457-2"></script>
 <script src="js/narcotics.js?v=20261227-reportpack1"></script>
-<script src="js/annual-report.js?v=20261227-b1457-1"></script>
+<script src="js/annual-report.js?v=20261227-b1457-2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js?v=20261226reset1"></script>
 <script src="js/r2-storage-checks.js"></script>
