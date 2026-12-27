@@ -123,7 +123,7 @@ Naudotojas suderino gamintojo galiojimo išankstinius perspėjimus: likus 30 kal
 
 ## 2026-12-27 — B1-457 patikra pagal pateiktą suvestinę (AR_2024-11-14.docx)
 
-**Šaltinis ir apribojimai.** Failas [AR_2024-11-14.docx](AR_2024-11-14.docx) – VMVT direktoriaus 2012-06-04 įsakymo Nr. B1-457 „Dėl reikalavimų veterinarijos paslaugų teikėjams patvirtinimo“ suvestinė redakcija nuo 2024-11-14 (paskutinis pakeitimas B1-649, 2024-06-10, TAR 2024-06-13). Perskaityta iš failo 2026-12-27; ar po 2024-11-14 yra naujesnė redakcija, **nepatikrinta** (e-tar.lt ir vmvt.lrv.lt iš kūrimo aplinkos grąžina HTTP 403). Priedų (1–4, 6) lentelių tekstas iš dokumento ištrauktas nepilnai; 6 priedo oficiali XLSX forma **nepatikrinta**.
+**Šaltinis ir apribojimai.** Failas [AR_2024-11-14.docx](AR_2024-11-14.docx) – VMVT direktoriaus 2012-06-04 įsakymo Nr. B1-457 „Dėl reikalavimų veterinarijos paslaugų teikėjams patvirtinimo“ suvestinė redakcija nuo 2024-11-14 (paskutinis pakeitimas B1-649, 2024-06-10, TAR 2024-06-13). Perskaityta iš failo 2026-12-27; ar po 2024-11-14 yra naujesnė redakcija, **nepatikrinta** (e-tar.lt ir vmvt.lrv.lt iš kūrimo aplinkos grąžina HTTP 403). 6 priedo stulpeliai ir išnašos perskaityti iš dokumento (žr. žemiau); oficiali XLSX forma iš VMVT svetainės **nepatikrinta**.
 
 ### Teisiniai reikalavimai (iš B1-457 teksto)
 
@@ -147,7 +147,24 @@ Naudotojas suderino gamintojo galiojimo išankstinius perspėjimus: likus 30 kal
 
 **Išvada dėl metinės ataskaitos.** Papildomos gyvūnų rūšys (avys, ožkos, arkliai ir kt.) privalomos jau **už 2026 m.** (teikiama iki 2027-02-01), ne tik vėliau pagal ES 2021/578 15 str. Programos [js/annual-report.js](js/annual-report.js) šiuo metu sudeda skirtingas rūšis į vieną eilutę – tai neatitinka 47 p. Išspręsti prieš 2027-02-01.
 
-**Punktas 46 ir „paskirta“.** Reikalaujama pateikti ir paskirtus, ir sunaudotus kiekius; kaip skaičiuoti „paskirta“ (pvz., perduota tęstiniam gydymui) tikrinti pagal 6 priedo formą ir VMVT instrukciją.
+### 6 priedas – ataskaitos stulpeliai (iš B1-457 suvestinės)
+
+Antraštė: teikėjo pavadinimas / vardas, pavardė, įmonės kodas, telefonas; „20__ m. antimikrobinių veterinarinių vaistų, vaistinių preparatų skyrimo ir sunaudojimo gyvūnams gydyti ataskaita“, VMVT.
+
+| Stulpelis | Turinys |
+|---|---|
+| 1 | Vaisto pavadinimas arba registracijos numeris (tikslus, kaip veterinarinių vaistų registre; vaistinio preparato – registre arba Bendrijos registre; turi leisti aiškiai identifikuoti) |
+| 2 | Pakuotės dydis |
+| 3 | **Gydymui paskirtas kiekis** – pildo paslaugų teikėjas, nurodydamas kiekį, paskirtą išrašant veterinarinį receptą, pagal kurį patys laikytojai (išskyrus turinčius darbuotoją veterinarijos gydytoją) įsigyja vaistą |
+| 4 | **Gydymui sunaudotas kiekis** – paslaugų teikėjo įsigytų vaistų kiekis, sunaudotas teikiant paslaugas. **Įskaičiuojami ir vaistai, duoti laikytojui tęstiniam gydymui, pradėtam paslaugų teikėjo ir apskaitomi jo vaistų žurnale.** Laikytojo darbuotojas veterinarijos gydytojas nurodo faktiškai sunaudotą kiekį |
+| 5 | Gyvūnų rūšis (-ys), kategorijos ir vystymosi etapai pagal ES 2021/578 15 str. |
+| 6 | Antimikrobinės medžiagos nesutrumpintas pavadinimas pagal pakuotės lapelį (druska / darinys / junginys, pvz., amoksicilino trihidratas) |
+
+**Išvados programai:**
+- 3 ir 4 stulpeliai yra skirtingi dalykai: „paskirta pagal receptą“ ir „sunaudota (įskaitant perduotą tęstiniam gydymui)“. Dabartinė ataskaita jų neskiria.
+- Perduotas tęstiniam gydymui kiekis 4 stulpelyje įskaičiuojamas, jei jis apskaitytas teikėjo vaistų žurnale (patvirtina readme.txt 4 skyriaus išvadą dėl 60 ml pavyzdžio).
+- Reikia saugoti 6 stulpelio medžiagos pavadinimą pagal pakuotės lapelį (preparato kortelėje šiuo metu tokio atskiro lauko nėra – patikrinti).
+- 25 p.: vaistų žurnalo 6 skiltis (per mėnesį sunaudota) pildoma pagal ambulatorinį žurnalą; tai atskira nuo sandėlio pokyčio, todėl perduoto, bet dar nesuleisto kiekio priskyrimo mėnesiui klausimas lieka atviras (readme.txt 3 skyrius).
 
 ### Sutarti programos sprendimai (ne teisės aktas)
 - Narkotikų faktinis likutis įvedamas atskirai nuo apskaitinio (PR #10).
@@ -155,7 +172,7 @@ Naudotojas suderino gamintojo galiojimo išankstinius perspėjimus: likus 30 kal
 
 ### Atviri klausimai
 - Ar egzistuoja naujesnė B1-457 redakcija nei 2024-11-14.
-- 6 priedo oficiali forma ir stulpeliai.
+- Oficialus VMVT XLSX šablonas (stulpelių tvarka ir pavadinimai turi atitikti 6 priedą).
 - Kaip 43.9 p. „tik veterinarijos gydytojui“ nustatomas pagal dokumentus (vaisto aprašą / pakuotės lapelį).
 - SAM V-753 su V-1099 (įsigalioja 2027-01-01) ir B1-119 (e. receptai, paraiškos VVAIS) – **tekstų dar neturime**.
 

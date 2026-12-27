@@ -11,7 +11,7 @@ Sudaryta 2026-12-27. Tikslas: visa programa turi atitikti 2027 m. taikomus reika
 | Aktas | Kam svarbus programoje | Būsena | Kas liko |
 |---|---|---|---|
 | SAM įsakymas V-753 su pakeitimu V-1099 (2026-12-01, įsigalioja 2027-01-01; TAR 2026-19036) | Narkotinių ir psichotropinių žurnalas, ketvirčio ataskaita, VET žyma | nepatikrinta | Perskaityti 1 ir 2 priedus, nustatyti naujus laukus |
-| VMVT B1-457 (suvestinė nuo 2024-11-14, failas AR_2024-11-14.docx) | Vaistų, biocidų žurnalai, PDF archyvas, perdavimas laikytojui (43.9), metinė antimikrobinių ataskaita (46–48) | **patikrinta pagal pateiktą failą** (2026-12-27); naujesnė redakcija nepatikrinta | Žr. Funkciju_ir_teises_aktu_aprasymas.md; gauti 6 priedo formą |
+| VMVT B1-457 (suvestinė nuo 2024-11-14, failas AR_2024-11-14.docx) | Vaistų, biocidų žurnalai, PDF archyvas, perdavimas laikytojui (43.9), metinė antimikrobinių ataskaita (46–48) | **patikrinta pagal pateiktą failą** (2026-12-27); naujesnė redakcija nepatikrinta | Žr. Funkciju_ir_teises_aktu_aprasymas.md; 6 priedo stulpeliai perskaityti; gauti oficialų XLSX šabloną |
 | VMVT B1-119 (2024-01-24) | Nuo 2026-01-01 privalomi e. receptai ir paraiškos VVAIS | iš dalies (iš VMVT naujienų) | Paraiškos galiojimas, dienų skaičiavimas, dalinis išdavimas |
 | VMVT B1-201 (vaistų prekybos ir apskaitos taisyklės) | Gavimo ir apskaitos reikalavimai | nepatikrinta | Ar vis dar galioja, kokias nuostatas pakeitė B1-457 |
 | VMVT B1-562 (veterinarinių medicininių atliekų tvarkymas) | Pasibaigusių vaistų nurašymas, perdavimas atliekų tvarkytojui, sunaikinimas | nepatikrinta | Atskirti nurašymą, perdavimą ir sunaikinimą |
