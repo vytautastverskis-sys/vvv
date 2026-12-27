@@ -101,6 +101,10 @@
       <div class="row" style="margin-bottom:8px;flex-wrap:wrap;">
         <label class="btn" for="paraiska-file">Įkelti VVAIS paraišką (PDF / nuotrauka)</label>
         <input id="paraiska-file" type="file" accept=".pdf,application/pdf,image/*">
+        <div id="paraiska-source-preview" class="hidden" style="width:100%;margin-top:8px">
+          <div class="row"><b>Įkeltas dokumentas</b><a id="paraiska-source-open" target="_blank" rel="noopener noreferrer">Atidaryti atskirame lange</a></div>
+          <iframe id="paraiska-source-frame" title="Įkelto paraiškos PDF peržiūra" style="width:100%;height:min(70vh,700px);min-height:320px;border:1px solid var(--bd);border-radius:8px;background:#fff"></iframe>
+        </div>
         <button type="button" class="sec" id="paraiska-new-manual">+ Įvesti paraišką ranka</button>
         <select id="paraiska-owner"></select>
       </div>

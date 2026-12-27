@@ -540,6 +540,19 @@
   /* --- UI (naršyklė) --- */
   let paraiskaDraft = null;
   let paraiskaReaderFrame = null;
+  let paraiskaPreviewUrl = null;
+
+  function showParaiskaSource(file) {
+    const wrap = document.getElementById("paraiska-source-preview");
+    const frame = document.getElementById("paraiska-source-frame");
+    const open = document.getElementById("paraiska-source-open");
+    if (!wrap || !frame || !open) return;
+    if (paraiskaPreviewUrl) URL.revokeObjectURL(paraiskaPreviewUrl);
+    paraiskaPreviewUrl = file ? URL.createObjectURL(file) : null;
+    frame.src = paraiskaPreviewUrl || "about:blank";
+    open.href = paraiskaPreviewUrl || "#";
+    wrap.classList.toggle("hidden", !paraiskaPreviewUrl);
+  }
 
   async function readParaiskaFileLocal(file, onProgress) {
     const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
@@ -686,6 +699,7 @@
         saveParaiska(live, d);
         root.persist(root.STORE_M, live);
         paraiskaDraft = null;
+        showParaiskaSource(null);
         renderParaiskaReview();
         renderParaiskos();
         const pm = document.getElementById("paraiska-msg");
@@ -695,7 +709,7 @@
       }
     };
     const cancelBtn = document.createElement("button"); cancelBtn.type = "button"; cancelBtn.className = "sec"; cancelBtn.textContent = "Atšaukti";
-    cancelBtn.onclick = () => { paraiskaDraft = null; renderParaiskaReview(); };
+    cancelBtn.onclick = () => { paraiskaDraft = null; showParaiskaSource(null); renderParaiskaReview(); };
     row.appendChild(addLineBtn); row.appendChild(saveBtn); row.appendChild(cancelBtn);
     wrap.appendChild(row);
     wrap.appendChild(msgEl);
@@ -775,6 +789,7 @@
       fileInp.onchange = async e => {
         const f = e.target.files?.[0];
         if (!f) return;
+        showParaiskaSource(f);
         const st = document.getElementById("paraiska-msg");
         if (st) st.textContent = "Skaitoma paraiška vietiniu naršyklės OCR (be DI)…";
         try {
