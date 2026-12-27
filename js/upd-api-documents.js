@@ -37,10 +37,11 @@
     const label=node("p",record.name+" • "+registration);label.className="mut";panel.appendChild(label);
     const list=node("div");const search=node("button","Gauti EMA dokumentų sąrašą");search.type="button";search.className="sec";panel.appendChild(search);panel.appendChild(list);
     let seq=0;
+    let reading = false;
     const previewUrls=new Map();
     const clearPreview=()=>{for(const url of previewUrls.values())root.URL.revokeObjectURL(url);previewUrls.clear();};
     search.onclick=async()=>{
-      if(!isCurrent())return;
+      if(reading||!isCurrent())return;
       const request=++seq;const active=()=>request===seq&&isCurrent();
       search.disabled=true;clearPreview();list.textContent="";status.textContent="Tikrinamas registracijos numeris ir dokumentai…";
       try{
@@ -57,7 +58,7 @@
           const preview=node("div");row.appendChild(preview);
           if(!firstPdfButton)firstPdfButton=open;
           open.onclick=async()=>{
-            if(!active())return;
+            if(reading||!active())return;
             open.disabled=true;search.disabled=true;preview.textContent="Atsiunčiama…";
             try{
               const previewKey = JSON.stringify([id, reg(registration), d.id, d.version, d.date]);
@@ -81,11 +82,12 @@
               preview.appendChild(show);
               const reader=node("button","Atitinka – skaityti vietiniu skaitytuvu");reader.type="button";reader.className="sec";preview.appendChild(reader);
               const ai=node("button","Atitinka – skaityti su DI");ai.type="button";ai.className="sec";preview.appendChild(ai);
-              const info=node("p","Šaltinis: European Medicines Agency (EMA), Union Product Database. Patikrink originalų PDF ir preparato formą bei stiprumą.");info.className="mut";preview.appendChild(info);
+              const info=node("p","Šaltinis: European Medicines Agency (EMA), Union Product Database. Patikrink preparato formą ir stiprumą. Pasirinkdamas skaitymo būdą patvirtini, kad PDF atitinka. Pasirinkus DI, PDF perduodamas DI paslaugai.");info.className="mut";preview.appendChild(info);
               const reviewActions = node("div");
               preview.appendChild(reviewActions);
               const importSelected=async mode=>{
-                if(!active()||!root.confirm("Patvirtini, kad peržiūrėtas EMA lietuviškas PDF tiksliai atitinka „"+record.name+"“ ("+registration+")? PDF į R2 bus įrašytas išsaugant kortelę."))return;
+                if(reading||!active())return;
+                reading = true;
                 reader.disabled=ai.disabled=true;search.disabled=true;
                 reviewActions.textContent = "";
                 info.textContent = mode === "ai" ? "Nuskaitoma su DI…" : "Nuskaitoma vietiniu skaitytuvu…";
@@ -121,7 +123,10 @@
                     }
                   }
                 }catch(e){if(active())info.textContent=e.message||"Nepavyko paruošti PDF.";}
-                finally{if(active()){reader.disabled=ai.disabled=false;search.disabled=false;}}
+                finally{
+                  reading = false;
+                  if(active()){reader.disabled=ai.disabled=false;search.disabled=false;}
+                }
               };
               reader.onclick=()=>importSelected("reader");
               ai.onclick=()=>importSelected("ai");
