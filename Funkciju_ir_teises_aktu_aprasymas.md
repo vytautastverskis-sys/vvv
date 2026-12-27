@@ -292,7 +292,7 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 
 **Patikslinimas (naudotojas, 2026-12-27):** galiojimo laikas (10 ar 5 kalendorinės dienos) **nurodomas pačioje įkeliamoje paraiškoje**. Todėl importuojant paraišką laukas „galioja“ imamas iš dokumento, o ne spėjamas pagal taisyklę; jei dokumente nenurodyta – prašyti patvirtinti ranka (numatytoji reikšmė nenaudojama). Ankstesnis „kol kas 10 d.“ pakeistas šiuo patikslinimu. Dienų skaičiavimo taisyklė (nuo kurios dienos) – nepatikrinta.
 
-### 2026-12-27 — Metinės antimikrobinių ataskaitos 1 etapas (šaka `annual-report-2027-stage1`, dar nepublikuota)
+### 2026-12-27 — Metinės antimikrobinių ataskaitos 1 etapas (sujungta į `main`, atsarginė kopija `backup-before-annual-report-stage1-20261227`)
 - Atnaujinti `js/annual-report.js` ir `vetas3.html` pagal VMVT B1-457 46–48 p. ir 6 priedą:
   - eilutės skaidomos pagal preparatą / reg. Nr., pakuotės dydį, gyvūno rūšį, kategoriją ir vystymosi etapą, mato vienetą ir sandėlį;
   - įdiegta B1-457 48.1 (galvijai: pieniniai / mėsiniai / < 1 m., kiaulės, vištos, kalakutai), 48.2 (2026–2028 m.: antys/žąsys, avys, ožkos, pelekinės žuvys, arklinių šeimos gyvūnai, maistiniai triušiai) ir 48.3 (nuo 2029 m.: šunys, katės, kailiniai) klasifikacija; nenurodytos kategorijos nespėjamos tyliai, o pažymimos įspėjimu;

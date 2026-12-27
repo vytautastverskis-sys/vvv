@@ -486,7 +486,7 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 
 2026-12-27 – Patikslinimas: paraiškos galiojimas (5 ar 10 d.) surašytas pačioje įkeliamoje paraiškoje – importuojant imti iš dokumento, nespėti; dienų skaičiavimas nepatikrintas.
 
-2026-12-27 – Metinės antimikrobinių ataskaitos 1 etapas (šaka `annual-report-2027-stage1`, dar nesujungta į `main`)
+2026-12-27 – Metinės antimikrobinių ataskaitos 1 etapas (sujungta į `main`, kopija `backup-before-annual-report-stage1-20261227`)
 - Pakeisti: `js/annual-report.js`, `vetas3.html`, pridėtas `tests/annual-report.test.cjs`.
 - Įgyvendinta pagal B1-457 46–48 p. ir 6 priedą: eilučių skaidymas pagal preparatą/reg. Nr., pakuotę, rūšį/kategoriją/etapą (48.1, 48.2 2026–2028 m., 48.3 nuo 2029 m.), 3 st. („paskirta“) ir 4 st. („sunaudota“, įsk. tęstinį perdavimą) atskyrimas, 6 st. nesutrumpintas veikliosios medžiagos pavadinimas iš lapelio, sandėlio filtras ir vietinis `.xlsx` eksportas be išorinių bibliotekų.
 - Testai: `annual-report.test.cjs` PASS, `drug-classification.test.cjs` PASS, `.xlsx` ZIP/CRC/XML patikra OK, bendra rinktinė 32/37 PASS (tie patys 5 ankstesni gedimai).
