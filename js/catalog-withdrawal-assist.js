@@ -1002,6 +1002,12 @@ Griežtos saugumo taisyklės:
     head.appendChild(titleB);
     panel.appendChild(head);
     if(identityConflict){const warning=doc.createElement("p");warning.textContent="Registro ir PDF tapatybės nesutampa. Pirmiausia sutikrink registracijos numerį ir ID.";warning.className="msg err";panel.appendChild(warning);}
+    if(card.registryReview?.pending){
+      const notice=doc.createElement("p");notice.className="msg warn";
+      const changes=Array.isArray(card.registryReview.changes)?card.registryReview.changes:[];
+      notice.textContent="VMVT katalogo įrašas pasikeitė"+(changes.length?": "+changes.map(c=>c.label+" („"+c.before+"“ → „"+c.after+"“)").join("; "):". Patikrink oficialų aprašą ir PDF.");
+      panel.appendChild(notice);
+    }
 
     // Jei si pakuote dar tuscia, patikrinam ar jau turim kita uzpildyta to paties vaisto pakuote
     if (!card.leafletData && (!Array.isArray(card.withdrawalRules) || !card.withdrawalRules.length) && typeof root.loadM === "function") {
@@ -1191,12 +1197,12 @@ Griežtos saugumo taisyklės:
     }
 
     const runAiExtraction = async (blob, fileName, mediaType) => {
-      if(identityConflict||token!==renderSeq){setStatus("Kortelės tapatybė nepatvirtinta arba pasikeitė.","#b91c1c");return;}
+      if(identityConflict||token!==renderSeq){setStatus("Kortelės tapatybė nepatvirtinta arba pasikeitė.","#b91c1c");return false;}
       const hasGemini = Boolean(root.localStorage?.getItem(root.GEMINI_KEYSTORE || "vet_gemini_key_v1")) && typeof root.callGemini === "function";
       const hasClaude = Boolean(root.localStorage?.getItem(root.KEYSTORE || "vet_claude_key_v1")) && typeof root.callClaude === "function";
       if (!hasGemini && !hasClaude) {
         setStatus("Įvesk nemokamą Gemini raktą (arba Claude raktą) skiltyje „Ūkiai ir nustatymai“.", "#975a16");
-        return;
+        return false;
       }
       aiFillBtn.disabled = uploadBtn.disabled = true;
       const providerLabel = hasGemini ? "nemokamo Gemini" : "Claude";
@@ -1219,8 +1225,8 @@ Griežtos saugumo taisyklės:
           fileName,
           sourceMethod: hasGemini ? "gemini" : "claude"
         });
-        if(token!==renderSeq)return;
-        if(identity&&leafletData?.registration_number&&root.vetEmaDocuments?.reg(leafletData.registration_number)!==identity.base){setStatus("PDF registracijos numeris nesutampa — informacija nepriskirta.","#b91c1c");return;}
+        if(token!==renderSeq)return false;
+        if(identity&&leafletData?.registration_number&&root.vetEmaDocuments?.reg(leafletData.registration_number)!==identity.base){setStatus("PDF registracijos numeris nesutampa — informacija nepriskirta.","#b91c1c");return false;}
         if (leafletData) {
           renderLeafletDataSummary(doc, summaryBox, leafletData, true);
           if (typeof root.stageCatalogLeafletData === "function") root.stageCatalogLeafletData(leafletData);
@@ -1230,11 +1236,13 @@ Griežtos saugumo taisyklės:
         }
         if (!leafletData && !withdrawalDraft.length) {
           setStatus("DI nepavyko atpažinti duomenų šiame faile.", "#975a16");
-          return;
+          return false;
         }
         setStatus(`Iš ${providerLabel} paruošta visa kortelė${withdrawalDraft.length ? ` ir ${withdrawalDraft.length} išlaukų eilutės` : ""}. Peržiūrėk ir paspausk „Išsaugoti preparato kortelę“.`, "#1b6e32");
+        return true;
       } catch (err) {
         setStatus("DI nuskaitymas nepavyko: " + (err?.message || "klaida"), "#b91c1c");
+        return false;
       } finally {
         aiFillBtn.disabled = uploadBtn.disabled = false;
       }
@@ -1335,7 +1343,8 @@ Griežtos saugumo taisyklės:
     if (root.vetEmaDocuments && emaCurrent()) {
       root.vetEmaDocuments.mount(panel, {
         record: emaRecord, isCurrent: emaCurrent, autoList:true,
-        onImport: async (file, source) => {
+        autoFirst:root.vetEmaReview?.takeAutoFirst?.(emaKey)||false,
+        onImport: async (file, source, mode="reader") => {
           if (!emaCurrent() || String(recId) !== source.productId) throw Error("Kortelės tapatybė pasikeitė arba naudojamas bendras PDF. Nieko neįrašyta.");
           if (uploadBtn.disabled || aiFillBtn.disabled) throw Error("Palauk, kol baigsis kitas PDF veiksmas.");
           uploadBtn.disabled = aiFillBtn.disabled = true;
@@ -1352,6 +1361,10 @@ Griežtos saugumo taisyklės:
           const meta = {...uploaded, ...source};
           root.stageCatalogPdfMeta(meta);
           drawSavedLeaflet(entry, meta);
+          if(mode==="ai"){
+            if(!(await runAiExtraction(entry.blob,entry.originalName||entry.name||file.name,"application/pdf")))throw Error("DI nuskaitymas nepavyko; gali rinktis vietinį skaitytuvą.");
+            return true;
+          }
           if(typeof root.prepExtractPdf==="function"){
             try{
               setStatus("EMA PDF išsaugotas. Nemokamai skaitomas tekstas vietoje…");
@@ -1361,10 +1374,11 @@ Griežtos saugumo taisyklės:
               if(leafletData?.registration_number&&root.vetEmaDocuments.reg(leafletData.registration_number)!==root.vetEmaDocuments.reg(emaRecord.code))throw Error("PDF teksto registracijos numeris nesutampa.");
               if(leafletData){renderLeafletDataSummary(doc,summaryBox,leafletData,true);root.stageCatalogLeafletData?.(leafletData);}
               if(withdrawalDraft.length)root.applyCatalogWithdrawalDraft?.(withdrawalDraft,"EMA PDF vietinis nuskaitymas");
-              if(leafletData||withdrawalDraft.length){setStatus("EMA PDF nuskaitytas. Patikrink siūlomus laukus ir išsaugok kortelę; trūkstamus laukus galima pildyti su DI.","#1b6e32");return;}
-            }catch(err){if(!emaCurrent())throw err;setStatus("PDF išsaugotas, bet vietinis nuskaitymas nepatvirtintas: "+(err?.message||"klaida"),"#975a16");return;}
+              if(leafletData||withdrawalDraft.length){setStatus("EMA PDF nuskaitytas. Patikrink siūlomus laukus ir išsaugok kortelę; trūkstamus laukus galima pildyti su DI.","#1b6e32");return true;}
+            }catch(err){if(!emaCurrent())throw err;setStatus("PDF išsaugotas, bet vietinis nuskaitymas nepatvirtintas: "+(err?.message||"klaida"),"#975a16");return false;}
           }
-          setStatus("EMA PDF paruoštas. Spausk „Užpildyti viską su DI“ arba išsaugok kortelę.", "#1b6e32");
+          setStatus("Vietinis skaitytuvas neparuošė laukų. Gali rinktis DI arba įvesti juos ranka.", "#975a16");
+          return false;
           } finally { uploadBtn.disabled = aiFillBtn.disabled = false; }
         }
       });

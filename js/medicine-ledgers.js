@@ -96,6 +96,69 @@ let medicineCardRules = [];
 let medicineCardLeafletDraft = null;
 let medicineCardPdfMetaDraft = null;
 let medicineCardDirty = false;
+let emaReviewKeys = [];
+let emaAutoStarted = "";
+function emaReviewCurrent(){return emaReviewKeys[0]||"";}
+function emaReviewTakeAutoFirst(key){if(!key||key!==emaReviewCurrent()||emaAutoStarted===key)return false;emaAutoStarted=key;return true;}
+function emaReviewDraw(){
+  const bar=$("ema-review-queue"),label=$("ema-review-queue-status");
+  if(!bar||!label)return;
+  bar.classList.toggle("hidden",!emaReviewKeys.length);
+  if(emaReviewKeys.length){const card=loadM().catalog[emaReviewKeys[0]];label.textContent=`EMA PDF peržiūra: ${card?.name||emaReviewKeys[0]} • liko ${emaReviewKeys.length}. Peržiūrėk PDF, pasirink skaitytuvą arba DI, patikrink laukus ir išsaugok kortelę.`;}
+}
+function emaReviewOpen(){
+  const key=emaReviewCurrent(),card=loadM().catalog[key];
+  if(!card){emaReviewKeys.shift();emaReviewDraw();if(emaReviewKeys.length)emaReviewOpen();return;}
+  emaAutoStarted="";
+  medicineCardKey=key;medicineCardDirty=false;emaReviewDraw();renderMedicineCards();
+  $("medicine-card-section")?.scrollIntoView({block:"start"});
+}
+function emaReviewStart(keys){
+  const db=loadM();
+  const pending=[...new Set(keys)].filter(k=>db.catalog[k]?.registryId&&(typeof prepEligible!=="function"||prepEligible(db,k))&&(!db.catalog[k].leafletPdf||db.catalog[k].registryReview?.pending));
+  if(!pending.length)return;
+  if(medicineCardDirty&&!confirm("Atmesti neišsaugotus kortelės pakeitimus?"))return;
+  emaReviewKeys=pending;emaReviewOpen();
+}
+window.vetEmaReview={start:emaReviewStart,current:emaReviewCurrent,takeAutoFirst:emaReviewTakeAutoFirst};
+if($("ema-review-return"))$("ema-review-return").onclick=()=>{if(medicineCardDirty&&!confirm("Atmesti neišsaugotus kortelės pakeitimus?"))return;if(emaReviewCurrent())emaReviewOpen();};
+if($("ema-review-skip"))$("ema-review-skip").onclick=()=>{if(medicineCardDirty&&!confirm("Atmesti neišsaugotus šios kortelės pakeitimus?"))return;emaReviewKeys.shift();emaReviewDraw();if(emaReviewKeys.length)emaReviewOpen();};
+if($("ema-review-stop"))$("ema-review-stop").onclick=()=>{emaReviewKeys=[];emaReviewDraw();};
+if($("ema-review-check-catalog"))$("ema-review-check-catalog").onclick=async()=>{
+  const button=$("ema-review-check-catalog"),status=$("ema-review-check-status");
+  button.disabled=true;status.textContent="Tikrinamas vietinis VMVT katalogas…";
+  try{
+    let refreshed=false;
+    if(navigator.onLine!==false&&typeof window.vetRegistryCatalog?.refreshOnline==="function"){
+      status.textContent="Atsiunčiamas naujausias VMVT katalogas…";
+      try{
+        await window.vetRegistryCatalog.refreshOnline({fetchFn:window.fetch?.bind(window),invokeFn:typeof window.prepOpenInvoke==="function"?window.prepOpenInvoke:null});
+        refreshed=true;
+      }catch{status.textContent="Naujausio katalogo gauti nepavyko; tikrinama turima kopija…";}
+    }
+    const snapshot=await window.vetRegistryCatalog?.getSnapshot();
+    if(!snapshot?.records?.length)throw Error("VMVT katalogas šiame įrenginyje dar neįkeltas.");
+    const byId=new Map(snapshot.records.map(row=>[String(row.id),row]));
+    const db=loadM(),pending=[];let changed=0,inactive=0;
+    for(const [key,card] of Object.entries(db.catalog)){
+      if(!card?.registryId||(typeof prepEligible==="function"&&!prepEligible(db,key)))continue;
+      const row=byId.get(String(card.registryId));
+      if(!row)continue;
+      const active=String(row.status||"").toLocaleLowerCase("lt")==="galioja";
+      const reviewed=card.registryCatalog?.reviewedRevision||card.registryCatalog?.revision||"";
+      if(reviewed&&row.revision!==reviewed){
+        const fields=[["Pavadinimas",card.registryOfficialName||card.name,row.name],["Registracijos nr.",card.regNumber,row.code],["Būsena",card.registryStatus,row.status],["Forma",card.registryForm,row.form],["Klasifikacija",card.registryLegal,row.legal],["ATCvet",card.registryCatalog?.atcvet||card.atcvet,row.atcvet]];
+        card.registryReview={pending:true,revision:row.revision,changes:fields.filter(([,a,b])=>String(a||"")!==String(b||"")).map(([label,a,b])=>({label,before:String(a||"–"),after:String(b||"–")})),candidate:{name:row.name,code:row.code,status:row.status,form:row.form,legal:row.legal,atcvet:row.atcvet}};
+        changed++;if(!active)inactive++;
+      }
+      if(active&&(!card.leafletPdf||card.registryReview?.pending))pending.push(key);
+    }
+    if(changed)persist(STORE_M,db);
+    status.textContent=`${refreshed?"Naujausias VMVT katalogas":"Turima VMVT katalogo kopija"}: pakeitimų ${changed}${inactive?` (iš jų ${inactive} nebegalioja – tikrinti atskirai)`:""}. EMA PDF peržiūrai: ${pending.length}.`;
+    if(pending.length)emaReviewStart(pending);
+  }catch(e){status.textContent=e.message||"Nepavyko patikrinti katalogo.";}
+  finally{button.disabled=false;}
+};
 
 function isMeatProduction(p){
   return /mės|skerdien|audin|subprodukt/i.test(String(p||""));
@@ -905,6 +968,16 @@ $("med-card-save").onclick=()=>{
   if(medicineCardPdfMetaDraft){
     card.leafletPdf={...medicineCardPdfMetaDraft};
   }
+  const completedEmaStep=emaReviewCurrent()===medicineCardKey&&Boolean(medicineCardPdfMetaDraft?.hash);
+  if(completedEmaStep&&card.registryReview?.pending){
+    const review=card.registryReview,candidate=review.candidate;
+    if(candidate){
+      card.registryOfficialName=candidate.name;card.regNumber=candidate.code;card.registryStatus=candidate.status;
+      card.registryForm=candidate.form;card.registryLegal=candidate.legal;
+      card.registryCatalog={...card.registryCatalog,revision:review.revision,reviewedRevision:review.revision,legal:candidate.legal,atcvet:candidate.atcvet};
+    }else card.registryCatalog={...card.registryCatalog,reviewedRevision:review.revision};
+    card.registryReview={...review,pending:false,reviewedAt:new Date().toISOString()};
+  }
   card.updated_at=new Date().toISOString();
   window.vetOpenedVials?.preserveVialLimits(db.batches,medicineCardKey,previousOpenCard,card);
   try{persist(STORE_M,db);}
@@ -919,6 +992,11 @@ $("med-card-save").onclick=()=>{
   msg(box,"ok","Preparato kortelė išsaugota. Ankstesni gydymo įrašai nepakeisti.");
   renderM();
   if(typeof renderTreatMedRows==="function") renderTreatMedRows();
+  if(completedEmaStep){
+    emaReviewKeys.shift();emaReviewDraw();
+    if(emaReviewKeys.length)emaReviewOpen();
+    else msg($("med-card-msg"),"ok","EMA PDF peržiūros eilė baigta.");
+  }
 };
 
 function expiredBatchSpecialCategory(batch,card){

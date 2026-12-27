@@ -19,10 +19,10 @@
     }
     return data;
   }
-  function mount(container,{record,isCurrent,onImport,autoList=false}){
+  function mount(container,{record,isCurrent,onImport,autoList=false,autoFirst=false}){
     const doc=container.ownerDocument;
     const node=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
-    const panel=node("details");panel.style.margin="8px 0";
+    const panel=node("details");panel.style.margin="8px 0";panel.dataset.emaDocuments="";
     panel.appendChild(node("summary","EMA UPD – oficialūs lietuviški PDF"));
     container.appendChild(panel);
     const status=node("p");status.className="mut";status.setAttribute("role","status");panel.appendChild(status);
@@ -32,7 +32,8 @@
     }
     const label=node("p",record.name+" • "+registration);label.className="mut";panel.appendChild(label);
     const list=node("div");const search=node("button","Gauti EMA dokumentų sąrašą");search.type="button";search.className="sec";panel.appendChild(search);panel.appendChild(list);
-    let seq=0;
+    let seq=0,previewUrl="";
+    const clearPreview=()=>{if(previewUrl){root.URL.revokeObjectURL(previewUrl);previewUrl="";}};
     search.onclick=async()=>{
       if(!isCurrent())return;
       const request=++seq;const active=()=>request===seq&&isCurrent();
@@ -43,11 +44,13 @@
         if(!result?.ok||result.product?.id!==id||reg(result.product.registration)!==reg(registration)||!Array.isArray(result.documents))throw Error("Netinkamas EMA atsakymas.");
         status.textContent="EMA patvirtino: "+(result.product.name||record.name)+" • "+result.product.registration+(result.partial?" • rodoma dalis dokumentų":"");
         if(!result.documents.length){list.appendChild(node("p","Galiojančio lietuviško dokumento šiame atsakyme nėra."));return;}
+        let firstPdfButton=null;
         for(const d of result.documents){
           if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(d.id))continue;
           const row=node("div");row.style.margin="8px 0";row.appendChild(node("div",[d.title,d.type,d.date].filter(Boolean).join(" • ")));
           const open=node("button","Gauti PDF peržiūrai");open.type="button";open.className="sec";row.appendChild(open);list.appendChild(row);
           const preview=node("div");row.appendChild(preview);
+          if(!firstPdfButton)firstPdfButton=open;
           open.onclick=async()=>{
             if(!active())return;
             open.disabled=true;search.disabled=true;preview.textContent="Atsiunčiama…";
@@ -57,29 +60,43 @@
               if(!(blob instanceof root.Blob)||blob.size<5||blob.size>10*1024*1024||await blob.slice(0,5).text()!=="%PDF-")throw Error("Netinkamas PDF.");
               if(!active())return;
               preview.textContent="";
+              clearPreview();
+              previewUrl=root.URL.createObjectURL(blob);
+              const frame=node("iframe");frame.title="EMA PDF peržiūra";frame.src=previewUrl;
+              frame.style.cssText="display:block;width:100%;height:min(70vh,700px);min-height:320px;border:1px solid #cbd5e1;margin:8px 0";
+              preview.appendChild(frame);
+              if(autoFirst)frame.scrollIntoView?.({block:"start"});
               const show=node("button","Atidaryti PDF ("+Math.round(blob.size/1024)+" KB)");show.type="button";show.className="sec";
-              show.onclick=()=>{const url=root.URL.createObjectURL(blob);const a=node("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.click();setTimeout(()=>root.URL.revokeObjectURL(url),120000);};
+              show.onclick=()=>{const a=node("a");a.href=previewUrl;a.target="_blank";a.rel="noopener noreferrer";a.click();};
               preview.appendChild(show);
-              const save=node("button","Patvirtinti ir įkelti į kortelę");save.type="button";save.className="sec";preview.appendChild(save);
+              const reader=node("button","Atitinka – skaityti vietiniu skaitytuvu");reader.type="button";reader.className="sec";preview.appendChild(reader);
+              const ai=node("button","Atitinka – skaityti su DI");ai.type="button";ai.className="sec";preview.appendChild(ai);
               const info=node("p","Šaltinis: European Medicines Agency (EMA), Union Product Database. Patikrink originalų PDF ir preparato formą bei stiprumą.");info.className="mut";preview.appendChild(info);
-              save.onclick=async()=>{
+              const importSelected=async mode=>{
                 if(!active()||!root.confirm("Patvirtini, kad peržiūrėtas EMA lietuviškas PDF tiksliai atitinka „"+record.name+"“ ("+registration+")? PDF bus įrašytas privačiame R2; kortelės duomenis išsaugosi po peržiūros."))return;
-                save.disabled=true;search.disabled=true;
+                reader.disabled=ai.disabled=true;search.disabled=true;
                 try{
                   const file=new root.File([blob],"EMA-"+id+"-"+d.id+".pdf",{type:"application/pdf"});
-                  await onImport(file,{source:"EMA UPD",productId:id,documentId:d.id,registration:result.product.registration,documentDate:d.date||"",documentVersion:d.version||""});
-                  if(active())info.textContent="PDF perduotas į kortelės užpildymą. Peržiūrėk ir išsaugok kortelę.";
-                }catch(e){if(active()){info.textContent=e.message||"Nepavyko išsaugoti PDF.";save.disabled=false;}}
-                finally{if(active())search.disabled=false;}
+                  const parsed=await onImport(file,{source:"EMA UPD",productId:id,documentId:d.id,registration:result.product.registration,documentDate:d.date||"",documentVersion:d.version||""},mode);
+                  if(active())info.textContent=parsed===false?"Skaitytuvas nerado laukų. Gali bandyti DI arba įvesti duomenis ranka.":"Peržiūrėk siūlomus laukus ir išsaugok preparato kortelę.";
+                }catch(e){if(active())info.textContent=e.message||"Nepavyko paruošti PDF.";}
+                finally{if(active()){reader.disabled=ai.disabled=false;search.disabled=false;}}
               };
+              reader.onclick=()=>importSelected("reader");
+              ai.onclick=()=>importSelected("ai");
             }catch(e){if(active())preview.textContent=e.message||"PDF negautas.";}
             finally{if(active()){open.disabled=false;search.disabled=false;}}
           };
         }
+        if(autoFirst&&firstPdfButton&&active())firstPdfButton.click();
       }catch(e){if(active())status.textContent=e.message||"EMA jungties klaida.";}
       finally{if(active())search.disabled=false;}
     };
-    if(autoList){let started=false;panel.addEventListener("toggle",()=>{if(panel.open&&!started&&isCurrent()){started=true;search.click();}});}
+    if(autoList){let started=false;panel.addEventListener("toggle",()=>{if(panel.open&&!started&&isCurrent()){started=true;search.click();}});if(autoFirst){panel.open=true;started=true;search.click();}}
+    if(typeof root.MutationObserver==="function"){
+      const observer=new root.MutationObserver(()=>{if(!panel.isConnected){clearPreview();observer.disconnect();}});
+      observer.observe(container,{childList:true});
+    }
   }
   root.vetEmaDocuments=Object.freeze({mount,reg});
 })(globalThis);

@@ -186,6 +186,8 @@
     <section class="card" id="medicine-card-section">
       <h2>Preparato aprašas</h2>
       <p class="mut" style="margin-top:0">Išlaukos trukmę įrašyk pagal oficialų preparato aprašą. Tuščia trukmė reiškia „nežinoma“, o 0 įrašyk tik tada, kai oficialiai nurodyta nulinė išlauka. Iš registro gautos reikšmės bus tik skaitomos.</p>
+      <div class="row" style="margin-bottom:8px;flex-wrap:wrap"><button type="button" class="sec" id="ema-review-check-catalog">Patikrinti VMVT pakeitimus ir EMA PDF</button><span id="ema-review-check-status" class="mut" role="status"></span></div>
+      <div id="ema-review-queue" class="msg warn hidden" style="margin-bottom:8px"><span id="ema-review-queue-status"></span><div class="row" style="margin-top:6px"><button type="button" class="sec" id="ema-review-return">Grįžti prie eilės vaisto</button><button type="button" class="sec" id="ema-review-skip">Praleisti šį vaistą</button><button type="button" class="sec" id="ema-review-stop">Baigti peržiūrą</button></div></div>
       <div id="med-card-combo" style="position:relative;margin-bottom:8px">
         <label style="display:block">
           <span>Preparatas <span id="med-card-filter-count" class="mut" style="font-weight:normal"></span></span>
@@ -825,17 +827,17 @@
 <script src="js/app-core.js?v=20261227-vvais1"></script>
 <script src="js/animals.js?v=20261224q"></script>
 <script src="js/paraiskos.js?v=20261227-no-files1"></script>
-<script src="js/invoices.js?v=20261227-vvais1"></script>
+<script src="js/invoices.js?v=20261227-ema-queue1"></script>
 <script src="js/preparation-documents.js"></script>
 <script src="js/preparation-descriptions.js?v=20261226-vmvt2"></script>
 <script src="js/preparation-open-registry.js"></script>
 <script src="js/registry-catalog.js?v=20261226c"></script>
 <script src="js/upd-api-probe.js?v=20261226a"></script>
 <script src="js/vmvt-bundle.js"></script>
-<script src="js/upd-api-documents.js?v=20261226-vmvt2"></script>
-<script src="js/catalog-withdrawal-assist.js?v=20261226-vmvt2"></script>
+<script src="js/upd-api-documents.js?v=20261227-ema-queue1"></script>
+<script src="js/catalog-withdrawal-assist.js?v=20261227-ema-queue1"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
-<script src="js/medicine-ledgers.js?v=20261227-b1562"></script>
+<script src="js/medicine-ledgers.js?v=20261227-ema-queue1"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261225c"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>

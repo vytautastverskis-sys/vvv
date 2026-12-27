@@ -578,12 +578,17 @@ function invoiceRegistryCard(old,line){
   if(!line._registry)return {};
   const {row,alias,signature,source,checkedAt}=line._registry,eff=invoiceEffectiveClassification(line,row,old);
   const aliases=(Array.isArray(old.invoiceAliases)?old.invoiceAliases:[]).filter(a=>a.key!==alias);
+  const previousRevision=old.registryCatalog?.reviewedRevision||old.registryCatalog?.revision||"";
+  const changed=Boolean(previousRevision&&previousRevision!==row.revision);
+  const fields=[["Pavadinimas",old.registryOfficialName||old.name,row.name],["Registracijos nr.",old.regNumber,row.code],["Būsena",old.registryStatus,row.status],["Forma",old.registryForm,row.form],["Klasifikacija",old.registryLegal,row.legal],["ATCvet",old.atcvet,row.atcvet]];
+  const changes=changed?fields.filter(([,before,after])=>String(before||"")!==String(after||"")).map(([label,before,after])=>({label,before:String(before||"–"),after:String(after||"–")})):[];
   return {
     registryId:row.id,regNumber:row.code,registryStatus:row.status,registryForm:row.form,
     registryIndications:row.indications||"",registryOfficialName:row.name,registryLegal:row.legal||"",
     registryInvoiceStrength:old.registryInvoiceStrength||invoiceStrengths(line.name).join(" "),
     registryPackageIds:row.packIds||"",
-    registryCatalog:{source,checkedAt,revision:row.revision,atcvet:row.atcvet,legal:row.legal},
+    registryCatalog:{source,checkedAt,revision:row.revision,atcvet:row.atcvet,legal:row.legal,reviewedRevision:changed?previousRevision:(old.registryCatalog?.reviewedRevision||"")},
+    registryReview:changed?{pending:true,revision:row.revision,changes}:old.registryReview?.pending?old.registryReview:null,
     atcvet:eff.atcvet,prescriptionStatus:eff.prescriptionStatus,controlFlags:eff.controlFlags,
     rxStatus:eff.rxStatus,pharmaGroup:eff.pharmaGroup,
     invoiceAliases:[...aliases,{key:alias,id:row.id,signature}]
@@ -881,12 +886,10 @@ $("commit").onclick = ()=>{
   const n=draft.lines.length; draft=null; $("review").classList.add("hidden");
   msg($("invmsgs"),"ok",`Įrašyta ${n} eilučių į „${ownerLabel(owner)}“: naujos partijos ${nb}, papildytos esamos ${mb}.`); renderM();renderBio();
   if(typeof renderParaiskos==="function") renderParaiskos();
-  const emaPending=[...touched].filter(k=>db.catalog[k]?.registryId&&(!db.catalog[k].leafletData||!db.catalog[k].leafletPdf));
+  const emaPending=[...touched].filter(k=>db.catalog[k]?.registryId&&(typeof prepEligible!=="function"||prepEligible(db,k))&&(!db.catalog[k].leafletPdf||db.catalog[k].registryReview?.pending));
   if(emaPending.length&&typeof renderMedicineCards==="function"){
     const button=el("button","Papildyti EMA PDF ("+emaPending.length+")","sec");button.type="button";
-    button.onclick=()=>{const live=loadM();const next=emaPending.find(k=>live.catalog[k]&&(!live.catalog[k].leafletData||!live.catalog[k].leafletPdf));if(!next){button.disabled=true;return;}
-      if(medicineCardDirty&&!confirm("Atmesti neišsaugotus kortelės pakeitimus?"))return;
-      medicineCardKey=next;medicineCardDirty=false;renderMedicineCards(live);$("medicine-card-section")?.scrollIntoView({block:"start"});};
+    button.onclick=()=>window.vetEmaReview?.start(emaPending);
     $("invmsgs").appendChild(button);
   }
   if(typeof prepMissing==="function"&&prepMissing(db).length){
