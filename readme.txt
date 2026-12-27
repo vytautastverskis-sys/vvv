@@ -640,3 +640,9 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Biocidų žurnale ir PDF rodomi atskiri nuostolio (nuostolis) ir korekcijos (korekcija) įrašai su priežastimi, kiekiu ir likučiu.
 - Vaistų žurnaluose (ekrane ir PDF spausdinime) pasikartojantys tos pačios partijos gavimai nebedubliuoja mėnesio/laikotarpio sunaudojimo sumos; perkeltoms partijoms kelių mėn. PDF skaičiuojamas viso laikotarpio sunaudojimas.
 - Testai: JS sintaksė OK, tests/medicine-ledgers-integrity.test.cjs PASS, visa rinktinė 33/38 PASS.
+
+2026-12-27 – narkotikų ir psichotropikų 1 etapas pagal V-854 / V-1099 (šaka narcotics-v854-v1099-stage1, nepublikuota)
+- Pridėtas V-854 17 p. terminas (iki kito mėn. 15 d., vvkt@vvkt.lt ir info@vmvt.lt) ir 13/14 p. tos pačios dienos priminimai (narkotikų nurašymai ir psichotropikų gavimas).
+- 1 priedo žurnalo antraštėje ir naujame PDF spausdinime rodoma VET žyma (tik patvirtintai kilmei), stiprumas, forma ir dozuočių pastaba. 2 priedo ketvirčio juodraštyje atskirti gavimai iš vaistinių / didmenininkų, išduotas gydyti kiekis ir nurašytas kiekis.
+- Testai: JS sintaksė OK, narc-v854-v1099, narc-accounting-groups, narc-report-factual PASS; visa rinktinė 34/39 PASS.
+- Nepatikrinta: galutinis V-1099 TAR tekstas, V-753 III–IV skyriai, ml → dozuočių ir išorinių pakuočių konversija.

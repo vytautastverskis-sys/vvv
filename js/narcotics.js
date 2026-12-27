@@ -34,15 +34,40 @@ function checkNarcAutoReminders(){
   const m = now.getMonth() + 1;
   if([1, 4, 7, 10].includes(m) && now.getDate() <= 15){
     const qKey = `q_${now.getFullYear()}_${m}`;
+    const dueDate = `${now.getFullYear()}-${String(m).padStart(2, "0")}-15`;
     if(!nDb.dismissedAlerts.includes(qKey)){
       const d = el("div", null, "msg warn");
-      d.innerHTML = `<b>Ketvirčio ataskaitos priminimas:</b> Patikrink VVKT skirtą ketvirčio apyvartos ataskaitą ir jos pateikimo terminą pagal tuo metu galiojančią tvarką. `;
+      d.innerHTML = `<b>Ketvirčio ataskaitos priminimas (SAM V-854 17 p.):</b> II sąrašo narkotinių ir psichotropinių medžiagų apyvartos ataskaitą (2 priedas) pateikite iki <b>${dueDate}</b> el. paštu <b>vvkt@vvkt.lt</b> ir <b>info@vmvt.lt</b>. `;
       const b1 = el("button", "Paruošti ketvirčio ataskaitą"); b1.type = "button"; b1.style.marginLeft = "8px"; b1.style.padding = "4px 10px";
       b1.onclick = () => { $("narc-rep-type").value = "quarter"; $("narc-rep-month").value = prevYm; buildNarcReport(); };
       const b2 = el("button", "Atlikta (slėpti)", "sec"); b2.type = "button"; b2.style.marginLeft = "6px"; b2.style.padding = "4px 10px";
       b2.onclick = () => { const nd = loadN(); nd.dismissedAlerts.push(qKey); persist(STORE_N, nd); checkNarcAutoReminders(); };
       d.appendChild(b1); d.appendChild(b2); box.appendChild(d);
     }
+  }
+
+  // V-854 13 p.: skiriant narkotinius / psichotropinius preparatus ambulatorinis žurnalas pildomas tą pačią gydymo dieną.
+  const today = typeof todayStr === "function" ? todayStr() : now.toISOString().slice(0, 10);
+  const overduePending = (nDb.pending || []).filter(p => p && p.date && p.date < today);
+  if(overduePending.length){
+    const d = el("div", null, "msg warn");
+    d.textContent = `SAM V-854 13 p. priminimas: turite ${overduePending.length} ankstesnių dienų nepatvirtintą (-us) narkotinių vaistų nurašymą (-us). Skiriant narkotinius ir psichotropinius preparatus įrašai turi būti sutvarkomi tą pačią gydymo dieną.`;
+    box.appendChild(d);
+  }
+
+  // V-854 14 p.: psichotropiniai (III sąrašas), įsigyti pagal paraišką, į vaistų žurnalą įrašomi tą pačią dieną.
+  const latePsych = (mDb.movements || []).filter(mv => {
+    if(!mv || mv.type !== "užpajamavimas") return false;
+    const card = (mDb.catalog || {})[mv.med_key || (mDb.batches[mv.batch] || {}).med_key];
+    const isPsych = mv.kind === "psichotropinis" || card?.controlFlags?.psichotropinis === true;
+    const recDay = String(mv.received_at || "").slice(0, 10);
+    const enteredDay = String(mv.at || "").slice(0, 10);
+    return isPsych && recDay && enteredDay && enteredDay > recDay;
+  });
+  if(latePsych.length){
+    const d = el("div", null, "msg warn");
+    d.textContent = `SAM V-854 14 p. pastaba: rasta ${latePsych.length} psichotropinių (III sąr.) gavimo įrašų, suvestų vėliau nei gavimo dieną. Psichotropiniai preparatai registruojami bendrame vaistų žurnale (B1-457 2 priedas) tą pačią dieną.`;
+    box.appendChild(d);
   }
 }
 
@@ -105,11 +130,44 @@ function narcReportGroups(db,entries,type){
   for(const e of entries){
     const groupKey=narcReportGroupKey(e,type);
     if(!groups.has(groupKey))groups.set(groupKey,{
-      name:e.name,form:e.form,origin:e.origin,unit:e.unit,
+      name:e.name,form:e.form,strength:e.strength||"",origin:e.origin,unit:e.unit,
       package_label:e.package_label||"Pakuotė nepatikslinta"
     });
   }
   return groups;
+}
+function narcSheetHeaderInfo(g){
+  const item = g && typeof g === "object" ? g : {};
+  const isVet = item.origin === "VET";
+  const vetBadge = isVet ? "VET" : "Kilmė nepatvirtinta (VET / žmonių vaistas)";
+  const strengthText = item.strength || "nenurodytas";
+  const formText = item.form || "nenurodyta";
+  const unitText = item.unit || "–";
+  const isMeasure = /^(ml|g|l|kg)$/i.test(String(unitText).trim());
+  const dosageNote = isMeasure
+    ? "1 priedo matavimo vienetas – dozuotė; daugiadoziams flakonams ml/g į dozuotes automatiškai neverčiami – patikrinkite ranka."
+    : "1 priedo matavimo vienetas – dozuotė (tabletė, kapsulė, ampulė ir kt.).";
+  const summaryText = `Preparatas: ${item.name || "–"} | Žyma: ${vetBadge} | Stiprumas: ${strengthText} | Forma: ${formText} | Sandėlio vnt.: ${unitText} (${dosageNote})`;
+  return { isVet, vetBadge, strengthText, formText, unitText, dosageNote, summaryText };
+}
+function classifyNarcSupplierChannel(supplierName, supplierList){
+  const raw = String(supplierName || "").trim();
+  if(!raw || raw === "–") return "unknown";
+  const fold = v => String(v || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const f = fold(raw);
+  const matched = Array.isArray(supplierList)
+    ? supplierList.find(x => x && fold(x.name) === f)
+    : null;
+  const hay = [f, fold(matched && matched.notes)].filter(Boolean).join(" ");
+  if(/\bvaistin/.test(hay) && !/\bdidmenin/.test(hay)) return "pharmacy";
+  return "wholesaler";
+}
+function narcQuarterDeadline(toYm){
+  const m = /^(\d{4})-(\d{2})$/.exec(String(toYm || "").trim());
+  if(!m) return "iki kito mėnesio 15 d.";
+  let y = Number(m[1]), mo = Number(m[2]) + 1;
+  if(mo > 12){ y += 1; mo = 1; }
+  return `${y}-${String(mo).padStart(2, "0")}-15`;
 }
 
 function getNarcEntries(accountingFilter){
@@ -459,7 +517,7 @@ function renderN(){
   $("narc-cnt").textContent = entries.length ? `(${entries.length})` : "";
   $("narc-empty").classList.toggle("hidden", entries.length > 0);
   $("narc-tbl").classList.toggle("hidden", !entries.length);
-  $("narc-head").textContent = activeKey && narcDrugs.has(activeKey) ? `Preparatas: ${narcAccountingLabel(narcDrugs.get(activeKey))}` : "";
+  $("narc-head").textContent = activeKey && narcDrugs.has(activeKey) ? narcSheetHeaderInfo(narcDrugs.get(activeKey)).summaryText : "";
   tableOf($("narc-tbl"),
     ["1. Gavimo data","2. Tiekėjas","3. Dokumentas","4. Gautas kiekis","5. Tinkamumo laikas","6. Serija","7. Sunaudojimo data","8. Sunaudotas kiekis","9. Gyvūno reg. Nr. Gydymų žurn.","10. Likutis","11. Gydytojas"],
     entries.map(e => ({
@@ -477,6 +535,48 @@ function renderN(){
 $("narc-drug").onchange = renderN;
 $("narc-from").onchange = renderN;
 $("narc-to").onchange = renderN;
+if($("narc-journal-print")){
+  $("narc-journal-print").onclick = () => {
+    const mDb = loadM(), allEntries = getNarcEntries(), narcDrugs = narcAccountingGroups(mDb, allEntries);
+    const activeKey = $("narc-drug") ? $("narc-drug").value : "";
+    if(!activeKey || !narcDrugs.has(activeKey)){ alert("Pasirinkite narkotinį preparatą."); return; }
+    const g = narcDrugs.get(activeKey);
+    const hdr = narcSheetHeaderInfo(g);
+    const f1 = ($("narc-from") && $("narc-from").value) || "0000-01";
+    const f2 = ($("narc-to") && $("narc-to").value) || "9999-12";
+    const entries = allEntries.filter(e => { if(e.accounting_id !== activeKey) return false; const ym = e.sortDate.slice(0,7); return ym >= f1 && ym <= f2; });
+    if(!entries.length){ alert("Pasirinktu laikotarpiu šio preparato įrašų nėra."); return; }
+    const vet = localStorage.getItem(VETSTORE) || "______________________";
+    const prov = typeof loadProviderProfile === "function" ? loadProviderProfile() : {};
+    const provLine = [prov.providerName, prov.providerCode ? `kodas ${prov.providerCode}` : "", prov.providerPhone ? `tel. ${prov.providerPhone}` : ""].filter(Boolean).join(", ");
+    const vetMarkHtml = hdr.isVet ? `<span style="display:inline-block;border:2px solid #000;padding:2px 8px;font-weight:700;margin-left:8px;">VET</span>` : `<span style="margin-left:8px;font-weight:600;">[Kilmė nepatvirtinta: VET / žmonių vaistas]</span>`;
+    let html = `<div class="p-page">
+      <h1>Narkotinių vaistinių preparatų ir narkotinių veterinarinių vaistų apskaitos žurnalas (V-1099 1 priedo juodraštis) ${vetMarkHtml}</h1>
+      <div class="p-meta">
+        ${provLine ? `Paslaugų teikėjas: <b>${esc(provLine)}</b> &nbsp;|&nbsp; ` : ""}Pavadinimas: <b>${esc(g.name)}</b> &nbsp;|&nbsp; Stiprumas: <b>${esc(hdr.strengthText)}</b> &nbsp;|&nbsp; Farmacinė forma: <b>${esc(hdr.formText)}</b><br>
+        Sandėlio matavimo vienetas: <b>${esc(hdr.unitText)}</b> &nbsp;|&nbsp; Laikotarpis: <b>${esc(f1 === "0000-01" && f2 === "9999-12" ? "Visas" : f1 + " – " + f2)}</b> &nbsp;|&nbsp; <b>Puslapis 1</b>
+      </div>
+      <p class="p-meta"><b>Pastaba (juodraštis):</b> ${esc(hdr.dosageNote)} Galutinė V-1099 TAR redakcija (2027-01-01 ar 2027-03-01) dar tikrintina.</p>
+      <table><thead><tr>
+        <th>1. Gavimo data</th><th>2. Tiekėjo pavadinimas</th><th>3. Dokumentas (pav., Nr., data)</th><th class="num">4. Gautas kiekis</th><th>5. Tinkamumo laikas</th><th>6. Serija</th><th>7. Sunaudojimo data</th><th class="num">8. Sunaudotas kiekis</th><th>9. Gyvūno reg. Nr. gydymų žurnale</th><th class="num">10. Likutis</th><th>11. Vet. gydytojo vardas, pavardė, parašas</th>
+      </tr></thead><tbody>`;
+    for(const e of entries){
+      html += `<tr>
+        <td>${esc(e.in_date)}</td><td>${esc(e.supplier)}</td><td>${esc(e.doc)}</td>
+        <td class="num">${e.qty_in > 0 ? esc(`${fmtQ(e.qty_in)} ${e.unit}`) : "–"}</td>
+        <td>${esc(e.expiry)}</td><td>${esc(e.serial)}</td><td>${esc(e.use_date)}</td>
+        <td class="num">${e.qty_out > 0 ? esc(`${fmtQ(e.qty_out)} ${e.unit}`) : "–"}</td>
+        <td>${esc(e.animal_reg)}</td><td class="num">${esc(`${fmtQ(e.balance)} ${e.unit}`)}</td>
+        <td>${esc(e.vet || vet)}</td>
+      </tr>`;
+    }
+    html += `</tbody></table>
+      <p style="margin-top:20px">Atsakingas veterinarijos gydytojas: <b>${esc(vet)}</b> &nbsp;&nbsp; Parašas / spaudas: _____________________</p>
+    </div>`;
+    $("print-sheet").innerHTML = html;
+    window.print();
+  };
+}
 
 function renderNarcCorrectionVials(){
   const batch=loadM().batches[$("nc-batch").value], sel=$("nc-vial");
@@ -536,24 +636,38 @@ function buildNarcReport(){
   const type = $("narc-rep-type").value;
   const ym = $("narc-rep-month").value || todayStr().slice(0, 7);
   const mDb = loadM();
+  const supplierList = typeof loadSuppliers === "function" ? loadSuppliers() : [];
   const allEntries = getNarcEntries();
   const drugs = narcReportGroups(mDb,allEntries,type);
   const dKeys = [...drugs.keys()].sort((a,b) => narcAccountingLabel(drugs.get(a)).localeCompare(narcAccountingLabel(drugs.get(b))));
   if(!dKeys.length){ alert("Nėra narkotinių vaistų duomenų."); return; }
 
-  let fromYm = ym, toYm = ym, title = "";
+  let fromYm = ym, toYm = ym, title = "", deadline = "";
   if(type === "quarter"){
     const [y, mStr] = ym.split("-"); const m = +mStr;
-    const qStart = Math.floor((m - 1) / 3) * 3 + 1;
+    const qNo = Math.floor((m - 1) / 3) + 1;
+    const qStart = (qNo - 1) * 3 + 1;
     fromYm = `${y}-${String(qStart).padStart(2, "0")}`;
     toYm = `${y}-${String(qStart + 2).padStart(2, "0")}`;
-    title = `Ketvirčio apyvartos suvestinės juodraštis VVKT (2 priedo duomenims) | ${fromYm} – ${toYm}`;
+    deadline = narcQuarterDeadline(toYm);
+    title = `${y} m. ${qNo} ketv. II sąrašo narkotinių ir psichotropinių vaistų apyvartos ataskaitos juodraštis (V-1099 2 priedas) | ${fromYm} – ${toYm}`;
   } else {
     title = `Narkotinių vaistų mėnesio likučio sutikrinimo juodraštis | ${ym}`;
   }
 
+  const formatSupplierChannel = (list, unit) => {
+    if(!list.length) return "0";
+    const bySup = new Map();
+    for(const item of list){
+      const sup = String(item.supplier || "Tiekėjas nenurodytas").trim() || "Tiekėjas nenurodytas";
+      bySup.set(sup, Math.round(((bySup.get(sup) || 0) + item.qty_in) * 1000) / 1000);
+    }
+    return [...bySup.entries()].map(([sup, qty]) => `${sup}: ${fmtQ(qty)}${unit ? " " + unit : ""}`).join("; ");
+  };
+
   const rows = [];
   for(const mk of dKeys){
+    const g = drugs.get(mk);
     const all = allEntries.filter(e => narcReportGroupKey(e,type) === mk);
     const before = all.filter(e => e.sortDate.slice(0, 7) < fromYm);
     const startBal = Math.round(before.reduce((sum,e)=>sum+e.qty_in-e.qty_out+(e.qty_adjustment||0),0)*1000)/1000;
@@ -561,23 +675,52 @@ function buildNarcReport(){
     const qIn = Math.round(inPer.reduce((s, e) => s + e.qty_in, 0) * 1000) / 1000;
     const qOut = Math.round(inPer.reduce((s, e) => s + e.qty_out, 0) * 1000) / 1000;
     const qAdj = Math.round(inPer.reduce((s, e) => s + (e.qty_adjustment || 0), 0) * 1000) / 1000;
+    const qWrittenOff = Math.round(inPer.reduce((s, e) => s + ((e.qty_adjustment || 0) < 0 ? Math.abs(e.qty_adjustment) : 0), 0) * 1000) / 1000;
+    const qPosCorr = Math.round(inPer.reduce((s, e) => s + ((e.qty_adjustment || 0) > 0 ? e.qty_adjustment : 0), 0) * 1000) / 1000;
     const endBal = Math.round((startBal + qIn - qOut + qAdj) * 1000) / 1000;
+
+    const receiptsInPer = inPer.filter(e => e.qty_in > 0);
+    const pharmReceipts = receiptsInPer.filter(e => classifyNarcSupplierChannel(e.supplier, supplierList) === "pharmacy");
+    const wholReceipts = receiptsInPer.filter(e => classifyNarcSupplierChannel(e.supplier, supplierList) !== "pharmacy");
+    const qInPharm = formatSupplierChannel(pharmReceipts, g.unit);
+    const qInWhol = formatSupplierChannel(wholReceipts, g.unit);
+    const noteParts = [];
+    if(type === "quarter" && g.unit) noteParts.push(`vnt.: ${g.unit}`);
+    if(type === "quarter" && qPosCorr > 0) noteParts.push(`teigiama korekcija: +${fmtQ(qPosCorr)} ${g.unit || ""}`.trim());
+    if(type === "quarter" && g.origin !== "VET") noteParts.push("patikslinti VET žymą");
+
     rows.push({
-      med: [drugs.get(mk).name,drugs.get(mk).form,drugs.get(mk).origin,drugs.get(mk).package_label].filter(Boolean).join(" | "), unit: drugs.get(mk).unit,
-      start: fmtQ(startBal), qIn: fmtQ(qIn), qOut: fmtQ(qOut), qAdj: fmtQ(qAdj),
-      end: fmtQ(endBal), fact: "", note: ""
+      med: [g.name, g.form, g.strength, g.origin === "VET" ? "VET" : "", g.package_label].filter(Boolean).join(" | "),
+      unit: g.unit,
+      start: fmtQ(startBal),
+      qIn: fmtQ(qIn),
+      qInPharm,
+      qInWhol,
+      qOut: fmtQ(qOut),
+      qAdj: fmtQ(qAdj),
+      qWrittenOff: fmtQ(qWrittenOff),
+      end: fmtQ(endBal),
+      fact: "",
+      note: noteParts.join("; ")
     });
   }
 
-  narcReportState = { title, type, period: fromYm === toYm ? fromYm : `${fromYm} – ${toYm}`, rows };
+  narcReportState = { title, type, period: fromYm === toYm ? fromYm : `${fromYm} – ${toYm}`, deadline, rows };
   const tbl = $("narc-rep-tbl"); tbl.textContent = "";
   const hr = el("tr");
-  ["Preparatas","Mato vnt.","Likutis pradžioje","Gauta","Panaudota pagal gydymus (programos duomenys)","Korekcija (atskirai)","Likutis pagal apskaitą","Faktinis likutis","Pastabos"].forEach(h => hr.appendChild(el("th",h)));
+  const isQuarter = type === "quarter";
+  const headers = isQuarter
+    ? ["1. Pavadinimas, forma, stiprumas, VET, pakuotė","2. Likutis ketvirčio 1 d.","3. Gauta iš vaistinių (pav., kiekis)","4. Gauta iš didmenininkų (pav., kiekis)","5. Išduotas gydyti kiekis","6. Nurašytas kiekis","7. Likutis kito ketv. 1 d. (apskaita)","Faktinis likutis","Pastabos"]
+    : ["Preparatas","Mato vnt.","Likutis pradžioje","Gauta","Panaudota pagal gydymus (programos duomenys)","Korekcija (atskirai)","Likutis pagal apskaitą","Faktinis likutis","Pastabos"];
+  headers.forEach(h => hr.appendChild(el("th",h)));
   const th = el("thead"); th.appendChild(hr); tbl.appendChild(th);
   const tb = el("tbody");
+  const fieldOrder = isQuarter
+    ? ["med","start","qInPharm","qInWhol","qOut","qWrittenOff","end","fact","note"]
+    : ["med","unit","start","qIn","qOut","qAdj","end","fact","note"];
   rows.forEach(r => {
     const tr = el("tr");
-    ["med","unit","start","qIn","qOut","qAdj","end","fact","note"].forEach(f => {
+    fieldOrder.forEach(f => {
       const td = el("td"), inp = el("input"); inp.value = r[f];
       if(f==="fact") inp.placeholder="Įrašyk inventorizuotą kiekį";
       if(f!=="fact" && f!=="note") inp.readOnly=true;
@@ -598,15 +741,27 @@ $("narc-rep-print").onclick = () => {
     alert("Faktinis likutis turi būti neneigiamas skaičius arba likti tuščias, jei nepatikrintas.");return;
   }
   const vet = localStorage.getItem(VETSTORE) || "______________________";
+  const prov = typeof loadProviderProfile === "function" ? loadProviderProfile() : {};
+  const provLine = [prov.providerName, prov.providerCode ? `kodas ${prov.providerCode}` : "", prov.providerPhone ? `tel. ${prov.providerPhone}` : ""].filter(Boolean).join(", ");
+  const isQuarter = narcReportState.type === "quarter";
+  const headHtml = isQuarter
+    ? `<th>1. Pavadinimas, forma, stiprumas, VET, pakuotė</th><th class="num">2. Likutis ketv. 1 d.</th><th>3. Gauta iš vaistinių</th><th>4. Gauta iš didmenininkų</th><th class="num">5. Išduota gydyti</th><th class="num">6. Nurašyta</th><th class="num">7. Likutis kito ketv. 1 d.</th><th class="num">Faktinis likutis</th><th>Pastabos</th>`
+    : `<th>Preparato pavadinimas</th><th>Mato vnt.</th><th class="num">Likutis pradžioje</th><th class="num">Gauta</th><th class="num">Panaudota pagal gydymus (programos duomenys)</th><th class="num">Korekcija (atskirai)</th><th class="num">Likutis pagal apskaitą</th><th class="num">Faktinis likutis</th><th>Pastabos</th>`;
+  const quarterMeta = isQuarter
+    ? `<br>Adresatai: <b>Valstybinė vaistų kontrolės tarnyba prie SAM (vvkt@vvkt.lt) ir VMVT (info@vmvt.lt)</b> &nbsp;|&nbsp; Terminas (V-854 17 p.): <b>iki ${esc(narcReportState.deadline || "kito mėn. 15 d.")}</b>`
+    : "";
   let html = `<div class="p-page">
     <h1>${esc(narcReportState.title)}</h1>
-    <div class="p-meta">Atsakingas veterinarijos gydytojas: <b>${esc(vet)}</b> &nbsp;|&nbsp; Data: <b>${todayStr()}</b> &nbsp;|&nbsp; <b>Puslapis 1 iš 1</b></div>
-    <p class="p-meta"><b>Programos suvestinės juodraštis, ne oficiali pateikimo forma.</b> Ketvirčio eilutės grupuojamos pagal sandėlio pakuotę; kiekiai tebėra sandėlio vienetais, ne patvirtintomis ataskaitos dozuotėmis. Prieš naudodamas patikrink oficialią pakuotę, dozuotes, tiekėjo duomenis ir taikomą formą.</p>
-    <table><thead><tr>
-      <th>Preparato pavadinimas</th><th>Mato vnt.</th><th class="num">Likutis pradžioje</th><th class="num">Gauta</th><th class="num">Panaudota pagal gydymus (programos duomenys)</th><th class="num">Korekcija (atskirai)</th><th class="num">Likutis pagal apskaitą</th><th class="num">Faktinis likutis</th><th>Pastabos</th>
-    </tr></thead><tbody>`;
+    <div class="p-meta">${provLine ? `Paslaugų teikėjas: <b>${esc(provLine)}</b> &nbsp;|&nbsp; ` : ""}Atsakingas veterinarijos gydytojas: <b>${esc(vet)}</b> &nbsp;|&nbsp; Data: <b>${todayStr()}</b> &nbsp;|&nbsp; <b>Puslapis 1 iš 1</b>${quarterMeta}</div>
+    <p class="p-meta"><b>Programos suvestinės juodraštis, ne oficiali pateikimo forma.</b> Ketvirčio eilutės grupuojamos pagal sandėlio pakuotę; kiekiai pateikiami sandėlio vienetais (2 priede reikalaujama nurodyti išorinėmis, o jų nesant – vidinėmis pakuotėmis). Prieš teikiant patikrinkite išorines pakuotes, tiekėjo tipą (vaistinė / didmenininkas), VET žymą ir galutinę V-1099 TAR redakciją.</p>
+    <table><thead><tr>${headHtml}</tr></thead><tbody>`;
   for(const r of narcReportState.rows){
-    html += `<tr><td>${esc(r.med)}</td><td>${esc(r.unit)}</td><td class="num">${esc(r.start)}</td><td class="num">${esc(r.qIn)}</td><td class="num">${esc(r.qOut)}</td><td class="num">${esc(r.qAdj)}</td><td class="num">${esc(r.end)}</td><td class="num">${esc(String(r.fact||"").trim()===""?"Nepatikrinta":r.fact)}</td><td>${esc(r.note)}</td></tr>`;
+    const factText = String(r.fact||"").trim()==="" ? "Nepatikrinta" : r.fact;
+    if(isQuarter){
+      html += `<tr><td>${esc(r.med)}</td><td class="num">${esc(r.start)}</td><td>${esc(r.qInPharm)}</td><td>${esc(r.qInWhol)}</td><td class="num">${esc(r.qOut)}</td><td class="num">${esc(r.qWrittenOff)}</td><td class="num">${esc(r.end)}</td><td class="num">${esc(factText)}</td><td>${esc(r.note)}</td></tr>`;
+    } else {
+      html += `<tr><td>${esc(r.med)}</td><td>${esc(r.unit)}</td><td class="num">${esc(r.start)}</td><td class="num">${esc(r.qIn)}</td><td class="num">${esc(r.qOut)}</td><td class="num">${esc(r.qAdj)}</td><td class="num">${esc(r.end)}</td><td class="num">${esc(factText)}</td><td>${esc(r.note)}</td></tr>`;
+    }
   }
   html += `</tbody></table>
     <p style="margin-top:24px">Atsakingas veterinarijos gydytojas: <b>${esc(vet)}</b> &nbsp;&nbsp; Parašas: _____________________ &nbsp;&nbsp; A.V. (antspaudas)</p>
