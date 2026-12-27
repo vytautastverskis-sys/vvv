@@ -956,7 +956,6 @@ Griežtos saugumo taisyklės:
 
   let renderSeq = 0;
   let lastRenderedCard = null;
-  let cattleOnlyPref = true;
 
   async function renderCatalogWithdrawalAssist(card) {
     lastRenderedCard = card || null;
@@ -1100,10 +1099,10 @@ Griežtos saugumo taisyklės:
     cattleLbl.style.cssText = "display:inline-flex;align-items:center;gap:5px;margin:0;font-weight:normal;cursor:pointer;";
     const cattleChk = doc.createElement("input");
     cattleChk.type = "checkbox";
-    cattleChk.checked = cattleOnlyPref;
-    cattleChk.onchange = () => { cattleOnlyPref = cattleChk.checked; };
+    cattleChk.checked = root.medCardCattleFilter?.get() ?? true;
+    cattleChk.onchange = () => root.medCardCattleFilter?.set(cattleChk.checked);
     cattleLbl.appendChild(cattleChk);
-    cattleLbl.appendChild(doc.createTextNode("Išlaukos tik galvijams"));
+    cattleLbl.appendChild(doc.createTextNode("Lentelėje rodyti tik galvijų išlaukas"));
     btnRow.appendChild(cattleLbl);
 
     panel.appendChild(btnRow);
@@ -1266,7 +1265,7 @@ Griežtos saugumo taisyklės:
           rawReply = await root.callClaude([block, { type: "text", text: promptText }], 4000);
         }
         const { leafletData, withdrawalDraft } = parseAiFullLeafletJson(rawReply, {
-          cattleOnly: cattleChk.checked,
+          cattleOnly: false,
           fileName,
           sourceMethod: hasGemini ? "gemini" : "claude"
         });

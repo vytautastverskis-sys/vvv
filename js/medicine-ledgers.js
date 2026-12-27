@@ -236,6 +236,15 @@ function mkSearchableField(label, val, optionsList, disabled, onChange){
   return wrap;
 }
 
+let medCardOnlyCattle = true;
+window.medCardCattleFilter = {
+  get: () => medCardOnlyCattle,
+  set: value => {
+    medCardOnlyCattle = Boolean(value);
+    renderMedicineCardRules();
+  }
+};
+
 function renderMedicineCardRules(){
   const box=$("med-card-rules"); box.textContent="";
   if(!medicineCardRules.length){
@@ -247,7 +256,14 @@ function renderMedicineCardRules(){
   const existingSpecies = [...new Set([...COMMON_SPECIES, ...medicineCardRules.map(r => norm(r.species)).filter(Boolean)])];
   const groups = [];
   const groupMap = new Map();
+  let hiddenRules = 0;
   medicineCardRules.forEach((rule, index) => {
+    const species = norm(rule.species);
+    const cattle = spKey(species) === "galvijas" || /galvij|karv|ver[šs]|buli|cattle|bovine/i.test(species);
+    if (medCardOnlyCattle && species && !cattle) {
+      hiddenRules++;
+      return;
+    }
     const gk = [spKey(rule.species), key(rule.route)].join("|");
     let g = groupMap.get(gk);
     if(!g){
@@ -257,6 +273,10 @@ function renderMedicineCardRules(){
     }
     g.rules.push({ rule, index });
   });
+
+  if (hiddenRules) {
+    box.appendChild(el("p", "Kitų rūšių išlaukų paslėpta: " + hiddenRules + ". Nuimk varnelę, kad jas matytum.", "mut"));
+  }
 
   groups.forEach((g) => {
     const allRegistry = g.rules.every(x => x.rule.source === "registry");
