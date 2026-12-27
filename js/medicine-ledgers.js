@@ -425,6 +425,23 @@ function ensureClassificationSelectOptions(){
   }
 }
 
+function renderMedCardControlPreview(cl, source){
+  const box = $("med-card-control-preview");
+  if(!box) return;
+  if(!cl || !cl.controlFlags){
+    box.textContent = "Atskirų požymių peržiūra atnaujinama išsaugojus kortelę arba pasirinkus VMVT įrašą.";
+    return;
+  }
+  const status = {receptinis:"Receptinis",nereceptinis:"Nereceptinis",netaikoma:"Netaikoma"}[cl.prescriptionStatus] || "Nenustatyta";
+  const flag = v => v === true ? "Taip" : v === false ? "Ne" : "Nenustatyta";
+  const f = cl.controlFlags;
+  box.textContent = source + " • Receptiškumas: " + status +
+    " • Tik veterinarijos gydytojui: " + flag(f.tik_vet) +
+    " • Narkotinis: " + flag(f.narkotinis) +
+    " • Psichotropinis: " + flag(f.psichotropinis) +
+    (cl.classificationNeedsReview ? " • Reikia patikrinti." : "");
+}
+
 function syncMedCardClassificationInputs(card, draftLeaflet){
   ensureClassificationSelectOptions();
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet"), hintEl = $("med-card-class-hint");
@@ -435,6 +452,7 @@ function syncMedCardClassificationInputs(card, draftLeaflet){
   pgEl.value = cl.pharmaGroup || "";
   rxEl.value = cl.rxStatus || "";
   atcEl.value = cl.atcvet || "";
+  renderMedCardControlPreview(cl, draftLeaflet ? "Juodraščio peržiūra" : "Kortelės peržiūra");
   if(hintEl){
     const hasExplicit = Boolean(card?.pharmaGroup || card?.rxStatus || card?.atcvet);
     const antiNote = typeof isAntimicrobialAtcvet === "function" && isAntimicrobialAtcvet(cl.atcvet)
@@ -466,6 +484,9 @@ function applyVmvtCatalogRowToClassification(row){
   if(atc) atcEl.value = atc;
   if(mappedGroup) pgEl.value = mappedGroup;
   if(mappedRx) rxEl.value = mappedRx;
+  const preview = typeof independentControlClassification === "function"
+    ? independentControlClassification({registryLegal:row.legal || ""}, "", "") : null;
+  renderMedCardControlPreview(preview, "VMVT pasiūlymo peržiūra");
   medicineCardDirty = true;
   if(hintEl){
     hintEl.textContent = `Paimta iš VMVT katalogo: ${row.name}${row.code ? " (" + row.code + ")" : ""}${row.legal ? " • " + row.legal : ""}${atc ? " • ATCvet: " + atc : ""}. Peržiūrėk ir paspausk „Išsaugoti preparato kortelę“.`;
@@ -474,7 +495,7 @@ function applyVmvtCatalogRowToClassification(row){
 }
 
 ["med-card-pharma-group", "med-card-rx-status"].forEach(id => {
-  if($(id)) $(id).onchange = () => { medicineCardDirty = true; };
+  if($(id)) $(id).onchange = () => { medicineCardDirty = true; renderMedCardControlPreview(null); };
 });
 if($("med-card-atcvet")){
   $("med-card-atcvet").oninput = () => {
@@ -872,34 +893,6 @@ function renderM(){
   if(privateCostsVisible){
     for(const row of $("stock").querySelectorAll("tr")){for(const cell of Array.from(row.children).slice(-3))cell.classList.add("private-cost");}
   }
-  if($("m-convert-units-btn") && !$("m-convert-units-btn")._wired){
-    $("m-convert-units-btn")._wired=true;
-    $("m-convert-units-btn").onclick=()=>{
-      const mDb=loadM();
-      const candidates=Object.values(mDb.batches).filter(b=>{
-        const ps=Number(b.pack_size);
-        return typeof isPieceUnit==="function" && isPieceUnit(b.unit) && Number.isFinite(ps) && ps>0 && isMeasureUnit(b.pack_unit) && pendingNarcQty(b.id)===0 && !(b.openedVials||[]).length;
-      });
-      if(!candidates.length){
-        alert("Nerasta nė vienos partijos su „vnt“ (be nepatvirtintų narkotinių nurašimų), kuriai būtų žinomas pakuotės dydis ml arba g.");
-        return;
-      }
-      const lines=candidates.slice(0,20).map(b=>`• ${b.name} [ser. ${b.serial||"–"}]: ${fmtQ(b.qty_left)} ${b.unit} → ${fmtQ(Number((b.qty_left*Number(b.pack_size)).toFixed(3)))} ${String(b.pack_unit).toLowerCase()}`);
-      if(candidates.length>20) lines.push(`... ir dar ${candidates.length-20} partijų.`);
-      if(!confirm(`Paversti ${candidates.length} partijų likučius iš vienetų į ml / g?\n\n${lines.join("\n")}`)) return;
-      for(const b of candidates){
-        const ps=Number(b.pack_size);
-        b.qty_received=Number((Number(b.qty_received||0)*ps).toFixed(3));
-        b.qty_left=Number((Number(b.qty_left||0)*ps).toFixed(3));
-        b.unit=String(b.pack_unit).toLowerCase();
-      }
-      try{ persist(STORE_M, mDb); }catch(e){ alert("Nepavyko išsaugoti: "+e.message); return; }
-      renderM();
-      if(typeof renderTreatMedRows==="function") renderTreatMedRows();
-      alert(`Konvertuota partijų: ${candidates.length}. Likučiai dabar rodomi ml / g su pilnų ir praimtų buteliukų išskaidymu.`);
-    };
-  }
-
   // Atverti tą patį bendrą preparato aprašą bei praimtų flakonų skydelį iš konkrečios partijos.
   Array.from($("stock").querySelectorAll("tbody tr")).forEach((row,index)=>{
     const batch=bs[index], ev=bsEvals[index], medKey=batch?.med_key||key(batch?.name||"");

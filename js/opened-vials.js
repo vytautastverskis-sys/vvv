@@ -152,6 +152,7 @@
   // Duomenų netaisome spėliodami: visa nesuderinta partija blokuojama iki faktinės inventorizacijos.
   function stockIntegrityError(batch) {
     if (!batch || batch.qty_left == null || batch.qty_left === "" || !Number.isFinite(Number(batch.qty_left)) || Number(batch.qty_left) < 0) return "Netinkamas partijos likutis.";
+    if (batch.stock_pack_mode === "individual" && !Number.isInteger(Number(batch.qty_left))) return "Vienetais apskaitomos partijos likutis turi būti sveikasis skaičius. Reikia inventorizuoti.";
     if (batch.openedVials !== undefined && !Array.isArray(batch.openedVials)) return "Netinkami flakonų duomenys.";
     const ids = new Set(), codes = new Set();
     let open = 0;
@@ -614,6 +615,7 @@
     if (error) throw new Error(error);
     const q = round3(Number(delta)), next = round3(Number(batch.qty_left) + q);
     if (!Number.isFinite(q) || q === 0 || Math.abs(Number(delta)-q)>1e-8 || next < 0) throw new Error("Netinkamas korekcijos kiekis.");
+    if (batch.stock_pack_mode === "individual" && (!Number.isInteger(q) || !Number.isInteger(next))) throw new Error("Vienetais apskaitomo preparato korekcija turi būti sveikais vienetais.");
     if (Number(options.reservedQty)>0) throw new Error("Po korekcijos neužtektų rezervuotiems nurašymams.");
     const ev = evaluateBatchStock(batch, null);
     const vial = options.vialId ? (batch.openedVials || []).find(v=>v.id===options.vialId) : null;

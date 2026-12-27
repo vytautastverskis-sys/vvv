@@ -273,11 +273,12 @@ function invoiceStockDefaults(name,rawUnit,card){
   const pk=parsePack(name), count=String(name).match(/\bN\s*(\d+)\b/i);
   const u=String(rawUnit||"").trim().toLowerCase();
   const integral=/intram|švirkšt|svirkst|tablet|kapsul|bolius/i.test(name);
-  if((isPieceUnit(u)||/^(tab\.?|tablet[ėe]s?|švirkštai|švirkštas)$/i.test(u))&&count){
+  const explicitIndividual=/^(?:tab\.?|tablet[ėe]s?|švirkšt(?:as|ai)?\.?|svirkst(?:as|ai)?\.?)$/i.test(u);
+  if((isPieceUnit(u)||explicitIndividual)&&count){
     const n=Number(count[1]);
-    return {pack_size:n,pack_unit:"vnt",stock_factor:/^(tab\.?|tablet[ėe]s?|švirkšt|svirkst)/i.test(u)?1:n,container_size:pk.size,container_unit:pk.unit};
+    return {pack_size:n,pack_unit:"vnt",stock_factor:explicitIndividual?1:n,container_size:pk.size,container_unit:pk.unit};
   }
-  if(isPieceUnit(u)&&integral){
+  if(explicitIndividual || (isPieceUnit(u)&&integral)){
     return {pack_size:1,pack_unit:"vnt",stock_factor:1,container_size:pk.size,container_unit:pk.unit};
   }
   let pack_size=pk.size!==""?pk.size:card?.pack_size??"";
@@ -304,6 +305,14 @@ function invoiceNormalizePackage(line){
       (line.container_size&&line.container_unit?" (po "+line.container_size+" "+line.container_unit+")":""):
       "Patikslink kiekį ir perskaičiavimą";
   }
+}
+// Measured supplier units must use the same physical dimension in the warehouse.
+function invoiceStockUnitIssue(line){
+  const u=String(line.invoice_unit||"").trim().toLowerCase();
+  const expected={ml:["ml",1],l:["ml",1000],g:["g",1],kg:["g",1000]}[u];
+  if(!expected)return "";
+  return line.unit===expected[0] && num(line.stock_factor)===expected[1] ? "" :
+    "Sąskaitos matavimo vienetas ir sandėlio perskaičiavimas nesutampa";
 }
 function invoiceRegSelect(line,row,snapshot,manual=false){
   const target=invoiceRegTarget(loadM(),row,line);
@@ -603,6 +612,7 @@ function checks(){
     invoiceNormalizePackage(L);
      const q=num(L.qty), p=num(L.invoice_unit_price), iq=num(L.invoice_qty), n=num(L.line_net); let cls="", hint=[];
      if(!norm(L.invoice_unit)||!["ml","g","vnt"].includes(L.unit)||!(num(L.pack_size)>0)||!(q>0)|| (L.unit==="vnt"&&(!Number.isInteger(q)||!Number.isInteger(num(L.pack_size))))){hint.push("patikslink sąskaitos ir sandėlio vienetus bei pakuotę");cls="bad";blockers++;}
+    const unitIssue=invoiceStockUnitIssue(L);if(unitIssue){hint.push(unitIssue);cls="bad";blockers++;}
     const regIssue=invoiceRegIssue(L,reviewDb);if(regIssue){hint.push(regIssue);cls="bad";blockers++;}
     if(!(q>0)){hint.push("kiekis");cls="bad";blockers++;}
     if((norm(String(L.invoice_unit_price??""))&&(!Number.isFinite(p)||p<0))||(norm(String(L.line_net??""))&&(!Number.isFinite(n)||n<0))){hint.push("neteisinga kaina arba suma");cls="bad";blockers++;}

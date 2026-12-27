@@ -329,3 +329,24 @@ const twoHours={openShelfLife:{unit:"hours",value:2}};
   assert.equal(ov.laterStockMovement([{batch:"b",used_at:ISO_T0}],"b",T0,"2026-12-21"),null);
 }
 console.log("PASS: safety regressions — physical balance, immutable expiry limits, unknown stock, timestamps, reservations, disposal and returns.");
+
+// Individual packages: integer corrections only, and inconsistent legacy balances require inventory.
+{
+  const b={id:"individual-correction",unit:"vnt",pack_unit:"vnt",pack_size:24,stock_pack_mode:"individual",qty_left:24,expiry:"2028-06-30"};
+  const original=JSON.stringify(b);
+  for(const delta of [-0.5,0.5,-1.25,1.25]){
+    assert.throws(()=>ov.correctBatchStock(b,delta),/sveikais vienetais/);
+    assert.equal(JSON.stringify(b),original);
+  }
+  ov.correctBatchStock(b,-1);assert.equal(b.qty_left,23);
+  ov.correctBatchStock(b,1);assert.equal(b.qty_left,24);
+  b.qty_left=23.5;
+  assert.ok(ov.evaluateBatchStock(b,{},T0).integrityError);
+  assert.equal(ov.evaluateBatchStock(b,{},T0).usableQty,0);
+  assert.equal(ov.planVialConsumption(b,{},1,{evalTimeMs:T0}).ok,false);
+  assert.throws(()=>ov.correctBatchStock(b,0.5),/inventorizuoti/);
+  const measured=fresh();use(measured,twoHours,10);
+  ov.correctBatchStock(measured,-0.5,{vialId:measured.openedVials[0].id});
+  assert.equal(measured.qty_left,89.5);
+}
+console.log("PASS: indivisible package corrections and fractional legacy balance safety.");
