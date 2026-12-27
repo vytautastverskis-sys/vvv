@@ -647,8 +647,8 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Testai: JS sintaksė OK, narc-v854-v1099, narc-accounting-groups, narc-report-factual PASS; visa rinktinė 34/39 PASS.
 - Nepatikrinta: galutinis V-1099 TAR tekstas, V-753 III–IV skyriai, ml → dozuočių ir išorinių pakuočių konversija.
 
-2026-12-27 – klasifikavimo pertvarkymo 3 etapas: sąskaitų importo peržiūra (bandomoji šaka classification-2027-stage3-invoices, dar nesujungta į main)
+2026-12-27 – klasifikavimo pertvarkymo 3 etapas: sąskaitų importo peržiūra (sujungta į main, atsarginė šaka backup-main-2026-12-27-pries-klasifikavimo-3)
 - Sąskaitų importo VMVT pasiūlyme, kontrolės požymių patikslinime ir rankinėje klasifikacijoje įdiegti 3 receptiškumo statusai (receptinis, nereceptinis, netaikoma) ir 3 atskiri požymiai (tik veterinarijos gydytojui, narkotinis II sąr., psichotropinis III sąr.) su prieštarų tikrinimu ir nepakeisto VMVT teksto (registryLegal) bei anksčiau patvirtintų požymių išsaugojimu. Išlaikytas vieno žingsnio patvirtinimas, 6 filtrai ir papildų atskyrimas nuo biocidų.
 - Testai: JS sintaksė OK, tests/invoice-classification-stage3.test.cjs PASS, visi ankstesni sąskaitų ir klasifikavimo testai PASS; visa rinktinė 35/40 PASS (5 ankstesni nesusiję gedimai).
-- Liko: gyvas naršyklės bandymas ir patvirtinimas sujungti į main.
+- Liko: gyvas naršyklės bandymas.
 
