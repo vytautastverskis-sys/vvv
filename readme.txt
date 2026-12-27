@@ -658,4 +658,11 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Testai: JS sintaksė OK, tests/medical-waste-b1562.test.cjs PASS, visa rinktinė 36/41 PASS (5 ankstesni nesusiję gedimai).
 - Liko: gyvas naršyklės bandymas.
 
+2026-12-27 – VVAIS paraiškų importas ir sutikrinimas su sąskaitomis (bandomoji šaka vvais-paraiska-2027, dar nesujungta į main)
+- Pridėtas VVAIS paraiškų importas (js/paraiskos.js) su vietiniu PDF/OCR skaitymu be DI (invoice-reader.html automatiškai atpažįsta paslinktą VVAIS PDF šriftą), paraiškos galiojimo (5 ar 10 d.) skaitymu tik iš dokumento (nespėjant) ir 1:N / N:1 susiejimu su tiekėjo sąskaitomis pagal pirmines pakuotes.
+- Paraiška niekada neprideda likučių į sandėlį (užpajamuojama vieną kartą iš sąskaitos), neleidžia viršyti faktiškai išduoto kiekio ir blokuoja susietos paraiškos trynimą. Realus PDF į GitHub neįkeltas.
+- Testai: JS sintaksė OK, tests/vvais-paraiska.test.cjs PASS, visa rinktinė 37/42 PASS (5 ankstesni nesusiję gedimai).
+- Liko: gyvas naršyklės bandymas, dienų skaičiavimo taisyklės patikra ir patvirtinimas sujungti į main.
+
+
 
