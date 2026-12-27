@@ -1,0 +1,49 @@
+# 2027 m. atitikties registras
+
+Sudaryta 2026-12-27. Tikslas: visa programa turi atitikti 2027 m. taikomus reikalavimus (naujos redakcijos kartu su 2027 m. tebegaliojančiais senesniais aktais). Nekurti lygiagrečių 2026/2027 sąsajų.
+
+**Būsenos:** `nepatikrinta` – oficialaus teksto dar neskaitėme; `iš dalies` – žinoma tik iš antrinių šaltinių; `patikrinta` – perskaitytas oficialus tekstas (nurodyti datą ir redakciją).
+
+> Pastaba: 2026-12-27 e-tar.lt ir vmvt.lrv.lt iš šios aplinkos grąžina HTTP 403, todėl oficialių tekstų čia nepavyko perskaityti. Reikia PDF/tekstų iš naudotojo arba kitos prieigos.
+
+## 1. Teisės aktų registras
+
+| Aktas | Kam svarbus programoje | Būsena | Kas liko |
+|---|---|---|---|
+| SAM įsakymas V-753 su pakeitimu V-1099 (2026-12-01, įsigalioja 2027-01-01; TAR 2026-19036) | Narkotinių ir psichotropinių žurnalas, ketvirčio ataskaita, VET žyma | nepatikrinta | Perskaityti 1 ir 2 priedus, nustatyti naujus laukus |
+| VMVT B1-457 (suvestinė nuo 2024-11-14, failas AR_2024-11-14.docx) | Vaistų, biocidų žurnalai, PDF archyvas, perdavimas laikytojui (43.9), metinė antimikrobinių ataskaita (46–48) | **patikrinta pagal pateiktą failą** (2026-12-27); naujesnė redakcija nepatikrinta | Žr. Funkciju_ir_teises_aktu_aprasymas.md; gauti 6 priedo formą |
+| VMVT B1-119 (2024-01-24) | Nuo 2026-01-01 privalomi e. receptai ir paraiškos VVAIS | iš dalies (iš VMVT naujienų) | Paraiškos galiojimas, dienų skaičiavimas, dalinis išdavimas |
+| VMVT B1-201 (vaistų prekybos ir apskaitos taisyklės) | Gavimo ir apskaitos reikalavimai | nepatikrinta | Ar vis dar galioja, kokias nuostatas pakeitė B1-457 |
+| VMVT B1-562 (veterinarinių medicininių atliekų tvarkymas) | Pasibaigusių vaistų nurašymas, perdavimas atliekų tvarkytojui, sunaikinimas | nepatikrinta | Atskirti nurašymą, perdavimą ir sunaikinimą |
+| Reglamentas (ES) 2019/6 | Išlaukos, receptiniai vaistai, antimikrobiniai | nepatikrinta | Išlaukų ir naudojimo ne pagal etiketę nuostatos |
+| Deleguotasis reglamentas (ES) 2021/578 (15 str.) | Antimikrobinių duomenų rinkimas, 2027-06-30 etapas valstybėms, papildomos rūšys | iš dalies | Nacionalinis pateikimo terminas ir forma |
+| Deleguotasis reglamentas (ES) 2023/905 | Antimikrobinių naudojimas iš trečiųjų šalių įvežamiems gyvūnams | nepatikrinta | Ar daro įtaką klasifikavimui |
+| Įgyvendinimo reglamentas dėl antimikrobinių, skirtų tik žmonėms (2022/1255) | Antimikrobinių apimties nustatymas, ne vien `kind=antibiotikas` | nepatikrinta | Patikrinti galutinį numerį ir sąrašą |
+| Biocidų reglamentas (ES) 528/2012 ir nacionalinė tvarka | Biocidų žurnalas | nepatikrinta | Kokie produktai patenka į žurnalą |
+| Veterinarijos įstatymas ir licencijavimo taisyklės | Bendra apimtis | nepatikrinta | Peržiūrėti VMVT puslapį „Teisės aktai ir dokumentai“ |
+
+## 2. Žinomi programos neatitikimai ir pataisos (pagal ankstesnį auditą)
+
+| # | Sritis | Problema | Failai | Būsena |
+|---|---|---|---|---|
+| 1 | Narkotikai | Suvestinė grupuoja pagal `med_key`, ne visada atskiria vienetus ir sandėlį; faktinis likutis iš anksto prilygintas apskaitiniam | [js/narcotics.js](js/narcotics.js) | neišspręsta |
+| 2 | Narkotikai | Nėra VET žymos žurnale ir ketvirčio ataskaitoje; nėra atskirų „išduota gydyti“ ir „nurašyta“ laukų | js/narcotics.js | neišspręsta |
+| 3 | Klasifikavimas | Trys receptiškumo statusai ir atskiri požymiai (narkotinis, psichotropinis, tik vet. gydytojui) dar nesaugomi | js/medicine-ledgers.js, vetas3.html | tik peržiūra |
+| 4 | Metinė ataskaita (**skubu: terminas 2027-02-01**) | Skirtingų rūšių kiekiai sudedami į vieną eilutę; nėra „skirta“/„naudota“; trūksta B1-457 48.2 p. rūšių (avys, ožkos, arkliai, antys/žąsys, žuvys, triušiai) – privalomos jau už 2026 m., ataskaita iki 2027-02-01 | [js/annual-report.js](js/annual-report.js) | neišspręsta |
+| 5 | Biocidai | Nuostolis mažina likutį, bet žurnale nerodomas atskiras įrašas | js/medicine-ledgers.js | neišspręsta |
+| 6 | Vaistų žurnalas | Pasikartojantys tos pačios partijos gavimai gali rodyti visos partijos sumą kiekvienoje eilutėje | js/medicine-ledgers.js | netestuota |
+| 7 | Archyvas | Neįrodyta, kad kiekvieno mėnesio PDF žurnalas automatiškai išsaugomas ir nepraranda duomenų | vetas3.html | nepatikrinta |
+| 8 | VVAIS | Paraiškų importo nėra | – | neįgyvendinta |
+| 9 | Pasibaigę vaistai | Bendras nurašymas netaikomas narkotikams, psichotropikams ir biocidams | js/withdrawals.js | atskirai |
+
+## 3. Siūloma darbų eilė
+
+1. Gauti oficialius tekstus ir pažymėti 1 skyriaus būsenas.
+2. Narkotikai ir psichotropikai (V-1099 įsigalioja 2027-01-01).
+3. Klasifikavimas (3 receptiškumo statusai ir požymiai).
+4. Metinė antimikrobinių ataskaita.
+5. Biocidų ir vaistų žurnalų pataisos.
+6. VVAIS paraiškų importas.
+7. Mėnesinis PDF archyvas ir realūs bandymai.
+
+Po kiekvieno etapo: atnaujinti šį failą, `kontekstas.md`, `readme.txt` ir `Funkciju_ir_teises_aktu_aprasymas.md`; užrašyti testų rezultatus; prieš publikavimą išsaugoti atsarginę kodo kopiją.

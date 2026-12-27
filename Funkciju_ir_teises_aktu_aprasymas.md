@@ -119,3 +119,48 @@ Naudotojas patikslino, kad esami duomenys bandomieji ir galės būti įkelti iš
 
 2026-12-27 – Galiojimo perspėjimai ir visos įprastos pasibaigusios partijos nurašymas (bandomoji šaka)
 Naudotojas suderino gamintojo galiojimo išankstinius perspėjimus: likus 30 kalendorinių dienų geltona, likus 14 d. oranžinė, pasibaigus raudona ir netinkama naudoti. Sandėlio data rodo likusias dienas, viršuje išskleidžiamas artėjančio galiojimo partijų sąrašas su laisvu nepradėtu kiekiu, surikiuotas pagal terminą. Galiojimo diena imtinai laikoma tinkama iki dienos pabaigos pagal esamą programos logiką; flakonų individualus terminas nepakeistas. Naujame vienos įprastos pasibaigusios partijos mygtuke nurašymas tik patvirtinus faktą, gydytoją, kiekį ir galiojimą; vienas nuostolio judėjimas, pažymimi pradėti flakonai ir neatidarytas likutis, apsauga nuo dvigubo nurašymo, nesuderintų duomenų ir rezervacijų. Bendroje sandėlio nurašymų istorijoje rodoma data, serija, priežastis, kiekis, asmuo. Kontroliuojami narkotiniai/psichotropiniai ir biocidai šiame etape nepatenka į bendrą naują veiksmą – jų atskirų žurnalų nurašymą ir teisinių reikalavimų atitiktį reikia patikrinti atskirai. Teisinės redakcijos šiame techniniame etape netikrintos. Vietoje 7 Node testų rinkiniai ir JS sintaksė praėjo, įskaitant 185 ml per visos partijos nurašymą (85 pradėta +100 neatidaryta), dvigubo nurašymo blokavimą, 30/14/0 d. ribas. Reikia GitHub CI, tikros naršyklės ir duomenų bandymo. Pakeitimas nepaskelbtas pagrindinėje programoje.
+
+
+## 2026-12-27 — B1-457 patikra pagal pateiktą suvestinę (AR_2024-11-14.docx)
+
+**Šaltinis ir apribojimai.** Failas [AR_2024-11-14.docx](AR_2024-11-14.docx) – VMVT direktoriaus 2012-06-04 įsakymo Nr. B1-457 „Dėl reikalavimų veterinarijos paslaugų teikėjams patvirtinimo“ suvestinė redakcija nuo 2024-11-14 (paskutinis pakeitimas B1-649, 2024-06-10, TAR 2024-06-13). Perskaityta iš failo 2026-12-27; ar po 2024-11-14 yra naujesnė redakcija, **nepatikrinta** (e-tar.lt ir vmvt.lrv.lt iš kūrimo aplinkos grąžina HTTP 403). Priedų (1–4, 6) lentelių tekstas iš dokumento ištrauktas nepilnai; 6 priedo oficiali XLSX forma **nepatikrinta**.
+
+### Teisiniai reikalavimai (iš B1-457 teksto)
+
+| Punktas | Reikalavimas | Veikia programos funkciją |
+|---|---|---|
+| 43.9 | Gydytojas gali palikti laikytojui tolesniam gydymui tik tą vaistą, kurį pats naudojo teikdamas paslaugą, ir tik gydymo kursui reikalingą kiekį; negalima, jei dokumentuose nurodyta „tik veterinarijos gydytojui“; reikia pateikti visą naudojimo informaciją, įskaitant pakuotės lapelį ar jo kopiją | Gydymas ir perdavimas laikytojui, VET / „tik veterinarijos gydytojui“ požymis |
+| 20 | Vaistų žurnale kiekvienam vaistui atskiras puslapis; nurodomas pavadinimas ir mato vienetas; jei pirminė pakuotė skirta sunaudoti iš karto, mato vienetu galima nurodyti pakuotę; gavimas registruojamas **nedelsiant** | Vaistų žurnalas, užpajamavimas |
+| 21–24 | 1 skiltis – įsigijimo data; 2 – dokumento pavadinimas, numeris, data; 3 – gautas kiekis; 4 – tinkamumo laikas; 5 – serija | Vaistų žurnalas |
+| 25 | 6 skiltis – per mėnesį sunaudotas kiekis pagal ambulatorinį žurnalą; užpildoma ne vėliau kaip per 3 dienas pasibaigus mėnesiui | Mėnesio suvestinė, pavėlavę įrašai |
+| 26 | 7 skiltis – likutis mėnesio pabaigoje | Mėnesio suvestinė |
+| 27 | **Psichotropiniai** registruojami vaistų žurnale; **narkotiniai** – atskirame narkotinių žurnale pagal SAM V-753 | Narkotikai ir psichotropikai |
+| 28 | Vaistų žurnale galima pridėti papildomų skilčių | Žurnalo išvestis |
+| Nurodymai 3 | Kompiuteriniai žurnalai: **mėnesio apskaitos duomenys išsaugomi PDF formatu atskirame aplanke (byloje)** | Mėnesinis PDF archyvas |
+| Nurodymai 4 | Gydomų gyvūnų ir biocidų žurnalai saugomi ≥ 3 metus; vaistų žurnalai ≥ 5 metus nuo paskutinio įrašo | Saugojimas, archyvas |
+| 29–40 | Biocidų žurnalas: atskiras puslapis kiekvienam produktui; 7–12 skiltys pildomos kiekvieną kartą panaudojus (data, paskirtis, apimtis, sunaudotas kiekis, likutis, asmuo) | Biocidų žurnalas |
+| 46 | Metinė antimikrobinių vaistų skyrimo ir sunaudojimo ataskaita (6 priedas), Excel (xlsx), **iki kiekvienų metų vasario 1 d.** el. paštu vaistuataskaitos@vmvt.lt; apima visus paskirtus ir sunaudotus antimikrobinius vaistus | Metinė ataskaita |
+| 47 | Atskiros eilutės pagal preparato pavadinimą arba registracijos numerį, pakuotės dydį, gyvūno rūšį, kategoriją ir vystymosi etapą | Metinė ataskaita |
+| 48.1 | 2023–2025 m.: galvijai (mėsiniai / pieniniai, jaunesni nei 1 m.), kiaulės (penimos), vištos (broileriai / dedeklės), kalakutai (mėsiniai) | Metinė ataskaita |
+| 48.2 | **2026–2028 m.** papildomai: antys ir žąsys, avys, ožkos, pelekinės žuvys (atlantinės lašišos, vaivorykštiniai upėtakiai, auksaspalvės dorados, paprastieji vilkešeriai, paprastieji karpiai), arklinių šeimos gyvūnai, maistiniai triušiai | Metinė ataskaita 2027 m. (už 2026 m.) |
+| 48.3 | **Nuo 2029 m.** papildomai: šunys, katės, kailiniai gyvūnai (audinės, lapės) | Metinė ataskaita ateičiai |
+
+**Išvada dėl metinės ataskaitos.** Papildomos gyvūnų rūšys (avys, ožkos, arkliai ir kt.) privalomos jau **už 2026 m.** (teikiama iki 2027-02-01), ne tik vėliau pagal ES 2021/578 15 str. Programos [js/annual-report.js](js/annual-report.js) šiuo metu sudeda skirtingas rūšis į vieną eilutę – tai neatitinka 47 p. Išspręsti prieš 2027-02-01.
+
+**Punktas 46 ir „paskirta“.** Reikalaujama pateikti ir paskirtus, ir sunaudotus kiekius; kaip skaičiuoti „paskirta“ (pvz., perduota tęstiniam gydymui) tikrinti pagal 6 priedo formą ir VMVT instrukciją.
+
+### Sutarti programos sprendimai (ne teisės aktas)
+- Narkotikų faktinis likutis įvedamas atskirai nuo apskaitinio (PR #10).
+- Papildomi techniniai pakeitimai ir terminai – žr. `kontekstas.md` ir `readme.txt`.
+
+### Atviri klausimai
+- Ar egzistuoja naujesnė B1-457 redakcija nei 2024-11-14.
+- 6 priedo oficiali forma ir stulpeliai.
+- Kaip 43.9 p. „tik veterinarijos gydytojui“ nustatomas pagal dokumentus (vaisto aprašą / pakuotės lapelį).
+- SAM V-753 su V-1099 (įsigalioja 2027-01-01) ir B1-119 (e. receptai, paraiškos VVAIS) – **tekstų dar neturime**.
+
+### Patikrų žurnalo įrašas
+
+| Data | Aktas | Rezultatas | Veikia funkcijas | Kitas veiksmas |
+|---|---|---|---|---|
+| 2026-12-27 | B1-457, suvestinė nuo 2024-11-14 (pateiktas failas) | Perskaityti punktai 20–28, 29–40, 43.9, 46–48, Nurodymai 3–4. Naujesnė redakcija nepatikrinta. | Vaistų, biocidų žurnalai, PDF archyvas, perdavimas laikytojui, metinė ataskaita | Gauti 6 priedo formą; patikrinti redakciją e-tar.lt |
