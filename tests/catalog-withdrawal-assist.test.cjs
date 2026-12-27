@@ -229,16 +229,19 @@ Laikyti žemesnėje nei 25 °C temperatūroje.
   assert.equal(withdrawalDraft[0].duration, 12);
 }
 
-// 14. Reusable card matcher finds filled 100 ml card when viewing empty 250 ml card
+// 14. Reusable card matcher requires confirmed VMVT identity and rejects name-only reuse
 {
   const catalog = {
-    k1: { name: "Shotapen 100 ml", leafletData: { atcvet: "QJ01RA01" }, withdrawalRules: [{ species: "Galvijas", route: "Į raumenis", production: "Mėsa", duration: 49, unit: "days" }] },
-    k2: { name: "Shotapen 250 ml", withdrawalRules: [] },
-    k3: { name: "Enrotron 100 ml", leafletData: { atcvet: "QJ01MA90" } }
+    k1: { name: "Shotapen 100 ml", registryId: "600000096472", regNumber: "LT/2/02/1393/001", leafletData: { atcvet: "QJ01RA01" }, withdrawalRules: [{ species: "Galvijas", route: "Į raumenis", production: "Mėsa", duration: 49, unit: "days" }] },
+    k2: { name: "Shotapen 250 ml", registryId: "600000096472", regNumber: "LT/2/02/1393/002", withdrawalRules: [] },
+    k2unverified: { name: "Shotapen 250 ml", withdrawalRules: [] },
+    k3: { name: "Enrotron 100 ml", registryId: "600000099999", regNumber: "LT/2/05/9999/001", leafletData: { atcvet: "QJ01MA90" } }
   };
-  const matches = Array.from(api.findReusableCardMatches(catalog, "k2", catalog.k2));
-  assert.equal(matches.length, 1);
-  assert.equal(matches[0].key, "k1");
+  const verifiedMatches = Array.from(api.findReusableCardMatches(catalog, "k2", catalog.k2));
+  assert.equal(verifiedMatches.length, 1);
+  assert.equal(verifiedMatches[0].key, "k1");
+  const unverifiedMatches = Array.from(api.findReusableCardMatches(catalog, "k2unverified", catalog.k2unverified));
+  assert.equal(unverifiedMatches.length, 0, "Name-only card without confirmed VMVT identity must not reuse another card");
 }
 
 // 15. HTML & cache-busting wiring check

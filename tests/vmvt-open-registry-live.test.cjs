@@ -1,4 +1,8 @@
 // Explicit, read-only smoke test of real VMVT public data. No user login, R2 or accounting data.
+if (!process.env.LIVE_VMVT_TEST && process.env.GITHUB_EVENT_NAME !== "workflow_dispatch") {
+  console.log("SKIP: live data.gov.lt test skipped during normal updates (set LIVE_VMVT_TEST=1 to run manually).");
+  process.exit(0);
+}
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),{stripTypeScriptTypes}=require("node:module"),{execFile}=require("node:child_process"),{promisify}=require("node:util");
 const curl=promisify(execFile);
 const source=fs.readFileSync(require("node:path").join(__dirname,"../supabase/functions/vmvt-open-registry/index.ts"),"utf8").replace(/^import .*;$/gm,"");
