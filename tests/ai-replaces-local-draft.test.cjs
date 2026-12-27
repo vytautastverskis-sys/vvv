@@ -37,6 +37,7 @@ const ledgerCtx = {
   window: {},
   medicineCardRules: [],
   medicineCardDirty: false,
+  medicineCardRulesEditing: false,
   key: (v) => String(v || "").trim().toLowerCase(),
   uid: () => "id-" + (seq++),
   normalizeWithdrawalSpecies: (v) => String(v || "").trim().toLowerCase(),
@@ -104,7 +105,7 @@ assert.equal(newAiRule.page, 2);
 assert.ok(msgs.some((x) => x.type === "warn" && x.text.includes("esama 10 par.") && x.text.includes("nauja 14 par.")), "įspėjimas rodo abi reikšmes");
 assert.ok(renderCount > 0, "lentelė perpiešta");
 
-// 3. Test unambiguous route fallback in parseAiFullLeafletJson
+// 3. Test route expansion in parseAiFullLeafletJson when route is omitted in withdrawal section
 {
   const aiJson = JSON.stringify({
     routes: ["Leisti į raumenis", "Leisti po oda"],
@@ -119,10 +120,13 @@ assert.ok(renderCount > 0, "lentelė perpiešta");
     ]
   });
   const { withdrawalDraft } = api.parseAiFullLeafletJson(aiJson, { cattleOnly: false });
-  const cow = withdrawalDraft.find((r) => r.species === "Galvijas");
-  const dog = withdrawalDraft.find((r) => r.species === "Šuo");
-  assert.equal(cow.route, "Leisti į raumenis", "vienintelis rūšies būdas paimamas iš dosing_rules");
-  assert.equal(dog.route, "", "kai rūšiai keli būdai, nespėliojama");
+  const cowRows = withdrawalDraft.filter((r) => r.species === "Galvijas");
+  const dogRows = withdrawalDraft.filter((r) => r.species === "Šuo");
+  assert.equal(cowRows.length, 1);
+  assert.equal(cowRows[0].route, "Leisti į raumenis", "vienintelis rūšies būdas paimamas iš dosing_rules");
+  assert.equal(dogRows.length, 2, "bendra išlauka priskiriama visiems tos rūšies būdams");
+  assert.deepEqual(Array.from(dogRows.map((r) => r.route)).sort(), ["Leisti po oda", "Leisti į raumenis"]);
+  assert.ok(dogRows.every((r) => r.duration === 0 && r.unit === "days"), "visi būdai gauna tą pačią išlauką");
 }
 
 console.log("PASS ai-replaces-local-draft");

@@ -82,7 +82,7 @@ Griežtos saugumo taisyklės:
 4. "rules[].duration": skaičius (pvz. 28, 72 arba 0), TIK jei dokumente aiškiai nurodytas skaičius (0 rašyk TIK kai aiškiai parašyta "0 parų" arba "0 val.").
 5. Jei vaistas DRAUDŽIAMAS melžiamoms karvėms / pienui / maistiniams gyvūnams, arba trukmė neaiški / nurodyta tik melžimais – rašyk "duration": null ir "prohibited": true (jei draudžiama), o paaiškinimą į "note". NIEKADA nepaversk draudimo ar nežinomos reikšmės nuliu!
 6. "rules[].unit": tik "days" arba "hours". Jei dokumente matavimo vienetas nenurodytas, "unit" palik "" ir "duration" palik null.
-7. Kiekvienai rūšies + vartojimo būdo + produkcijos (mėsa, pienas, kiaušiniai ir pan.) kombinacijai – atskira eilutė. Nesujunk skirtingų rūšių, būdų ar produkcijos į vieną eilutę. "rules[].route" negali būti tuščias: jei išlaukų skyriuje vartojimo būdas neminimas, paimk jį iš tos pačios rūšies dozavimo skyriaus ("dosing_rules[].route" arba "routes").
+7. Kiekvienai rūšies + vartojimo būdo + produkcijos (mėsa, pienas, kiaušiniai ir pan.) kombinacijai – atskira eilutė. Nesujunk skirtingų rūšių, būdų ar produkcijos į vieną eilutę. "rules[].route" negali būti tuščias: jei išlaukų skyriuje vartojimo būdas neminimas (išlauka nesiskiria pagal būdą), priskirk tą pačią išlauką kiekvienam tos rūšies vartojimo būdui iš dozavimo skyriaus ("dosing_rules[].route" arba "routes") kaip atskiras eilutes; jei išlauka skiriasi pagal būdą, nurodyk kiekvienam būdui tik jo išlauką.
 8. "rules[].condition": jei išlauka taikoma tik tam tikromis sąlygomis (pvz. tik tam tikra dozė, amžius, laktacijos tarpsnis), trumpai aprašyk sąlygą; jei besąlyginė – "".
 9. "rules[].quote": trumpa (iki ~200 simbolių) TIKSLI citata iš dokumento, iš kurios paimta ši eilutė, kad žmogus galėtų patikrinti. "page": puslapio numeris, jei žinomas, kitaip null. Citatos nekurk ir netaisyk.`;
 
@@ -374,17 +374,18 @@ Griežtos saugumo taisyklės:
         speciesRoutesMap.get(sp).add(rt);
       }
     }
-    const resolveFallbackRoute = (sp) => {
+    const resolveFallbackRoutes = (sp) => {
       const spSet = speciesRoutesMap.get(sp);
-      if (spSet && spSet.size === 1) return [...spSet][0];
-      if (!spSet && rawRoutes.length === 1) return rawRoutes[0];
-      return "";
+      if (spSet && spSet.size > 0) return [...spSet];
+      if (rawRoutes.length > 0) return rawRoutes;
+      return [""];
     };
     const mapped = [];
     for (const item of list) {
       if (!item || typeof item !== "object") continue;
       const species = canonicalSpeciesName(item.species || "Galvijas");
-      const route = normSpaces(item.route || "") || resolveFallbackRoute(species);
+      const explicitRoute = normSpaces(item.route || "");
+      const targetRoutes = explicitRoute ? [explicitRoute] : resolveFallbackRoutes(species);
       const production = normSpaces(item.production || "");
       if (!production) continue;
       const noteText = normSpaces(item.note || "");
@@ -403,25 +404,27 @@ Griežtos saugumo taisyklės:
       const condition = normSpaces(item.condition || "");
       const quote = normSpaces(item.quote || "").slice(0, 400);
       const pageNum = Number(item.page);
-      const row = {
-        species,
-        route,
-        production,
-        duration: safeDuration,
-        unit,
-        source: "manual",
-        sourceReference: "DI nuskaitymas iš PDF / lapelio",
-        registryStatus: status,
-        registryNote: prohibited
-          ? (noteText || "Tikrinti: apraše minimas draudimas (ne nulis!)")
-          : status === "unknown" && numberOk && !unitExplicit
-            ? (noteText || "Nenurodytas matavimo vienetas – tikrinti PDF")
-            : (noteText || "Nuskaityta iš PDF – patikrink")
-      };
-      if (condition) { row.condition = condition; row.needsConfirmation = true; }
-      if (quote) row.quote = quote;
-      if (Number.isInteger(pageNum) && pageNum > 0) row.page = pageNum;
-      mapped.push(row);
+      for (const route of targetRoutes) {
+        const row = {
+          species,
+          route,
+          production,
+          duration: safeDuration,
+          unit,
+          source: "manual",
+          sourceReference: "DI nuskaitymas iš PDF / lapelio",
+          registryStatus: status,
+          registryNote: prohibited
+            ? (noteText || "Tikrinti: apraše minimas draudimas (ne nulis!)")
+            : status === "unknown" && numberOk && !unitExplicit
+              ? (noteText || "Nenurodytas matavimo vienetas – tikrinti PDF")
+              : (noteText || (!explicitRoute && targetRoutes.length > 1 ? "Priskirta visiems rūšies leidimo būdams – patikrink" : "Nuskaityta iš PDF – patikrink"))
+        };
+        if (condition) { row.condition = condition; row.needsConfirmation = true; }
+        if (quote) row.quote = quote;
+        if (Number.isInteger(pageNum) && pageNum > 0) row.page = pageNum;
+        mapped.push(row);
+      }
     }
     const cattleRows = mapped.filter((r) => isCattleSpecies(r.species));
     const withdrawalDraft = cattleOnly && cattleRows.length ? cattleRows : mapped;

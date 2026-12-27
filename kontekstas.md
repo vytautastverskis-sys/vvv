@@ -598,3 +598,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Pakeista: js/catalog-withdrawal-assist.js (AI_FULL_LEAFLET_PROMPT 7 taisyklėje nurodyta, kad rules[].route negali būti tuščias – jei išlaukų skyriuje neminimas, imti iš tos pačios rūšies dosing_rules/routes; parseAiFullLeafletJson pridėtas atsarginis būdo paėmimas tik kai tai rūšiai yra vienas vienareikšmis būdas; jei keli būdai – nespėliojama), tests/ai-replaces-local-draft.test.cjs (pridėtas testas).
 - Testai: node --check OK; 43/43 vietiniai .cjs testai PASS.
 - Nepatikrinta: tikras DI skaitymas su PDF po šio pataisymo, naršyklė, CI.
+
+## 2026-12-27 – Kelių leidimo būdų išskleidimas + patvirtintų išlaukų 4-as kompaktiškas sąrašas ir kompaktiškesnės redagavimo lentelės (šaka work/di-pakeicia-vietini-20261227)
+- Pakeista:
+  - js/catalog-withdrawal-assist.js: AI_FULL_LEAFLET_PROMPT 7 taisyklė ir parseAiFullLeafletJson dabar priskiria bendrą rūšies išlauką (kai būdas išlaukų skyriuje neatskirtas) visiems tos rūšies leidimo būdams iš dosing_rules / routes kaip atskiras eilutes; jei išlauka skiriasi pagal būdą, kiekvienas būdas gauna tik savo išlauką.
+  - js/medicine-ledgers.js: išsaugotos išlaukos rodomos kaip kompaktiškas 4-as suvestinės blokas (stiliaus kaip 3 lygis: „Patvirtintos išlaukos (N)“, eilutės „Rūšis • Būdas • Mėsa: X • Pienas: Y“) su mygtuku „Keisti išlaukas“, kuris vėl atidaro redagavimo lenteles; po išsaugojimo vėl susiskleidžia. Pačios redagavimo lentelės padarytos daug kompaktiškesnės (trumpesnės antraštės, skaičius ir vienetas vienoje eilutėje, mažesni tarpai).
+  - tests/ai-replaces-local-draft.test.cjs: atnaujintas testas kelių leidimo būdų išskleidimui.
+- Testai: node --check js/*.js OK; 43/43 vietiniai .cjs testai PASS.
+- Nepatikrinta: tikras DI skaitymas su PDF, naršyklės vaizdas, CI.
