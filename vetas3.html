@@ -98,6 +98,7 @@
     <section class="card" id="paraiskos-section">
       <h2>VVAIS veterinarinių vaistų paraiškos (B1-200 / B1-119) <span class="mut" id="paraiska-count"></span></h2>
       <p class="mut" style="margin-top:0">Paraiškos įkėlimas <b>neprideda</b> vaistų į sandėlį – sandėlis užpajamuojamas tik vieną kartą iš tiekėjo sąskaitos. PDF skaitomas vietiniu naršyklės OCR (be išorinio DI). Galiojimo trukmė (5 ar 10 d.) skaitoma iš paraiškos teksto ir niekada nespėjama.</p>
+      <p class="mut" style="margin-top:0">Įkeltas PDF ar nuotrauka skirta tik nuskaityti ir peržiūrėti. Originalus failas neišsaugomas.</p>
       <div class="row" style="margin-bottom:8px;flex-wrap:wrap;">
         <label class="btn" for="paraiska-file">Įkelti VVAIS paraišką (PDF / nuotrauka)</label>
         <input id="paraiska-file" type="file" accept=".pdf,application/pdf,image/*">
@@ -115,11 +116,6 @@
       </details>
       <div id="paraiska-msg" class="mut" style="margin-bottom:8px;"></div>
       <div id="paraiska-review" class="hidden" style="padding:10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;margin-bottom:10px;"></div>
-      <div class="row" style="margin-bottom:8px;flex-wrap:wrap;align-items:end">
-        <label>Nuo <input id="paraiska-export-from" type="date"></label>
-        <label>Iki <input id="paraiska-export-to" type="date"></label>
-        <button type="button" class="sec" id="paraiska-export-range">Atsisiųsti paraiškų originalus (.zip)</button>
-      </div>
       <div class="tw" style="max-height:320px"><table id="paraiska-table"></table></div>
       <p class="mut" id="paraiska-empty">Įkeltų VVAIS paraiškų dar nėra.</p>
     </section>
@@ -828,7 +824,7 @@
 
 <script src="js/app-core.js?v=20261227-vvais1"></script>
 <script src="js/animals.js?v=20261224q"></script>
-<script src="js/paraiskos.js?v=20261227-files1"></script>
+<script src="js/paraiskos.js?v=20261227-no-files1"></script>
 <script src="js/invoices.js?v=20261227-vvais1"></script>
 <script src="js/preparation-documents.js"></script>
 <script src="js/preparation-descriptions.js?v=20261226-vmvt2"></script>
