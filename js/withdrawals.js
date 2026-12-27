@@ -83,12 +83,20 @@ function matchingWithdrawalRules(card, species, route){
       sourceReference: String(rule.sourceReference || ""),
       registryNote: String(rule.registryNote || ""),
       registryStatus: String(rule.registryStatus || ""),
-      sourceVersion: String(rule.sourceVersion || "")
+      sourceVersion: String(rule.sourceVersion || ""),
+      ...(rule.condition ? { condition: String(rule.condition) } : {}),
+      ...(rule.needsConfirmation ? { needsConfirmation: true } : {}),
+      ...(rule.conditionConfirmed ? { conditionConfirmed: true } : {}),
+      ...(rule.quote ? { quote: String(rule.quote) } : {}),
+      ...(rule.page ? { page: Number(rule.page) } : {})
     }));
 }
 
 function hasKnownWithdrawalDuration(rule){
   if(!rule || rule.duration===null || rule.duration===undefined) return false;
+  if(rule.registryStatus==="prohibited") return false;
+  // A conditional AI-extracted rule applies only after the doctor confirmed the condition.
+  if(rule.needsConfirmation && !rule.conditionConfirmed) return false;
   if(typeof rule.duration==="string"&&!rule.duration.trim()) return false;
   const duration=Number(rule.duration);
   return Number.isFinite(duration)&&duration>=0;

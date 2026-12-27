@@ -578,3 +578,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Saugojimo formatas ir gydymo logika (`withdrawals.js`, `medicine-ledgers.js`, `treatments.js`) nekeisti: nauji laukai kol kas tik juodraštyje, išsaugant kortelę dar nepersikelia.
 - Testai: `node --check js/*.js` OK; 41/41 vietinių `.cjs` testų PASS (be gyvų ir naršyklės testų).
 - Toliau: B etapas – rodyti būseną / sąlygą / citatą peržiūros lentelėje, išsaugoti juos kortelėje ir leisti patvirtinti; tik tada gydymas gali naudoti `condition` turinčias taisykles.
+
+## 2026-12-27 – DI išlaukų struktūra, B etapas (šaka work/di-islauku-struktura-20261227)
+- Pakeista: js/withdrawals.js, js/treatments.js (perduodami condition/quote/page/needsConfirmation/conditionConfirmed; draudžiama arba nepatvirtinta sąlyginė išlauka niekada netaikoma gydyme), js/medicine-ledgers.js (DI eilutės į kortelę su šiais laukais; kortelėje rodoma „DRAUDŽIAMA“, sąlyga, citata su puslapiu, žymimasis langelis „Sąlyga patikrinta“), nauja tests/withdrawal-conditions.test.cjs.
+- Testai: node --check OK; visi vietiniai .cjs testai PASS (42).
+- Nepatikrinta: tikras DI skaitymas su PDF, naršyklės vaizdas, CI.
+- Kitas žingsnis: 2 (DI pasiūlymai pakeičia vietinio skaitytuvo eilutes) ir 3 (dozavimo taisyklės į gydymo juodraštį). Į main nesujungta.

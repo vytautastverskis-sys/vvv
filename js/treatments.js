@@ -817,7 +817,12 @@ $("t-to-review").onclick = () => {
         sourceReference:String(rule.sourceReference||""),
         registryNote:String(rule.registryNote||""),
         registryStatus:String(rule.registryStatus||""),
-        sourceVersion:String(rule.sourceVersion||"")
+        sourceVersion:String(rule.sourceVersion||""),
+        ...(rule.condition?{condition:String(rule.condition)}:{}),
+        ...(rule.needsConfirmation?{needsConfirmation:true}:{}),
+        ...(rule.conditionConfirmed?{conditionConfirmed:true}:{}),
+        ...(rule.quote?{quote:String(rule.quote)}:{}),
+        ...(rule.page?{page:Number(rule.page)}:{})
       };
       const signature=[nextRule.species,nextRule.route,nextRule.production].map(normalizeWithdrawalMatch).join("|");
       if(withdrawalRules.some(item=>[item.species,item.route,item.production].map(normalizeWithdrawalMatch).join("|")===signature)){

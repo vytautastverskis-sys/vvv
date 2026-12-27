@@ -245,6 +245,41 @@ window.medCardCattleFilter = {
   }
 };
 
+function ruleInfoNode(rule){
+  if(!rule) return null;
+  const prohibited = rule.registryStatus === "prohibited";
+  if(!prohibited && !rule.condition && !rule.quote) return null;
+  const wrap = el("div");
+  wrap.style.cssText = "font-size:.8rem;margin-top:4px;";
+  if(prohibited){
+    const b = el("b", "DRAUDŽIAMA (ne 0!) – išlauka netaikoma");
+    b.style.color = "#b91c1c";
+    wrap.appendChild(b);
+  }
+  if(rule.condition){
+    const c = el("div", "Sąlyga: " + rule.condition);
+    wrap.appendChild(c);
+    if(rule.source !== "registry"){
+      const lbl = el("label"); lbl.style.cssText = "display:flex;gap:5px;align-items:center;margin:3px 0 0;";
+      const cb = el("input"); cb.type = "checkbox"; cb.checked = !!rule.conditionConfirmed;
+      cb.onchange = () => {
+        rule.conditionConfirmed = cb.checked;
+        rule.conditionConfirmedAt = cb.checked ? new Date().toISOString() : "";
+        medicineCardDirty = true;
+      };
+      lbl.appendChild(cb);
+      lbl.appendChild(el("span", "Sąlyga patikrinta – galima taikyti gydyme"));
+      wrap.appendChild(lbl);
+    }
+  }
+  if(rule.quote){
+    const q = el("div", "„" + rule.quote + "“" + (rule.page ? " (p. " + rule.page + ")" : ""), "mut");
+    q.style.fontStyle = "italic";
+    wrap.appendChild(q);
+  }
+  return wrap;
+}
+
 function renderMedicineCardRules(){
   const box=$("med-card-rules"); box.textContent="";
   if(!medicineCardRules.length){
@@ -387,6 +422,8 @@ function renderMedicineCardRules(){
         note.style.cssText = "font-size:.8rem;margin-top:4px;";
         col.appendChild(note);
       }
+      const infoNode = ruleInfoNode(activeRule);
+      if(infoNode) col.appendChild(infoNode);
       return col;
     };
 
@@ -428,6 +465,7 @@ function renderMedicineCardRules(){
           rRow.appendChild(rm);
         }
         extraWrap.appendChild(rRow);
+        const infoN = ruleInfoNode(rule); if(infoN) extraWrap.appendChild(infoN);
       });
       cardWrap.appendChild(extraWrap);
     }
@@ -832,6 +870,14 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
     if(s === "") return "nežinoma";
     return s + (unit === "hours" ? " val." : " par.");
   };
+  const extraFields = d => {
+    const out = {};
+    if(d.registryStatus === "prohibited") out.registryStatus = "prohibited";
+    if(d.condition){ out.condition = String(d.condition); out.needsConfirmation = true; }
+    if(d.quote) out.quote = String(d.quote);
+    if(d.page) out.page = d.page;
+    return out;
+  };
   let added = 0, updated = 0;
   const diffs = [];
   for(const d of draftRules){
@@ -842,11 +888,12 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
     if(existing){
       const curDur = existing.duration === null || existing.duration === undefined ? "" : String(existing.duration).trim();
       const curUnit = existing.unit === "hours" ? "hours" : "days";
-      if(existing.source !== "registry" && curDur === "" && nextDur !== ""){
+      if(existing.source !== "registry" && curDur === "" && (nextDur !== "" || d.registryStatus === "prohibited")){
         existing.duration = nextDur;
         existing.unit = nextUnit;
         existing.sourceReference = d.sourceReference || existing.sourceReference || "";
         existing.registryNote = d.registryNote || existing.registryNote || "";
+        Object.assign(existing, extraFields(d));
         updated++;
       } else if(curDur !== "" && (curDur !== nextDur || (nextDur !== "" && curUnit !== nextUnit))){
         diffs.push(`${existing.species || d.species} (${existing.route || d.route}, ${existing.production || d.production}): sena ${fmtVal(curDur, curUnit)} → nauja ${fmtVal(nextDur, nextUnit)}`);

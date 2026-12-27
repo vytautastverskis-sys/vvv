@@ -1,0 +1,16 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const src = fs.readFileSync(path.join(__dirname, "..", "js", "withdrawals.js"), "utf8");
+const m = src.match(/function hasKnownWithdrawalDuration\(rule\)\{[\s\S]*?\n\}/);
+assert.ok(m, "hasKnownWithdrawalDuration rastas");
+const ctx = {}; vm.createContext(ctx); vm.runInContext(m[0] + ";this.f=hasKnownWithdrawalDuration;", ctx);
+const f = ctx.f;
+assert.equal(f({ duration: "7", unit: "days" }), true);
+assert.equal(f({ duration: "0", unit: "days" }), true, "aiškus 0 lieka 0");
+assert.equal(f({ duration: "", unit: "days" }), false, "nežinoma != 0");
+assert.equal(f({ duration: "0", registryStatus: "prohibited" }), false, "draudimas != 0");
+assert.equal(f({ duration: "5", needsConfirmation: true, condition: "x" }), false, "nepatvirtinta sąlyga");
+assert.equal(f({ duration: "5", needsConfirmation: true, conditionConfirmed: true }), true);
+console.log("PASS withdrawal-conditions");
