@@ -19,7 +19,7 @@
     }
     return data;
   }
-  function mount(container,{record,isCurrent,onImport,autoList=false,autoFirst=false}){
+  function mount(container,{record,isCurrent,onImport,onReview,onSave,autoList=false,autoFirst=false}){
     const doc=container.ownerDocument;
     const node=(tag,text)=>{const e=doc.createElement(tag);if(text)e.textContent=text;return e;};
     const panel=node("details");panel.style.margin="8px 0";panel.dataset.emaDocuments="";
@@ -73,13 +73,36 @@
               const reader=node("button","Atitinka – skaityti vietiniu skaitytuvu");reader.type="button";reader.className="sec";preview.appendChild(reader);
               const ai=node("button","Atitinka – skaityti su DI");ai.type="button";ai.className="sec";preview.appendChild(ai);
               const info=node("p","Šaltinis: European Medicines Agency (EMA), Union Product Database. Patikrink originalų PDF ir preparato formą bei stiprumą.");info.className="mut";preview.appendChild(info);
+              const reviewActions = node("div");
+              preview.appendChild(reviewActions);
               const importSelected=async mode=>{
                 if(!active()||!root.confirm("Patvirtini, kad peržiūrėtas EMA lietuviškas PDF tiksliai atitinka „"+record.name+"“ ("+registration+")? PDF bus įrašytas privačiame R2; kortelės duomenis išsaugosi po peržiūros."))return;
                 reader.disabled=ai.disabled=true;search.disabled=true;
+                reviewActions.textContent = "";
+                info.textContent = mode === "ai" ? "Nuskaitoma su DI…" : "Nuskaitoma vietiniu skaitytuvu…";
                 try{
                   const file=new root.File([blob],"EMA-"+id+"-"+d.id+".pdf",{type:"application/pdf"});
                   const parsed=await onImport(file,{source:"EMA UPD",productId:id,documentId:d.id,registration:result.product.registration,documentDate:d.date||"",documentVersion:d.version||""},mode);
-                  if(active())info.textContent=parsed===false?"Skaitytuvas nerado laukų. Gali bandyti DI arba įvesti duomenis ranka.":"Peržiūrėk siūlomus laukus ir išsaugok preparato kortelę.";
+                  if (active()) {
+                    info.textContent = parsed === false ? "Skaitytuvas nerado laukų. Gali bandyti DI arba įvesti duomenis ranka." : "Nuskaityti duomenys paruošti. Patikrink laukus prieš išsaugodamas kortelę.";
+                    if (onReview) {
+                      const review = node("button", "Peržiūrėti kortelės laukus");
+                      review.type = "button";
+                      review.className = "sec";
+                      review.onclick = onReview;
+                      reviewActions.appendChild(review);
+                    }
+                    if (parsed !== false && onSave) {
+                      const save = node("button", "Išsaugoti preparato kortelę");
+                      save.type = "button";
+                      save.onclick = () => {
+                        if (!active()) return;
+                        const message = onSave();
+                        if (message) info.textContent = message;
+                      };
+                      reviewActions.appendChild(save);
+                    }
+                  }
                 }catch(e){if(active())info.textContent=e.message||"Nepavyko paruošti PDF.";}
                 finally{if(active()){reader.disabled=ai.disabled=false;search.disabled=false;}}
               };

@@ -1196,8 +1196,8 @@ Griežtos saugumo taisyklės:
       renderLeafletDataSummary(doc, summaryBox, card.leafletData, false);
     }
 
-    const runAiExtraction = async (blob, fileName, mediaType) => {
-      if(identityConflict||token!==renderSeq){setStatus("Kortelės tapatybė nepatvirtinta arba pasikeitė.","#b91c1c");return false;}
+    const runAiExtraction = async (blob, fileName, mediaType, isActive = () => token === renderSeq) => {
+      if(identityConflict||!isActive()){setStatus("Kortelės tapatybė nepatvirtinta arba pasikeitė.","#b91c1c");return false;}
       const hasGemini = Boolean(root.localStorage?.getItem(root.GEMINI_KEYSTORE || "vet_gemini_key_v1")) && typeof root.callGemini === "function";
       const hasClaude = Boolean(root.localStorage?.getItem(root.KEYSTORE || "vet_claude_key_v1")) && typeof root.callClaude === "function";
       if (!hasGemini && !hasClaude) {
@@ -1225,7 +1225,7 @@ Griežtos saugumo taisyklės:
           fileName,
           sourceMethod: hasGemini ? "gemini" : "claude"
         });
-        if(token!==renderSeq)return false;
+        if(!isActive())return false;
         if(identity&&leafletData?.registration_number&&root.vetEmaDocuments?.reg(leafletData.registration_number)!==identity.base){setStatus("PDF registracijos numeris nesutampa — informacija nepriskirta.","#b91c1c");return false;}
         if (leafletData) {
           renderLeafletDataSummary(doc, summaryBox, leafletData, true);
@@ -1341,47 +1341,89 @@ Griežtos saugumo taisyklės:
         !live?.registryId&&!live?.preparationDescription?.record&&String(live?.leafletData?.registration_number||"")===savedRegistration;
     };
     if (root.vetEmaDocuments && emaCurrent()) {
-      root.vetEmaDocuments.mount(panel, {
-        record: emaRecord, isCurrent: emaCurrent, autoList:true,
-        autoFirst:root.vetEmaReview?.takeAutoFirst?.(emaKey)||false,
+      const queued = root.vetEmaReview?.current?.() === emaKey;
+      const needsVmvtConfirmation = queued && (!card.leafletData || card.registryReview?.pending);
+      const reviewIsCurrent = () => emaCurrent() && (!queued || root.vetEmaReview?.current?.() === emaKey);
+      const mountEma = autoFirst => root.vetEmaDocuments.mount(panel, {
+        record: emaRecord,
+        isCurrent: reviewIsCurrent,
+        autoList: true,
+        autoFirst,
         onImport: async (file, source, mode="reader") => {
-          if (!emaCurrent() || String(recId) !== source.productId) throw Error("Kortelės tapatybė pasikeitė arba naudojamas bendras PDF. Nieko neįrašyta.");
+          if (!reviewIsCurrent() || String(recId) !== source.productId) throw Error("Kortelės tapatybė pasikeitė arba naudojamas bendras PDF. Nieko neįrašyta.");
           if (uploadBtn.disabled || aiFillBtn.disabled) throw Error("Palauk, kol baigsis kitas PDF veiksmas.");
           uploadBtn.disabled = aiFillBtn.disabled = true;
           try {
           setStatus("Įkeliamas patvirtintas EMA PDF į R2…");
           const uploaded = await uploadLeafletToR2(file);
           if (!uploaded?.hash) throw Error("R2 kopijos nepavyko išsaugoti. Kortelė nepakeista.");
-          if (!emaCurrent()) throw Error("Kortelė pasikeitė; PDF jai nepriskirtas.");
+          if (!reviewIsCurrent()) throw Error("Kortelė pasikeitė; PDF jai nepriskirtas.");
           const expected = Array.from(new Uint8Array(await root.crypto.subtle.digest("SHA-256", await file.arrayBuffer())), b=>b.toString(16).padStart(2,"0")).join("");
           if (uploaded.hash !== expected) throw Error("R2 PDF kontrolinė suma nesutampa.");
-          if (!emaCurrent()) throw Error("Kortelė pasikeitė; PDF jai nepriskirtas.");
+          if (!reviewIsCurrent()) throw Error("Kortelė pasikeitė; PDF jai nepriskirtas.");
           const entry = await saveLeafletPdf(recId, file);
-          if (!entry || entry.hash !== expected || !emaCurrent()) throw Error("Nepavyko paruošti vietinės PDF kopijos šiai kortelei.");
+          if (!entry || entry.hash !== expected || !reviewIsCurrent()) throw Error("Nepavyko paruošti vietinės PDF kopijos šiai kortelei.");
           const meta = {...uploaded, ...source};
-          root.stageCatalogPdfMeta(meta);
-          drawSavedLeaflet(entry, meta);
+          const stagePdf = () => {
+            root.stageCatalogPdfMeta(meta);
+            drawSavedLeaflet(entry, meta);
+          };
           if(mode==="ai"){
-            if(!(await runAiExtraction(entry.blob,entry.originalName||entry.name||file.name,"application/pdf")))throw Error("DI nuskaitymas nepavyko; gali rinktis vietinį skaitytuvą.");
+            if(!(await runAiExtraction(entry.blob,entry.originalName||entry.name||file.name,"application/pdf",reviewIsCurrent)))throw Error(statusLine.textContent || "DI nuskaitymas nepavyko. Gali rinktis vietinį skaitytuvą.");
+            if (!reviewIsCurrent()) throw Error("Perjungta kita kortelė.");
+            stagePdf();
             return true;
           }
           if(typeof root.prepExtractPdf==="function"){
             try{
               setStatus("EMA PDF išsaugotas. Nemokamai skaitomas tekstas vietoje…");
               const pdfText=await root.prepExtractPdf(file);
-              if(!emaCurrent())throw Error("Kortelė pasikeitė.");
+              if(!reviewIsCurrent())throw Error("Kortelė pasikeitė.");
               const {leafletData,withdrawalDraft}=parseLocalLeafletText(pdfText,{fileName:file.name});
               if(leafletData?.registration_number&&root.vetEmaDocuments.reg(leafletData.registration_number)!==root.vetEmaDocuments.reg(emaRecord.code))throw Error("PDF teksto registracijos numeris nesutampa.");
+              stagePdf();
               if(leafletData){renderLeafletDataSummary(doc,summaryBox,leafletData,true);root.stageCatalogLeafletData?.(leafletData);}
               if(withdrawalDraft.length)root.applyCatalogWithdrawalDraft?.(withdrawalDraft,"EMA PDF vietinis nuskaitymas");
               if(leafletData||withdrawalDraft.length){setStatus("EMA PDF nuskaitytas. Patikrink siūlomus laukus ir išsaugok kortelę; trūkstamus laukus galima pildyti su DI.","#1b6e32");return true;}
-            }catch(err){if(!emaCurrent())throw err;setStatus("PDF išsaugotas, bet vietinis nuskaitymas nepatvirtintas: "+(err?.message||"klaida"),"#975a16");return false;}
+            }catch(err){throw Error("Vietinis nuskaitymas nepavyko: "+(err?.message||"klaida"));}
           }
           setStatus("Vietinis skaitytuvas neparuošė laukų. Gali rinktis DI arba įvesti juos ranka.", "#975a16");
           return false;
           } finally { uploadBtn.disabled = aiFillBtn.disabled = false; }
+        },
+        onReview: () => {
+          summaryBox.scrollIntoView?.({ block: "start" });
+        },
+        onSave: () => {
+          if (!reviewIsCurrent()) return "Perjungta kita preparato kortelė.";
+          const save = doc.getElementById("med-card-save");
+          if (!save || save.disabled) return "Kortelės redagavimas užrakintas. Patikrink oficialaus registro aprašo būseną.";
+          save.click();
+          const error = doc.getElementById("med-card-msg")?.querySelector(".msg.err, .msg.warn");
+          return error?.textContent || "";
         }
       });
+      if (needsVmvtConfirmation) {
+        const review = doc.createElement("div");
+        review.className = "msg warn";
+        const details = doc.createElement("p");
+        details.textContent = ["VMVT: " + emaRecord.name, emaRecord.code, emaExactRow.form,
+          emaExactRow.atcvet ? "ATCvet " + emaExactRow.atcvet : "", emaExactRow.legal, emaExactRow.status].filter(Boolean).join(" • ");
+        review.appendChild(details);
+        const confirmVmvt = doc.createElement("button");
+        confirmVmvt.type = "button";
+        confirmVmvt.textContent = "Patvirtinti VMVT duomenis ir atidaryti EMA PDF";
+        confirmVmvt.onclick = () => {
+          if (!emaCurrent() || root.vetEmaReview?.current?.() !== emaKey) return;
+          confirmVmvt.disabled = true;
+          review.remove();
+          mountEma(root.vetEmaReview.takeAutoFirst(emaKey));
+        };
+        review.appendChild(confirmVmvt);
+        panel.appendChild(review);
+      } else {
+        mountEma(queued && root.vetEmaReview.takeAutoFirst(emaKey));
+      }
     }else if(root.vetEmaReview?.current?.()===emaKey){
       const notice=doc.createElement("p");notice.className="msg warn";
       notice.textContent="EMA PDF automatiškai negautas: trūksta vienareikšmio VMVT registracijos numerio ir ID arba šio vaisto prieiga netinka. Patikrink VMVT atitikmenį; prireikus šį vaistą eilėje praleisk.";

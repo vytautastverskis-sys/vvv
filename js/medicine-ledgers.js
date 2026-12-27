@@ -989,11 +989,12 @@ $("med-card-save").onclick=()=>{
   medicineCardDirty=false;
   syncMedCardClassificationInputs(card, null);
   syncMedCardOpenShelfInputs(card, null);
-  msg(box,"ok","Preparato kortelė išsaugota. Ankstesni gydymo įrašai nepakeisti.");
+  if (completedEmaStep) emaReviewKeys.shift();
   renderM();
+  msg(box,"ok","Preparato kortelė išsaugota.");
   if(typeof renderTreatMedRows==="function") renderTreatMedRows();
   if(completedEmaStep){
-    emaReviewKeys.shift();emaReviewDraw();
+    emaReviewDraw();
     if(emaReviewKeys.length)emaReviewOpen();
     else msg($("med-card-msg"),"ok","EMA PDF peržiūros eilė baigta.");
   }
