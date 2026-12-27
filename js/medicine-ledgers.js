@@ -805,13 +805,17 @@ $("med-card-save").onclick=()=>{
   if(typeof renderTreatMedRows==="function") renderTreatMedRows();
 };
 
+function expiredBatchSpecialHandling(batch,card){
+  const cl=typeof deriveClassification==="function"?deriveClassification(batch.kind,card):null;
+  return ["narkotinis","psichotropinis"].includes(batch.kind)||isBiocideKind(batch.kind)||
+    cl?.controlFlags?.narkotinis===true||cl?.controlFlags?.psichotropinis===true;
+}
 function renderM(){
   const db=loadM(), farms=loadA().farms;
   wirePrivateCostToggle("stock-cost-toggle",renderM);
   renderMedicineCards(db);
   const q=norm($("sq").value).toLowerCase(), kd=$("skind").value, zero=$("szero").checked, today=todayStr();
   const sOwn=$("sowner").value, jOwn=$("jowner").value, jdOwn=$("jdowner").value;
-  const soon=(()=>{const d=new Date();d.setDate(d.getDate()+90);return d.toISOString().slice(0,10);})();
 
   const allBatches = Object.values(db.batches).filter(b => !sOwn || (b.owner||VET_OWNER) === sOwn);
   renderPills("stabs", sTab, allBatches.filter(b=>zero||b.qty_left>0), id=>{ sTab=id; renderM(); });
@@ -823,10 +827,20 @@ function renderM(){
   if(expiredAlertBox){
     expiredAlertBox.textContent = "";
     if(ov){
-      const flagged = allBatches
-        .filter(b => b.qty_left > 0)
-        .map(b => ({ b, ev: ov.evaluateBatchStock(b, db.catalog[b.med_key], nowMs) }))
-        .filter(x => x.ev.unavailableQty > 0 || x.ev.integrityError);
+      const evaluated=allBatches.filter(b=>b.qty_left>0).map(b=>({b,ev:ov.evaluateBatchStock(b,db.catalog[b.med_key],nowMs)}));
+      const nearing=evaluated.filter(({ev})=>ev.mfgWarning&&ev.unopenedUsableQty>0).sort((a,b)=>a.ev.mfgDaysLeft-b.ev.mfgDaysLeft);
+      if(nearing.length){
+        const details=el("details");
+        details.style.cssText="margin-bottom:8px;padding:8px;border:1px solid #eab308;border-radius:6px;background:#fffbeb;";
+        details.appendChild(el("summary",`Baigiasi gamintojo galiojimas: ${nearing.length} part. (iki 14 d. – ${nearing.filter(x=>x.ev.mfgWarning==="urgent").length})`));
+        for(const {b,ev} of nearing){
+          const row=el("div",`${b.name} [ser. ${b.serial||"–"}] — ${fmtQ(ev.unopenedUsableQty)} ${b.unit} • ${b.expiry} • ${ev.mfgDaysLeft===0?"baigiasi šiandien":("liko "+ev.mfgDaysLeft+" d.")}`);
+          row.style.cssText=ev.mfgWarning==="urgent"?"color:#c2410c;font-weight:600;":"color:#854d0e;";
+          details.appendChild(row);
+        }
+        expiredAlertBox.appendChild(details);
+      }
+      const flagged = evaluated.filter(x => x.ev.unavailableQty > 0 || x.ev.integrityError);
       if(flagged.length){
         const warnBox = el("div", null, "msg err");
         warnBox.style.marginBottom = "8px";
@@ -853,11 +867,39 @@ function renderM(){
             $("stock-vials-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
           };
           rowDiv.appendChild(btn);
+          if(ev.mfgExpired && !ev.integrityError && !ev.invalidExpiry && !expiredBatchSpecialHandling(b,db.catalog[b.med_key])){
+            const writeOff=el("button","Nurašyti visą partiją","danger");
+            writeOff.type="button";
+            writeOff.onclick=()=>{
+              const live=loadM(),current=live.batches[b.id],card=live.catalog[current?.med_key];
+              if(!current){alert("Partija nerasta.");return;}
+              if(Number(current.qty_left)!==Number(b.qty_left)||current.expiry!==b.expiry||current.unit!==b.unit){alert("Partija pasikeitė. Atnaujink peržiūrą.");renderM();return;}
+              const actor=norm(localStorage.getItem(VETSTORE)||"");
+              if(!actor){alert("Pirmiausia nurodyk gydytoją programos nustatymuose.");return;}
+              if(!confirm(`Patvirtinti faktinį visos pasibaigusios partijos nurašymą: ${current.name}, serija ${current.serial||"–"}, ${fmtQ(current.qty_left)} ${current.unit}?`))return;
+              try{
+                const at=new Date().toISOString();
+                if(ov.laterStockMovement(live.movements,current.id,Date.parse(at),todayStr()))throw new Error("Yra vėlesnis partijos judėjimas.");
+                const mv=ov.disposeExpiredBatch(current,card,{actor,disposedAtIso:at,reservedQty:pendingNarcQty(current.id),specialHandling:expiredBatchSpecialHandling(current,card),uidFn:uid});
+                live.movements.push(mv);persist(STORE_M,live);
+              }catch(e){alert(e.message||"Nepavyko nurašyti partijos.");return;}
+              renderM();
+              if(typeof renderTreatMedRows==="function")renderTreatMedRows();
+            };
+            rowDiv.appendChild(writeOff);
+          }
           listDiv.appendChild(rowDiv);
         }
         warnBox.appendChild(listDiv);
         expiredAlertBox.appendChild(warnBox);
       }
+    }
+    const losses=db.movements.filter(m=>m.type==="nuostolis"&&(!sOwn||(m.owner||VET_OWNER)===sOwn)).slice().sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
+    if(losses.length){
+      const history=el("details");
+      history.appendChild(el("summary",`Nurašymo istorija (${losses.length})`));
+      for(const m of losses)history.appendChild(el("div",`${m.received_at||"–"} • ${m.name||"–"} [${m.serial||"–"}] • ${fmtQ(Math.abs(m.qty))} ${m.unit||""} • ${m.loss_reason||"–"} • ${m.vet||"–"}`,"mut"));
+      expiredAlertBox.appendChild(history);
     }
   }
 
@@ -876,6 +918,7 @@ function renderM(){
       const physText = ov
         ? ov.formatBatchStockCell(b, card, nowMs)
         : (typeof fmtStockWithPacks==="function"?fmtStockWithPacks(b.qty_left,b.unit,b.pack_size,b.pack_unit):fmtQ(b.qty_left));
+      const expiryText=b.expiry?(b.expiry+(ev?.mfgWarning?(ev.mfgDaysLeft===0?" • baigiasi šiandien":" • liko "+ev.mfgDaysLeft+" d."):"")):"be galiojimo";
       const freeUsable = ov ? ov.usableAvailableQty(b, card, nPending, nowMs) : availableQty(b);
       const freeText = ev && ev.unavailableQty > 0
         ? `${fmtQ(freeUsable)} (tvarkyt.: ${fmtQ(ev.unavailableQty)})`
@@ -883,12 +926,12 @@ function renderM(){
       const cost=privateCostsVisible?privateBatchUnitCost(db,b):null;
       const costCells=privateCostsVisible?[privateCostFmt(cost,true),privateCostFmt(cost===null||!(Number(b.pack_size)>0)||b.pack_unit!==b.unit?NaN:cost*Number(b.pack_size)),privateCostFmt(cost===null?NaN:cost*Number(b.qty_left))]:[];
       return {
-        cells:[ownerLabel(b.owner,farms),b.name,groupCell,statusCell,b.serial||"–",b.manufacture_date||"–",b.expiry||"be galiojimo",physText,fmtQ(pendingNarcQty(b.id, nPending)),freeText,b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:""),...costCells],
+        cells:[ownerLabel(b.owner,farms),b.name,groupCell,statusCell,b.serial||"–",b.manufacture_date||"–",expiryText,physText,fmtQ(pendingNarcQty(b.id, nPending)),freeText,b.unit,(b.pack_size?b.pack_size+" "+b.pack_unit:""),...costCells],
         exp:b.expiry,
         ev
       };
     }),
-    r=>({cls:(r.ev?.mfgExpired||r.ev?.unavailableQty>0||r.ev?.integrityError||(r.exp&&r.exp<today))?"bad":((r.ev?.openUsableVials?.some(v=>v.expiringSoon)||(r.exp&&r.exp<soon))?"warn":"")}));
+    r=>({cls:(r.ev?.mfgExpired||r.ev?.unavailableQty>0||r.ev?.integrityError||(r.exp&&r.exp<today))?"bad":((r.ev?.openUsableVials?.some(v=>v.expiringSoon)||r.ev?.mfgWarning)?"warn":"")}));
 
   if(privateCostsVisible){
     for(const row of $("stock").querySelectorAll("tr")){for(const cell of Array.from(row.children).slice(-3))cell.classList.add("private-cost");}
@@ -896,6 +939,9 @@ function renderM(){
   // Atverti tą patį bendrą preparato aprašą bei praimtų flakonų skydelį iš konkrečios partijos.
   Array.from($("stock").querySelectorAll("tbody tr")).forEach((row,index)=>{
     const batch=bs[index], ev=bsEvals[index], medKey=batch?.med_key||key(batch?.name||"");
+    if(ev?.mfgWarning && batch.qty_left>0 && row.cells[6] && !row.classList.contains("bad")){
+      row.cells[6].style.cssText=ev.mfgWarning==="urgent"?"color:#c2410c;background:#ffedd5;font-weight:700;":"color:#854d0e;background:#fef9c3;font-weight:600;";
+    }
     if(prepEligible(db,medKey)){
       const button=el("button","Aprašas","sec"); button.type="button";
       button.style.marginLeft="6px"; button.style.padding="3px 8px";
