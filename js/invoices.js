@@ -223,6 +223,16 @@ function invoiceStrengthConflict(left,right){
   const a=invoiceStrengths(left),b=invoiceStrengths(right);
   return a.length>0&&b.length>0&&a.join("|")!==b.join("|");
 }
+// A confirmed registry match identifies a veterinary product, not merely a
+// medicine used by a veterinarian. Preserve receipt-time data, not a live card.
+function invoiceNarcProduct(line){
+  if(line.kind!=="narkotinis")return null;
+  const row=line._registry?.row;
+  const verified=!!(row?.id&&invoiceRegBase(row.code));
+  const name=norm(verified?row.name:line.name);
+  return {name,form:verified?norm(row.form):"",strength:invoiceStrengths(name).join(" "),
+    origin:verified?"VET":"",registryId:verified?String(row.id):"",regNumber:verified?String(row.code):""};
+}
 function invoiceRegAlias(line,supplierId){
   return JSON.stringify([supplierId||"",norm(line.code),norm(line.name).toLowerCase(),String(line.pack_size??""),norm(line.pack_unit).toLowerCase()]);
 }
@@ -670,10 +680,11 @@ $("commit").onclick = ()=>{
     const target=L._registry?invoiceRegTarget(db,L._registry.row,L):{key:nk(L.name)};
     if(target.error){msg($("invchecks"),"err",target.error);return;}
     const mk=target.key,q=num(L.qty),pkSignature=[String(L.pack_size||""),norm(L.pack_unit).toLowerCase(),norm(L.unit).toLowerCase()].join("|"),baseBk=[owner,mk,key(L.serial),L.expiry||""].join("|");
-    const individual=L.unit==="vnt";
-    let bk=baseBk+"|pack|"+pkSignature+(individual?"|individual":"");
+    const individual=L.unit==="vnt",accountingProduct=invoiceNarcProduct(L);
+    const accountingSuffix=accountingProduct?"|accounting|"+encodeURIComponent(JSON.stringify(accountingProduct)):"";
+    let bk=baseBk+"|pack|"+pkSignature+(individual?"|individual":"")+accountingSuffix;
     let b=db.batches[bk];
-    if(!individual&&!b){ const legacy=db.batches[baseBk]; if(legacy&&String(legacy.pack_size||"")===String(L.pack_size||"")&&norm(legacy.pack_unit).toLowerCase()===norm(L.pack_unit).toLowerCase()&&norm(legacy.unit).toLowerCase()===norm(L.unit).toLowerCase()){bk=baseBk;b=legacy;} }
+    if(!individual&&!b&&!accountingProduct){ const legacy=db.batches[baseBk]; if(legacy&&String(legacy.pack_size||"")===String(L.pack_size||"")&&norm(legacy.pack_unit).toLowerCase()===norm(L.pack_unit).toLowerCase()&&norm(legacy.unit).toLowerCase()===norm(L.unit).toLowerCase()){bk=baseBk;b=legacy;} }
     if(b && L.manufacture_date && b.manufacture_date && b.manufacture_date!==L.manufacture_date){
       bk=bk+"|"+L.manufacture_date;
       b=db.batches[bk];
@@ -693,8 +704,8 @@ $("commit").onclick = ()=>{
       updated_at:existingCard.updated_at||now
     };
     if(b){ if(!b.manufacture_date&&L.manufacture_date)b.manufacture_date=L.manufacture_date; b.qty_left=Math.round((b.qty_left+q)*1000)/1000; b.qty_received=Math.round((b.qty_received+q)*1000)/1000; mb++; }
-    else{ db.batches[bk]=b={id:bk,owner,med_key:mk,name:db.catalog[mk].name,code:L.code,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",unit:L.unit,pack_size:L.pack_size,pack_unit:L.pack_unit,stock_pack_mode:individual?"individual":"measured",container_size:L.container_size||null,container_unit:L.container_unit||"",qty_received:q,qty_left:q,created_at:now}; nb++; }
-    db.movements.push({id:uid(),at:now,type:"užpajamavimas",owner,received_at:draft.received_at,batch:bk,med_key:mk,name:db.catalog[mk].name,invoice_name:L.name,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",qty:q,unit:L.unit,
+    else{ db.batches[bk]=b={id:bk,owner,med_key:mk,...(accountingProduct?{accountingProduct}:{}),name:db.catalog[mk].name,code:L.code,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",unit:L.unit,pack_size:L.pack_size,pack_unit:L.pack_unit,stock_pack_mode:individual?"individual":"measured",container_size:L.container_size||null,container_unit:L.container_unit||"",qty_received:q,qty_left:q,created_at:now}; nb++; }
+    db.movements.push({id:uid(),at:now,type:"užpajamavimas",owner,received_at:draft.received_at,batch:bk,med_key:mk,...(accountingProduct?{accountingProduct}:{}),name:db.catalog[mk].name,invoice_name:L.name,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",qty:q,unit:L.unit,
       unit_price:Number.isFinite(num(L.unit_price))?num(L.unit_price):null,line_net:Number.isFinite(num(L.line_net))?num(L.line_net):null,
        invoice_original:L.invoice_original,invoice_qty:num(L.invoice_qty),invoice_unit:L.invoice_unit,invoice_unit_price:Number.isFinite(num(L.invoice_unit_price))?num(L.invoice_unit_price):null,stock_factor:num(L.stock_factor),container_size:L.container_size||null,container_unit:L.container_unit||"",invoice:{supplier:draft.supplier,supplier_id:draft.supplier_id,supplier_code:draft.supplier_code,number:draft.number,date:draft.invoice_date},source:"sąskaita: "+draft.fileName});
   }
@@ -719,6 +730,7 @@ $("commit").onclick = ()=>{
     $("invmsgs").appendChild(button);
   }
 };
+
 
 
 
