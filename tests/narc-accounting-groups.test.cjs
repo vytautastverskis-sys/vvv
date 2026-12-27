@@ -28,3 +28,22 @@ for(const [id,expected] of [["a",90],["b",3],["c",45],["d",73]]){
  assert.equal(vm.runInContext("getNarcEntries("+JSON.stringify(identity.id)+")",ctx).at(-1).balance,expected);
 }
 console.log("PASS: same card key with different units, recorded strengths/names and known forms keeps separate balances, including corrections and losses.");
+const invoice=fs.readFileSync("js/invoices.js","utf8");
+const invoiceCtx=vm.createContext({norm:v=>String(v||"").trim()});
+vm.runInContext(invoice.slice(invoice.indexOf("function invoiceRegBase"),invoice.indexOf("function invoiceRegAlias")),invoiceCtx);
+const product=vm.runInContext('invoiceNarcProduct({kind:"narkotinis",name:"Test 10mg/ml",_registry:{row:{id:"reg1",code:"LT/2/02/1234",name:"Test 10 mg/ml",form:"Injekcinis tirpalas"}}})',invoiceCtx);
+assert.equal(product.origin,"VET");assert.equal(product.strength,"10mg/ml");
+const unknown=vm.runInContext('invoiceNarcProduct({kind:"narkotinis",name:"Test 10mg/ml"})',invoiceCtx);
+assert.equal(unknown.origin,"");assert.equal(unknown.form,"");
+assert.equal(vm.runInContext('invoiceNarcProduct({kind:"receptinis",name:"Test"})',invoiceCtx),null);
+db.batches.a.accountingProduct=product;
+db.catalog[mk]={name:"Changed name 20 mg/ml",registryForm:"Changed form"};
+const snapBefore=vm.runInContext('narcAccountingIdentity(loadM(),loadM().batches.a)',ctx);
+db.catalog[mk].registryForm="Changed again";
+const snapAfter=vm.runInContext('narcAccountingIdentity(loadM(),loadM().batches.a)',ctx);
+assert.equal(snapBefore.id,snapAfter.id);assert.equal(snapAfter.form,"Injekcinis tirpalas");assert.equal(snapAfter.origin,"VET");
+const updatedEvents=vm.runInContext("getNarcEntries()",ctx);
+assert.equal(updatedEvents.filter(e=>e.accounting_id===snapAfter.id).at(-1).balance,90);
+assert.match(invoice,/else\{ db\.batches\[bk\]=b=\{id:bk,owner,med_key:mk,\.\.\.\(accountingProduct\?\{accountingProduct\}:\{\}\)/);
+assert.match(invoice,/batch:bk,med_key:mk,\.\.\.\(accountingProduct\?\{accountingProduct\}:\{\}\)/);
+console.log("PASS: confirmed VMVT identity is retained at receipt and later card edits cannot change the new batch's account group or VET marking. Manual origin stays unknown.");
