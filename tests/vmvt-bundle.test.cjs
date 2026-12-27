@@ -163,11 +163,11 @@ function createFakeIndexedDB() {
   assert.equal(dlRes2.pdfsDownloaded, 0);
   assert.equal(dlRes2.skipped, 2);
 
-  // 4. HTML wiring check
+  // 4. The retired bundle controls must stay out of the application.
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
-  assert.ok(html.includes('id="vmvt-bundle-upload-btn"'));
-  assert.ok(html.includes('id="vmvt-bundle-download-btn"'));
-  assert.ok(html.includes('src="js/vmvt-bundle.js"'));
+  assert.ok(!html.includes('id="vmvt-bundle-upload-btn"'));
+  assert.ok(!html.includes('id="vmvt-bundle-download-btn"'));
+  assert.ok(!html.includes('src="js/vmvt-bundle.js"'));
 
   console.log("PASS: VMVT ZIP bundle import saves locally, uploads cards/PDFs/index to private R2, downloads cleanly to second device, and skips cached items.");
 })().catch(err => {
