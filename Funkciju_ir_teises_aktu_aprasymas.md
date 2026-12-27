@@ -291,3 +291,14 @@ Pastabos: kiekiai nurodomi **išorinėmis pakuotėmis**, jei jų nėra – vidin
 Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos galiojimas laikomas **10 kalendorinių dienų** (naudotojo nurodymas). 5 d. variantas (tikėtina antimikrobiniams) – nepatikrinta ir neįgyvendinta; dienų skaičiavimo taisyklė – nepatikrinta.
 
 **Patikslinimas (naudotojas, 2026-12-27):** galiojimo laikas (10 ar 5 kalendorinės dienos) **nurodomas pačioje įkeliamoje paraiškoje**. Todėl importuojant paraišką laukas „galioja“ imamas iš dokumento, o ne spėjamas pagal taisyklę; jei dokumente nenurodyta – prašyti patvirtinti ranka (numatytoji reikšmė nenaudojama). Ankstesnis „kol kas 10 d.“ pakeistas šiuo patikslinimu. Dienų skaičiavimo taisyklė (nuo kurios dienos) – nepatikrinta.
+
+### 2026-12-27 — Metinės antimikrobinių ataskaitos 1 etapas (šaka `annual-report-2027-stage1`, dar nepublikuota)
+- Atnaujinti `js/annual-report.js` ir `vetas3.html` pagal VMVT B1-457 46–48 p. ir 6 priedą:
+  - eilutės skaidomos pagal preparatą / reg. Nr., pakuotės dydį, gyvūno rūšį, kategoriją ir vystymosi etapą, mato vienetą ir sandėlį;
+  - įdiegta B1-457 48.1 (galvijai: pieniniai / mėsiniai / < 1 m., kiaulės, vištos, kalakutai), 48.2 (2026–2028 m.: antys/žąsys, avys, ožkos, pelekinės žuvys, arklinių šeimos gyvūnai, maistiniai triušiai) ir 48.3 (nuo 2029 m.: šunys, katės, kailiniai) klasifikacija; nenurodytos kategorijos nespėjamos tyliai, o pažymimos įspėjimu;
+  - atskirti 3 st. („Gydymui paskirtas kiekis“ pagal receptą) ir 4 st. („Gydymui sunaudotas kiekis“, įskaitant tęstiniam gydymui perduotą kiekį, apskaitytą vaistų žurnale);
+  - 6 st. ima nesutrumpintą antimikrobinės medžiagos pavadinimą iš lapelio / registro / kortelės;
+  - pridėtas vietinis `.xlsx` (OOXML) eksportas be išorinių bibliotekų (lapai `6_priedas_ataskaita` ir `Diagnostika_isigijimai`), sandėlio filtras ir 2029 m. rūšių perjungiklis;
+  - ištaisytas el. pašto adresas pagal B1-457 46 p. (`vaistuataskaitos@vmvt.lt`).
+- **Dar neįgyvendinta (2 etapas):** gyvūno kategorijos (pieniniai/mėsiniai ir kt.) ir paskyrimo būdo pasirinkimas gydymo įvedimo formoje; paslaugų teikėjo rekvizitai (įmonės/asmens kodas, tel. Nr.) nustatymuose; sutikrinimas su oficialiu VMVT `.xlsx` šablonu (nepatikrinta).
+- **Testai:** `tests/annual-report.test.cjs` PASS, `tests/drug-classification.test.cjs` PASS, sugeneruoto `.xlsx` ZIP/CRC ir XML patikra (7 failai) OK; visa testų rinktinė: 32/37 PASS (tie patys 5 iš anksto neveikiantys aplinkos/seni testai).

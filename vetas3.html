@@ -624,12 +624,17 @@
     </section>
 
     <section class="card" id="annual-report-card">
-      <h2>Metinė antimikrobinių vaistų ataskaita (VMVT B1-457, 6 priedas) – juodraštis</h2>
-      <p class="mut" style="margin-top:0">Paruošiamoji suvestinė pagal esamus duomenis (rūšis „antibiotikas“). Prieš teikiant iki vasario 1 d. el. paštu <b>vaistuataskaitos@vmvt.lt</b>, būtina sutikrinti su oficialia Excel (<code>.xlsx</code>) forma iš <b>vmvt.lrv.lt</b>.</p>
+      <h2>Metinė antimikrobinių vaistų ataskaita (VMVT B1-457, 6 priedas)</h2>
+      <p class="mut" style="margin-top:0">Eilutės skaidomos pagal preparatą / reg. Nr., pakuotės dydį, gyvūno rūšį, kategoriją ir vystymosi etapą (48.1–48.3 p., įsk. 2026–2028 m. privalomas rūšis). Teikiama iki kiekvienų metų <b>vasario 1 d.</b> Excel (<code>.xlsx</code>) formatu el. paštu <b>vaistuataskaitos@vmvt.lt</b>. Prieš siunčiant patikrinkite antraštės rekvizitus ir oficialų šabloną (jei VMVT paskelbė naują).</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
         <label class="mut">Ataskaitiniai metai: <input type="number" id="ar-year" min="2020" max="2100" style="width:90px"></label>
+        <label class="mut">Sandėlis: <select id="ar-scope" style="min-width:190px"><option value="all">Visi sandėliai (peržiūrai)</option></select></label>
+        <label class="mut" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="ar-include-future"> Įtraukti ir 2029 m. rūšis (šunys, katės, kailiniai)</label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
         <button type="button" id="ar-gen">Paruošti suvestinę</button>
-        <button type="button" class="sec" id="ar-csv">Atsisiųsti Excel (.csv)</button>
+        <button type="button" id="ar-xlsx">Atsisiųsti Excel (.xlsx)</button>
+        <button type="button" class="sec" id="ar-csv">Atsisiųsti (.csv)</button>
         <button type="button" class="sec" id="ar-print">Spausdinti / PDF</button>
       </div>
       <div id="ar-warnings"></div>
@@ -659,7 +664,7 @@
 <script src="js/treatments.js?v=20261226-cost1"></script>
 <script src="js/settings-backup.js?v=20261226reset1"></script>
 <script src="js/narcotics.js?v=20261227-reportpack1"></script>
-<script src="js/annual-report.js?v=20261225a"></script>
+<script src="js/annual-report.js?v=20261227-b1457-1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js?v=20261226reset1"></script>
 <script src="js/r2-storage-checks.js"></script>
