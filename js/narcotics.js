@@ -500,7 +500,7 @@ function buildNarcReport(){
     rows.push({
       med: drugs[mk].name, unit: drugs[mk].unit,
       start: fmtQ(startBal), qIn: fmtQ(qIn), qOut: fmtQ(qOut), qAdj: fmtQ(qAdj),
-      end: fmtQ(endBal), fact: fmtQ(endBal), note: ""
+      end: fmtQ(endBal), fact: "", note: ""
     });
   }
 
@@ -514,6 +514,8 @@ function buildNarcReport(){
     const tr = el("tr");
     ["med","unit","start","qIn","qOut","qAdj","end","fact","note"].forEach(f => {
       const td = el("td"), inp = el("input"); inp.value = r[f];
+      if(f==="fact") inp.placeholder="Įrašyk inventorizuotą kiekį";
+      if(f!=="fact" && f!=="note") inp.readOnly=true;
       inp.oninput = () => { r[f] = inp.value; };
       td.appendChild(inp); tr.appendChild(td);
     });
@@ -527,6 +529,9 @@ $("narc-gen-rep").onclick = buildNarcReport;
 $("narc-rep-close").onclick = () => $("narc-rep-wrap").classList.add("hidden");
 $("narc-rep-print").onclick = () => {
   if(!narcReportState) return;
+  if(narcReportState.rows.some(r=>String(r.fact||"").trim()!==""&&(!Number.isFinite(num(r.fact))||num(r.fact)<0))){
+    alert("Faktinis likutis turi būti neneigiamas skaičius arba likti tuščias, jei nepatikrintas.");return;
+  }
   const vet = localStorage.getItem(VETSTORE) || "______________________";
   let html = `<div class="p-page">
     <h1>${esc(narcReportState.title)}</h1>
@@ -536,7 +541,7 @@ $("narc-rep-print").onclick = () => {
       <th>Preparato pavadinimas</th><th>Mato vnt.</th><th class="num">Likutis pradžioje</th><th class="num">Gauta</th><th class="num">Panaudota pagal gydymus (programos duomenys)</th><th class="num">Korekcija (atskirai)</th><th class="num">Likutis pagal apskaitą</th><th class="num">Faktinis likutis</th><th>Pastabos</th>
     </tr></thead><tbody>`;
   for(const r of narcReportState.rows){
-    html += `<tr><td>${esc(r.med)}</td><td>${esc(r.unit)}</td><td class="num">${esc(r.start)}</td><td class="num">${esc(r.qIn)}</td><td class="num">${esc(r.qOut)}</td><td class="num">${esc(r.qAdj)}</td><td class="num">${esc(r.end)}</td><td class="num">${esc(r.fact)}</td><td>${esc(r.note)}</td></tr>`;
+    html += `<tr><td>${esc(r.med)}</td><td>${esc(r.unit)}</td><td class="num">${esc(r.start)}</td><td class="num">${esc(r.qIn)}</td><td class="num">${esc(r.qOut)}</td><td class="num">${esc(r.qAdj)}</td><td class="num">${esc(r.end)}</td><td class="num">${esc(String(r.fact||"").trim()===""?"Nepatikrinta":r.fact)}</td><td>${esc(r.note)}</td></tr>`;
   }
   html += `</tbody></table>
     <p style="margin-top:24px">Atsakingas veterinarijos gydytojas: <b>${esc(vet)}</b> &nbsp;&nbsp; Parašas: _____________________ &nbsp;&nbsp; A.V. (antspaudas)</p>
