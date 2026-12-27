@@ -114,6 +114,7 @@ function validateBackupData(data){
   const a=data.gyvuliai, m=data.vaistai, t=data.gydymai, n=data.narkotiniai;
   if(!backupObject(a) || !backupObject(a.farms) || !backupObject(a.animals)) throw new Error("Nerasti arba netinkami gyvulių duomenys.");
   if(!backupObject(m) || !backupObject(m.catalog) || !backupObject(m.batches) || !Array.isArray(m.movements)) throw new Error("Nerasti arba netinkami vaistų duomenys.");
+  if(m.wasteLog !== undefined && (!Array.isArray(m.wasteLog) || m.wasteLog.some(w => !backupObject(w) || !w.id))) throw new Error("Netinkami medicininių atliekų žurnalo duomenys.");
   if(!backupObject(t) || !Array.isArray(t.treatments)) throw new Error("Nerasti arba netinkami gydymų duomenys.");
   if(t.prescriptions !== undefined && (!Array.isArray(t.prescriptions) || t.prescriptions.some(rx => !backupObject(rx)))) throw new Error("Netinkami receptinių paskyrimų duomenys.");
   if(data.teikejas !== undefined && !backupObject(data.teikejas)) throw new Error("Netinkami paslaugų teikėjo rekvizitų duomenys.");
@@ -206,7 +207,7 @@ $("restore-apply").onclick = ()=>{
   clearRestorePreview(); $("restore-file").value="";
   $("restore-download-current").textContent="Pirmiausia atsisiųsti dabartinių duomenų kopiją";
   $("restore-msg").textContent="";
-  syncFarmSelectors(); renderA(); renderM(); renderT(); renderN(); renderSuppliersTable(); renderProviderProfileFields();
+  syncFarmSelectors(); renderA(); renderM(); renderT(); renderN(); renderSuppliersTable(); renderProviderProfileFields(); if(typeof renderMedicalWaste === "function") renderMedicalWaste();
   msg($("restore-msg"),"ok","Atsarginė kopija atkurta. API raktas ir gydytojo nustatymas nepakeisti.");
 };
 $("wipeA").onclick = ()=>{ if(confirm("Tikrai ištrinti visą gyvulių sąrašą? Tai nebeatstatoma, nebent turi atsarginę kopiją.")){ localStorage.removeItem(STORE_A); syncFarmSelectors(); renderA(); } };

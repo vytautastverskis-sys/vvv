@@ -569,8 +569,9 @@
     const makeId = typeof options.uidFn === "function" ? options.uidFn : fallbackUid;
     return {
       id: makeId(), at, type:"nuostolis", owner:batch.owner || "vet",
-      received_at:formatVialDateTime(at).slice(0,10), batch:batch.id, name:batch.name,
-      kind:batch.kind, serial:batch.serial || "", expiry:batch.expiry || "",
+      received_at:formatVialDateTime(at).slice(0,10), batch:batch.id, med_key:batch.med_key || "",
+      ...(batch.accountingProduct ? { accountingProduct: batch.accountingProduct } : {}),
+      name:batch.name, kind:batch.kind, serial:batch.serial || "", expiry:batch.expiry || "",
       qty:-qty, unit:batch.unit || "", loss_reason:reason, vet:actor, ...extra
     };
   }
@@ -629,6 +630,59 @@
     });
     for(const v of open)markDisposedVial(v,round3(v.qty_left),at,reason,actor);
     batch.qty_left=0;
+    return movement;
+  }
+
+  function detectSpecialBatchCategory(batch, card) {
+    if (!batch) return "";
+    if (batch.kind === "narkotinis" || card?.rxStatus === "narkotinis" || card?.controlFlags?.narkotinis === true) return "narkotinis";
+    if (batch.kind === "psichotropinis" || card?.rxStatus === "psichotropinis" || card?.controlFlags?.psichotropinis === true) return "psichotropinis";
+    if (["dezinfekcinis / biocidas", "rodenticidas (nuo graužikų)", "insekticidas (nuo vabzdžių)"].includes(batch.kind)) return "biocidas";
+    return "";
+  }
+
+  // Dedicated expired-batch write-off for narcotics (II), psychotropics (III), and biocides.
+  // Requires explicit matching specialCategory and zero pending reservations; never bypasses special journals.
+  function disposeSpecialExpiredBatch(batch, card, opts) {
+    const options = opts || {};
+    const actualCat = detectSpecialBatchCategory(batch, card);
+    const requestedCat = String(options.specialCategory || "").trim();
+    if (!actualCat || actualCat !== requestedCat) {
+      throw new Error("Specialaus nurašymo kategorija nesutampa su partijos apskaitos rūšimi.");
+    }
+    const actor = String(options.actor || "").trim();
+    if (!actor) throw new Error("Nurodyk nurašiusį asmenį.");
+    const reason = String(options.reason || "").trim() || "Pasibaigė gamintojo nustatytas galiojimas";
+    const error = stockIntegrityError(batch);
+    if (error) throw new Error(error);
+    if (Number(options.reservedQty) > 0) throw new Error("Pirmiausia sutvarkyk laukiančius (rezervuotus) narkotinių vaistų nurašymus.");
+    const at = options.disposedAtIso || new Date().toISOString();
+    const ms = Date.parse(at);
+    if (!Number.isFinite(ms) || ms > Date.now()) throw new Error("Neteisinga nurašymo data.");
+    const ev = evaluateBatchStock(batch, card, ms);
+    if (!ev.mfgExpired || ev.invalidExpiry || ev.totalPhysical <= EPS) {
+      throw new Error("Partija dar nepasibaigusi, nepatikslinta arba jau tuščia.");
+    }
+    const open = (batch.openedVials || []).filter(v => v.status === "open");
+    if (open.some(v => !Number.isFinite(Date.parse(v.opened_at)) || Date.parse(v.opened_at) > ms)) {
+      throw new Error("Patikslink faktinį flakonų atidarymo laiką.");
+    }
+    const sourceMap = {
+      narkotinis: "pasibaigusios narkotinės partijos nurašymas",
+      psichotropinis: "pasibaigusios psichotropinės partijos nurašymas",
+      biocidas: "pasibaigusio biocido nurašymas"
+    };
+    const disposedVials = open.map(v => ({ id: v.id, code: v.code, qty: round3(v.qty_left) }));
+    const movement = stockLossMovement(batch, ev.totalPhysical, at, reason, actor, options, {
+      used_at: at,
+      source: sourceMap[actualCat],
+      special_category: actualCat,
+      disposedVials,
+      unopened_qty: ev.unopenedQty,
+      manufacture_date: batch.manufacture_date || ""
+    });
+    for (const v of open) markDisposedVial(v, round3(v.qty_left), at, reason, actor);
+    batch.qty_left = 0;
     return movement;
   }
 
@@ -764,6 +818,8 @@
     openNewVialManually,
     disposeOpenedVial,
     disposeExpiredBatch,
+    detectSpecialBatchCategory,
+    disposeSpecialExpiredBatch,
     formatBatchStockCell,
     formatVialDateTime
   });

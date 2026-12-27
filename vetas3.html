@@ -320,6 +320,42 @@
       <p class="mut" id="jdempty">Kol kas vaistų nėra.</p>
       <p class="mut">Skiltys sutampa su Veterinarinių vaistų apskaitos žurnalo forma (VMVT įsakymo 2 priedas). Sunaudotas kiekis užsipildo automatiškai iš patvirtintų įrašų skiltyje „Gydymai“.</p>
     </section>
+
+    <section class="card" id="medical-waste-section">
+      <h2>Veterinarinių medicininių atliekų žurnalas (VMVT B1-562) <span class="mut" id="waste-count"></span></h2>
+      <p class="mut" style="margin-top:0">Atskiriami 3 žingsniai: <b>1) Nurašymas</b> (nuostolis sandėlyje), <b>2) Perdavimas atliekų tvarkytojui</b> (kodas 18 02 07 / 18 02 08 ir kt., svoris kg, dokumento Nr. ir data), <b>3) Sunaikinimas</b> (patvirtintas sunaikinimo aktu). Pavojingos atliekos laikomos iki 6 mėn. (dok. saugomi 5 m.), nepavojingos – iki 1 m. (dok. 3 m.), žurnalas spausdinamas kas mėnesį ir saugomas 5 m.</p>
+      <div id="waste-alerts"></div>
+      <div class="row" style="margin-bottom:10px;flex-wrap:wrap;">
+        <select id="waste-owner"></select>
+        <select id="waste-status-filter">
+          <option value="">Visi etapai</option>
+          <option value="laukiama_perdavimo">1. Nurašyta – laukiama perdavimo</option>
+          <option value="perduota">2. Perduota tvarkytojui</option>
+          <option value="sunaikinta">3. Sunaikinta (aktu)</option>
+        </select>
+        <label class="mut">Nuo mėn.: <input type="month" id="waste-from"></label>
+        <label class="mut">Iki mėn.: <input type="month" id="waste-to"></label>
+        <button type="button" class="sec" id="waste-print">Spausdinti B1-562 žurnalą / PDF</button>
+      </div>
+      <div class="tw" style="max-height:420px"><table id="waste-table"></table></div>
+      <p class="mut" id="waste-empty">Medicininių atliekų įrašų dar nėra. Nurašius pasibaigusį vaistą, biocidą ar flakoną įrašas atsiras automatiškai su būsena „Laukiama perdavimo“.</p>
+      <details style="margin-top:10px;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;">
+        <summary style="cursor:pointer;font-weight:600;">+ Pridėti kitą medicininių atliekų įrašą (aštrūs, švirkštai, tuščios pakuotės…)</summary>
+        <div class="kv" style="margin-top:8px;">
+          <label><span>Atliekų kodas (B1-562 priedas) *</span><select id="waste-manual-code"></select></label>
+          <label><span>Atliekų pavadinimas *</span><input type="text" id="waste-manual-name" placeholder="pvz. Panaudotos adatos ir skalpeliai / tušti flakonai"></label>
+          <label><span>Susidarymo data *</span><input type="date" id="waste-manual-date"></label>
+          <label><span>Kiekis (pvz. 1 konteineris, 20 vnt.)</span><input type="text" id="waste-manual-qty" placeholder="pvz. 1 konteineris"></label>
+          <label><span>Svoris, kg (nebūtina susidarymo metu)</span><input type="number" step="0.001" min="0.001" id="waste-manual-weight" placeholder="pvz. 1.2"></label>
+          <label><span>Pastaba / priežastis</span><input type="text" id="waste-manual-reason" placeholder="pvz. Kasdienė praktika"></label>
+          <label><span>Atsakingas asmuo (42.10 p.) *</span><input type="text" id="waste-manual-actor"></label>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button type="button" id="waste-manual-add">Įrašyti į atliekų žurnalą</button>
+          <span class="mut" id="waste-manual-msg"></span>
+        </div>
+      </details>
+    </section>
   </div>
 
   <!-- ================= BIOCIDŲ APSKAITOS ŽURNALAS ================= -->
@@ -747,7 +783,7 @@
 
 <div id="print-sheet"></div>
 
-<script src="js/app-core.js?v=20261227-control2b"></script>
+<script src="js/app-core.js?v=20261227-b1562"></script>
 <script src="js/animals.js?v=20261224q"></script>
 <script src="js/invoices.js?v=20261227-class3"></script>
 <script src="js/preparation-documents.js"></script>
@@ -758,13 +794,14 @@
 <script src="js/vmvt-bundle.js"></script>
 <script src="js/upd-api-documents.js?v=20261226-vmvt2"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261226-vmvt2"></script>
-<script src="js/opened-vials.js?v=20261227-expiry1"></script>
-<script src="js/medicine-ledgers.js?v=20261227-ledger1"></script>
+<script src="js/opened-vials.js?v=20261227-b1562"></script>
+<script src="js/medicine-ledgers.js?v=20261227-b1562"></script>
+<script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261225c"></script>
 <script src="js/withdrawals.js?v=20261224m"></script>
 <script src="js/dosage-calculator.js?v=20261224o"></script>
 <script src="js/treatments.js?v=20261227-b1457-2"></script>
-<script src="js/settings-backup.js?v=20261227-b1457-2"></script>
+<script src="js/settings-backup.js?v=20261227-b1562"></script>
 <script src="js/narcotics.js?v=20261227-v1099-1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
