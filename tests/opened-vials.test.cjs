@@ -350,3 +350,39 @@ console.log("PASS: safety regressions — physical balance, immutable expiry lim
   assert.equal(measured.qty_left,89.5);
 }
 console.log("PASS: indivisible package corrections and fractional legacy balance safety.");
+
+// Entire expired batch: one loss, no double decrement, no special-stock bypass.
+{
+  const b={id:"expiry",name:"Test",kind:"receptinis",unit:"ml",pack_unit:"ml",pack_size:100,qty_left:200,expiry:"2026-12-22"};
+  ov.applyVialConsumption(b,card28d,15,{evalTimeMs:T0,openedAtIso:ISO_T0,uidFn});
+  const at="2026-12-23T09:00:00.000Z", before=JSON.stringify(b);
+  assert.throws(()=>ov.disposeExpiredBatch(b,card28d,{actor:"Test",disposedAtIso:ISO_T0,uidFn}));
+  assert.throws(()=>ov.disposeExpiredBatch(b,card28d,{actor:"Test",disposedAtIso:at,reservedQty:1,uidFn}));
+  assert.throws(()=>ov.disposeExpiredBatch(b,card28d,{actor:"Test",disposedAtIso:at,specialHandling:true,uidFn}));
+  assert.throws(()=>ov.disposeExpiredBatch(b,{rxStatus:"narkotinis"},{actor:"Test",disposedAtIso:at,uidFn}));
+  assert.equal(JSON.stringify(b),before);
+  const m=ov.disposeExpiredBatch(b,card28d,{actor:"Test",disposedAtIso:at,uidFn});
+  assert.equal(m.qty,-185);assert.equal(m.type,"nuostolis");assert.equal(m.unopened_qty,100);assert.equal(m.disposedVials[0].qty,85);
+  assert.equal(b.qty_left,0);assert.equal(b.openedVials[0].qty_left,0);assert.equal(b.openedVials[0].status,"disposed");
+  assert.throws(()=>ov.disposeExpiredBatch(b,card28d,{actor:"Test",disposedAtIso:at,uidFn}));
+  const indiv={id:"i",kind:"nereceptinis",stock_pack_mode:"individual",unit:"vnt",pack_unit:"vnt",pack_size:24,qty_left:23,expiry:"2026-12-22"};
+  assert.equal(ov.disposeExpiredBatch(indiv,{}, {actor:"Test",disposedAtIso:at}).qty,-23);assert.equal(indiv.qty_left,0);
+}
+console.log("PASS: entire expired ordinary batch, traceability, reservations and repeat protection.");
+
+// Manufacturer expiry warnings use calendar-day thresholds; expiry date is still usable until end of day.
+{
+  const b={id:"warn",qty_left:100,unit:"ml",pack_unit:"ml",pack_size:100,expiry:"2026-12-31"};
+  const when=(y,m,d,h=12)=>new Date(y,m-1,d,h).getTime();
+  const at=(d)=>ov.evaluateBatchStock(b,card28d,d);
+  assert.equal(at(when(2026,11,30)).mfgWarning,"");
+  assert.equal(at(when(2026,12,1)).mfgWarning,"soon");
+  assert.equal(at(when(2026,12,16)).mfgWarning,"soon");
+  assert.equal(at(when(2026,12,17)).mfgWarning,"urgent");
+  assert.equal(at(when(2026,12,31)).mfgDaysLeft,0);
+  assert.equal(at(when(2026,12,31)).usableQty,100);
+  assert.equal(at(when(2027,1,1)).mfgExpired,true);
+  assert.equal(at(when(2027,1,1)).mfgWarning,"");
+  assert.equal(at(when(2027,1,1)).usableQty,0);
+}
+console.log("PASS: manufacturer calendar expiry alert boundaries (30/14/0 days).");
