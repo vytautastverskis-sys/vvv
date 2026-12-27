@@ -1024,11 +1024,23 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
     if(d.page) out.page = d.page;
     return out;
   };
-  let replacedLocal = 0;
-  if(options && options.replaceLocalDraft){
+  let replacedCount = 0;
+  const prevManualBySig = new Map();
+  if(options && options.replaceManualDraft){
+    const before = medicineCardRules.length;
+    medicineCardRules.forEach(r => {
+      if(r.source !== "registry"){
+        const sig = [spKey(r.species), key(r.route), key(r.production)].join("|");
+        if(!prevManualBySig.has(sig)) prevManualBySig.set(sig, r);
+      }
+    });
+    medicineCardRules = medicineCardRules.filter(r => r.source === "registry");
+    replacedCount = before - medicineCardRules.length;
+    medicineCardRules.forEach(r => { if(r._aiProposal) delete r._aiProposal; });
+  } else if(options && options.replaceLocalDraft){
     const before = medicineCardRules.length;
     medicineCardRules = medicineCardRules.filter(r => r._draftOrigin !== "local-pdf");
-    replacedLocal = before - medicineCardRules.length;
+    replacedCount = before - medicineCardRules.length;
     medicineCardRules.forEach(r => { if(r._aiProposal) delete r._aiProposal; });
   }
   let added = 0, updated = 0;
@@ -1076,6 +1088,17 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
       }
       continue;
     }
+    const prev = prevManualBySig.get(sig);
+    if(prev){
+      const curDur = prev.duration === null || prev.duration === undefined ? "" : String(prev.duration).trim();
+      const curUnit = prev.unit === "hours" ? "hours" : "days";
+      const curProhib = prev.registryStatus === "prohibited";
+      const valueDiffers = (curProhib !== nextProhib)
+        || (!curProhib && !nextProhib && curDur !== "" && (curDur !== nextDur || (nextDur !== "" && curUnit !== nextUnit)));
+      if(valueDiffers){
+        diffs.push(`${prev.species || d.species} (${prev.route || d.route}, ${prev.production || d.production}): buvo ${fmtVal(curDur, curUnit, curProhib)} → nauja ${fmtVal(nextDur, nextUnit, nextProhib)}`);
+      }
+    }
     const newRule = {
       id: uid(),
       species: d.species || "",
@@ -1094,22 +1117,22 @@ window.applyCatalogWithdrawalDraft = function(draftRules, sourceTitle = "oficial
   }
   const box = $("med-card-msg");
   box.textContent = "";
-  if(added > 0 || updated > 0 || replacedLocal > 0){
+  if(added > 0 || updated > 0 || replacedCount > 0){
     medicineCardDirty = true;
     medicineCardRulesEditing = true;
     renderMedicineCardRules();
     const parts = [];
-    if(replacedLocal > 0) parts.push(`pakeista vietinio skaitytuvo eilučių: ${replacedLocal}`);
-    if(added > 0) parts.push(`pridėta eilučių: ${added}`);
+    if(replacedCount > 0) parts.push(`pakeista senų eilučių: ${replacedCount}`);
+    if(added > 0) parts.push(`naujų eilučių: ${added}`);
     if(updated > 0) parts.push(`užpildyta tuščių trukmių: ${updated}`);
-    msg(box, "ok", `Iš ${sourceTitle} į lentelę ${parts.join(", ")}. Peržiūrėk skaičius ir paspausk „Išsaugoti preparato kortelę“.`);
+    msg(box, "ok", `Iš ${sourceTitle} į lentelę (${parts.join(", ")}). Peržiūrėk skaičius ir paspausk „Išsaugoti preparato kortelę“.`);
   } else if(diffs.length){
     medicineCardRulesEditing = true;
     renderMedicineCardRules();
   }
   if(diffs.length){
-    msg(box, "warn", `Dėmesio – naujame apraše rasti kitokie išlaukų skaičiai (esami neperrašyti, žemiau rodomos abi reikšmės): ${diffs.join("; ")}.`);
-  } else if(added === 0 && updated === 0 && replacedLocal === 0){
+    msg(box, "warn", `Dėmesio – naujame apraše skaičiai skiriasi nuo ankstesnių: ${diffs.join("; ")}.`);
+  } else if(added === 0 && updated === 0 && replacedCount === 0){
     msg(box, "warn", "Šios išlaukų eilutės lentelėje jau įvestos (skaičiai sutampa).");
   }
 };

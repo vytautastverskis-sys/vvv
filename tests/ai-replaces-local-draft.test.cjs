@@ -129,4 +129,23 @@ assert.ok(renderCount > 0, "lentelė perpiešta");
   assert.ok(dogRows.every((r) => r.duration === 0 && r.unit === "days"), "visi būdai gauna tą pačią išlauką");
 }
 
+// 4. Test replaceManualDraft: re-reading with AI replaces all old manual rows, keeps registry rules
+{
+  msgs.length = 0;
+  ledgerCtx.medicineCardRules = [
+    { id: "old1", species: "Galvijas", route: "", production: "Mėsa", duration: "10", unit: "days", source: "manual" },
+    { id: "old2", species: "Galvijas", route: "Leisti į raumenis", production: "Mėsa", duration: "10", unit: "days", source: "manual" },
+    { id: "reg1", species: "Galvijas", route: "Į veną", production: "Pienas", duration: "48", unit: "hours", source: "registry" }
+  ];
+  applyDraft([
+    { species: "Galvijas", route: "Leisti į raumenis", production: "Mėsa", duration: 14, unit: "days" },
+    { species: "Galvijas", route: "Leisti į raumenis", production: "Pienas", duration: 3, unit: "days" }
+  ], "Gemini", { replaceLocalDraft: true, replaceManualDraft: true, draftOrigin: "ai" });
+
+  assert.equal(ledgerCtx.medicineCardRules.length, 3, "liko 1 registro + 2 naujos DI eilutės, senos rankinės pašalintos");
+  assert.ok(!ledgerCtx.medicineCardRules.some((r) => r.id === "old1" || r.id === "old2"), "senos rankinės eilutės pašalintos");
+  assert.ok(ledgerCtx.medicineCardRules.some((r) => r.id === "reg1"), "oficiali registro eilutė išliko");
+  assert.ok(msgs.some((x) => x.type === "warn" && x.text.includes("buvo 10 par.") && x.text.includes("nauja 14 par.")), "pranešimas parodo skirtumą");
+}
+
 console.log("PASS ai-replaces-local-draft");

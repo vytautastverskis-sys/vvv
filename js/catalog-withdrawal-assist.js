@@ -1377,7 +1377,7 @@ Griežtos saugumo taisyklės:
           if (typeof root.stageCatalogLeafletData === "function") root.stageCatalogLeafletData(leafletData);
         }
         if (withdrawalDraft.length && typeof root.applyCatalogWithdrawalDraft === "function") {
-          root.applyCatalogWithdrawalDraft(withdrawalDraft, providerLabel, { replaceLocalDraft: true, draftOrigin: "ai" });
+          root.applyCatalogWithdrawalDraft(withdrawalDraft, providerLabel, { replaceLocalDraft: true, replaceManualDraft: true, draftOrigin: "ai" });
           renderLocalUnclearFindings(doc, localFindingsBox, []);
         }
         if (!leafletData && !withdrawalDraft.length) {

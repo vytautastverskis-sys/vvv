@@ -613,3 +613,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/medicine-ledgers.js: draudžiamai taisyklei neberodoma varnelė „Sąlyga patikrinta – galima taikyti gydyme“, aiškiai rašoma „DRAUDŽIAMA maistiniams gyvūnams (ne 0!) – šiai produkcijai naudoti negalima“.
   - tests/ai-replaces-local-draft.test.cjs: patikrinta, kad draudžiama taisyklė negauna needsConfirmation.
 - Testai: node --check js/*.js OK; 43/43 vietiniai .cjs testai PASS.
+
+## 2026-12-27 – Pakartotinis DI nuskaitymas išvalo senas ne-oficialias išlaukų eilutes juodraštyje (šaka work/di-pakeicia-vietini-20261227)
+- Pakeista:
+  - js/catalog-withdrawal-assist.js: runAiExtraction perduoda { replaceLocalDraft: true, replaceManualDraft: true, draftOrigin: "ai" }.
+  - js/medicine-ledgers.js: applyCatalogWithdrawalDraft su replaceManualDraft pašalina senas ne-oficialias (rankines/senas DI/vietinio skaitytuvo) eilutes ir parodo tik naujai DI nuskaitytas eilutes (oficialios registro eilutės lieka); jei naujas skaičius skiriasi nuo buvusio, parodomas pranešimas „buvo X → nauja Y“; kol nepaspausta „Išsaugoti preparato kortelę“, DB nekeičiama; jei DI nepavyksta, lentelė neliečiama.
+  - tests/ai-replaces-local-draft.test.cjs: pridėtas testas (4 dalis).
+- Testai: node --check js/*.js OK; 43/43 vietiniai .cjs testai PASS.
