@@ -521,10 +521,10 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Testai: `node --check js/*.js` OK; `tests/invoice-classification-stage3.test.cjs` PASS; visa rinktinė 35/40 PASS (tie patys 5 ankstesni nesusiję gedimai).
 - Toliau: pasibaigę vaistai ir veterinarinės medicininės atliekos (VMVT B1-562, #9).
 
-2026-12-27 – Pasibaigę vaistai ir veterinarinės medicininės atliekos pagal VMVT B1-562 (bandomoji šaka `waste-2027-b1-562`, dar nesujungta į `main`)
+2026-12-27 – Pasibaigę vaistai ir veterinarinės medicininės atliekos pagal VMVT B1-562 (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-b1562-atliekas`)
 - Pakeisti: `js/medical-waste.js` (naujas), `js/opened-vials.js`, `js/medicine-ledgers.js`, `js/app-core.js`, `js/settings-backup.js`, `vetas3.html`, pridėtas `tests/medical-waste-b1562.test.cjs`.
 - Įgyvendinta: griežtas 3 žingsnių atskyrimas (1. nurašymas sandėlyje → `laukiama_perdavimo`, 2. perdavimas tvarkytojui su B1-562 kodu `18 02 07`/`18 02 08` ir kt., svoriu kg ir perdavimo dok. Nr./data → `perduota`, 3. sunaikinimas su akto Nr./data → `sunaikinta`); atskiras pasibaigusių partijų nurašymas biocidams, psichotropikams (III sąr.) ir narkotikams (II sąr., blokuojant jei yra rezervacijų ir išsaugant `accountingProduct`); 6 mėn. / 1 m. laikino laikymo priminimai; spausdinamas B1-562 42 p. žurnalas; `wasteLog` įtrauktas į `STORE_M` ir atsarginių kopijų patikrą.
 - Testai: `node --check js/*.js` OK; `tests/medical-waste-b1562.test.cjs` PASS; visa rinktinė 36/41 PASS (tie patys 5 ankstesni nesusiję gedimai).
-- Liko: gyvas naršyklės bandymas, naudotojo patvirtinimas sujungti į `main` (su atsargine šaka), toliau – mėnesinis PDF archyvas (#7) arba VVAIS paraiškų importas (#8, gavus anonimizuotą PDF pavyzdį).
+- Toliau: VVAIS paraiškų importas (#8) ir mėnesinis PDF archyvas (#7).
 
 

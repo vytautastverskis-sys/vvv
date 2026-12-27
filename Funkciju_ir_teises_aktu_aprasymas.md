@@ -345,7 +345,7 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 - **Testai:** `node --check js/*.js` OK; naujas `tests/invoice-classification-stage3.test.cjs` PASS (5 scenarijai); visi ankstesni sąskaitų, klasifikavimo ir narkotikų testai (`invoice-vmvt-flow`, `invoice-vmvt-identity`, `invoice-private-import`, `invoice-stock-review`, `control-classification`, `narc-accounting-groups`) PASS; bendra rinktinė 35/40 PASS (tie patys 5 ankstesni nesusiję aplinkos/seni gedimai).
 - **Liko / nepatikrinta:** gyvas naršyklės bandymas su bandoma sąskaita; teisės aktų redakcijos šiame techniniame klasifikavimo etape netikrintos.
 
-### 2026-12-27 — Pasibaigę vaistai ir veterinarinės medicininės atliekos pagal VMVT B1-562 (bandomoji šaka `waste-2027-b1-562`, dar nesujungta į `main`)
+### 2026-12-27 — Pasibaigę vaistai ir veterinarinės medicininės atliekos pagal VMVT B1-562 (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-b1562-atliekas`)
 - **Atskirti 3 teisiniai etapai (`js/medical-waste.js`, `db.wasteLog` saugomas `STORE_M`):**
   1. **Nurašymas (apskaita / nuostolis sandėlyje):** nurašius pasibaigusią partiją ar pradarytą flakoną sukuriamas susietas atliekų įrašas su būsena `laukiama_perdavimo` (be dubliavimo pagal judėjimo ID); nurašymas niekada nepažymi atliekų kaip perduotų ar sunaikintų.
   2. **Perdavimas atliekų tvarkytojui (B1-562 11 ir 42.1–42.10 p.):** atskiras veiksmas su privalomais duomenimis – atliekų kodu (`18 02 07*`, `18 02 08`, `18 02 05*`, `18 02 06`, `18 02 01`, `18 02 02*`, `18 02 03`, `15 01 10*`, `15 01 02`), svoriu kilogramais (> 0), atliekų tvarkytoju, vežėju, perdavimo data (ne ankstesne už susidarymo datą), perdavimo dokumento Nr. ir data bei atsakingu asmeniu (`laukiama_perdavimo → perduota`). Sandėlio likučių antrą kartą nekeičia.
@@ -360,6 +360,6 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
   - Rankinis kitų atliekų (adatų, švirkštų, tuščių pakuočių) įvedimas ir spausdinamas B1-562 42 p. žurnalas (visos 42.1–42.10 skiltys + sunaikinimo aktas + paslaugų teikėjo rekvizitai + 5 m. / 3 m. saugojimo priminimas).
   - `wasteLog` saugomas `STORE_M` ir patikrinamas atsarginių kopijų atkūrime (išlaikant suderinamumą su senesnėmis kopijomis).
 - **Testai:** `node --check js/*.js` OK; naujas `tests/medical-waste-b1562.test.cjs` PASS; visi ankstesni `opened-vials`, `narc-*`, `medicine-ledgers-integrity`, `auto-backup` testai PASS; bendra rinktinė **36/41 PASS** (tie patys 5 ankstesni nesusiję aplinkos/seni gedimai).
-- **Liko / nepatikrinta:** gyvas naršyklės bandymas; ar po pateiktos B1-562 redakcijos buvo naujesnių pakeitimų (nepatikrinta dėl e-tar.lt 403); sujungimas į `main` tik po naudotojo patvirtinimo ir atsarginės šakos sukūrimo.
+- **Liko / nepatikrinta:** gyvas naršyklės bandymas; ar po pateiktos B1-562 redakcijos buvo naujesnių pakeitimų (nepatikrinta dėl e-tar.lt 403).
 
 
