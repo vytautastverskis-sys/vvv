@@ -32,12 +32,13 @@
     }
     const label=node("p",record.name+" • "+registration);label.className="mut";panel.appendChild(label);
     const list=node("div");const search=node("button","Gauti EMA dokumentų sąrašą");search.type="button";search.className="sec";panel.appendChild(search);panel.appendChild(list);
-    let seq=0,previewUrl="";
-    const clearPreview=()=>{if(previewUrl){root.URL.revokeObjectURL(previewUrl);previewUrl="";}};
+    let seq=0;
+    const previewUrls=new Map();
+    const clearPreview=()=>{for(const url of previewUrls.values())root.URL.revokeObjectURL(url);previewUrls.clear();};
     search.onclick=async()=>{
       if(!isCurrent())return;
       const request=++seq;const active=()=>request===seq&&isCurrent();
-      search.disabled=true;list.textContent="";status.textContent="Tikrinamas registracijos numeris ir dokumentai…";
+      search.disabled=true;clearPreview();list.textContent="";status.textContent="Tikrinamas registracijos numeris ir dokumentai…";
       try{
         const result=await invoke({type:"list",id,registration});
         if(!active())return;
@@ -60,8 +61,8 @@
               if(!(blob instanceof root.Blob)||blob.size<5||blob.size>10*1024*1024||await blob.slice(0,5).text()!=="%PDF-")throw Error("Netinkamas PDF.");
               if(!active())return;
               preview.textContent="";
-              clearPreview();
-              previewUrl=root.URL.createObjectURL(blob);
+              if(previewUrls.has(preview))root.URL.revokeObjectURL(previewUrls.get(preview));
+              const previewUrl=root.URL.createObjectURL(blob);previewUrls.set(preview,previewUrl);
               const frame=node("iframe");frame.title="EMA PDF peržiūra";frame.src=previewUrl;
               frame.style.cssText="display:block;width:100%;height:min(70vh,700px);min-height:320px;border:1px solid #cbd5e1;margin:8px 0";
               preview.appendChild(frame);
@@ -95,7 +96,7 @@
     if(autoList){let started=false;panel.addEventListener("toggle",()=>{if(panel.open&&!started&&isCurrent()){started=true;search.click();}});if(autoFirst){panel.open=true;started=true;search.click();}}
     if(typeof root.MutationObserver==="function"){
       const observer=new root.MutationObserver(()=>{if(!panel.isConnected){clearPreview();observer.disconnect();}});
-      observer.observe(container,{childList:true});
+      observer.observe(doc.body||container,{childList:true,subtree:true});
     }
   }
   root.vetEmaDocuments=Object.freeze({mount,reg});

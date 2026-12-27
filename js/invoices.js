@@ -580,7 +580,7 @@ function invoiceRegistryCard(old,line){
   const aliases=(Array.isArray(old.invoiceAliases)?old.invoiceAliases:[]).filter(a=>a.key!==alias);
   const previousRevision=old.registryCatalog?.reviewedRevision||old.registryCatalog?.revision||"";
   const changed=Boolean(previousRevision&&previousRevision!==row.revision);
-  const fields=[["Pavadinimas",old.registryOfficialName||old.name,row.name],["Registracijos nr.",old.regNumber,row.code],["Būsena",old.registryStatus,row.status],["Forma",old.registryForm,row.form],["Klasifikacija",old.registryLegal,row.legal],["ATCvet",old.atcvet,row.atcvet]];
+  const fields=[["Pavadinimas",old.registryOfficialName||old.name,row.name],["Registracijos nr.",old.regNumber,row.code],["Būsena",old.registryStatus,row.status],["Forma",old.registryForm,row.form],["Klasifikacija",old.registryLegal,row.legal],["ATCvet",old.registryCatalog?.atcvet||old.atcvet,row.atcvet]];
   const changes=changed?fields.filter(([,before,after])=>String(before||"")!==String(after||"")).map(([label,before,after])=>({label,before:String(before||"–"),after:String(after||"–")})):[];
   return {
     registryId:row.id,regNumber:row.code,registryStatus:row.status,registryForm:row.form,

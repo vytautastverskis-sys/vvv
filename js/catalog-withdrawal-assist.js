@@ -1382,6 +1382,10 @@ Griežtos saugumo taisyklės:
           } finally { uploadBtn.disabled = aiFillBtn.disabled = false; }
         }
       });
+    }else if(root.vetEmaReview?.current?.()===emaKey){
+      const notice=doc.createElement("p");notice.className="msg warn";
+      notice.textContent="EMA PDF automatiškai negautas: trūksta vienareikšmio VMVT registracijos numerio ir ID arba šio vaisto prieiga netinka. Patikrink VMVT atitikmenį; prireikus šį vaistą eilėje praleisk.";
+      panel.appendChild(notice);
     }
     box.appendChild(panel);
   }

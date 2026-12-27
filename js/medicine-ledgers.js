@@ -139,7 +139,7 @@ if($("ema-review-check-catalog"))$("ema-review-check-catalog").onclick=async()=>
     const snapshot=await window.vetRegistryCatalog?.getSnapshot();
     if(!snapshot?.records?.length)throw Error("VMVT katalogas šiame įrenginyje dar neįkeltas.");
     const byId=new Map(snapshot.records.map(row=>[String(row.id),row]));
-    const db=loadM(),pending=[];let changed=0,inactive=0;
+    const db=loadM(),pending=[],inactiveNames=[];let changed=0;
     for(const [key,card] of Object.entries(db.catalog)){
       if(!card?.registryId||(typeof prepEligible==="function"&&!prepEligible(db,key)))continue;
       const row=byId.get(String(card.registryId));
@@ -149,12 +149,12 @@ if($("ema-review-check-catalog"))$("ema-review-check-catalog").onclick=async()=>
       if(reviewed&&row.revision!==reviewed){
         const fields=[["Pavadinimas",card.registryOfficialName||card.name,row.name],["Registracijos nr.",card.regNumber,row.code],["Būsena",card.registryStatus,row.status],["Forma",card.registryForm,row.form],["Klasifikacija",card.registryLegal,row.legal],["ATCvet",card.registryCatalog?.atcvet||card.atcvet,row.atcvet]];
         card.registryReview={pending:true,revision:row.revision,changes:fields.filter(([,a,b])=>String(a||"")!==String(b||"")).map(([label,a,b])=>({label,before:String(a||"–"),after:String(b||"–")})),candidate:{name:row.name,code:row.code,status:row.status,form:row.form,legal:row.legal,atcvet:row.atcvet}};
-        changed++;if(!active)inactive++;
+        changed++;if(!active)inactiveNames.push(card.name);
       }
       if(active&&(!card.leafletPdf||card.registryReview?.pending))pending.push(key);
     }
     if(changed)persist(STORE_M,db);
-    status.textContent=`${refreshed?"Naujausias VMVT katalogas":"Turima VMVT katalogo kopija"}: pakeitimų ${changed}${inactive?` (iš jų ${inactive} nebegalioja – tikrinti atskirai)`:""}. EMA PDF peržiūrai: ${pending.length}.`;
+    status.textContent=`${refreshed?"Naujausias VMVT katalogas":"Turima VMVT katalogo kopija"}: pakeitimų ${changed}${inactiveNames.length?` (nebegalioja: ${inactiveNames.join(", ")} – tikrinti atskirai)`:""}. EMA PDF peržiūrai: ${pending.length}.`;
     if(pending.length)emaReviewStart(pending);
   }catch(e){status.textContent=e.message||"Nepavyko patikrinti katalogo.";}
   finally{button.disabled=false;}
