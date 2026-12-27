@@ -481,3 +481,5 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Svarbiausia: V-854 17 p. – narkotikų ketvirčio ataskaita iki kito mėnesio 15 d.; 14 p. – psichotropikai pagal paraišką į žurnalą tą pačią dieną; B1-562 – pasibaigę vaistai atliekos 18 02 07/08, atskirti nurašymą, perdavimą, sunaikinimą; paraiškos tik to laikytojo, kurio darbuotojas gydytojas ją išrašė.
 - Nepatikrinta: kada receptas/paraiška galioja 5 ar 10 d.; galutinis V-1099 TAR tekstas ir įsigaliojimo data; V-753 suvestinė; 6 priedo XLSX šablonas.
 - Detalės: Funkciju_ir_teises_aktu_aprasymas.md, 2027_atitikties_registras.md.
+
+2026-12-27 – Naudotojo sprendimas: paraiškos galiojimas kol kas 10 kalendorinių dienų; 5 d. sąlyga nepatikrinta, neįgyvendinta.

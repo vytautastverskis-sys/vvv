@@ -616,3 +616,5 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Pateikti ir perskaityti: B1-200 (B1-119) receptų/paraiškų taisyklės, B1-201 (B1-35), B1-562 (vet. medicininės atliekos), V-854. Failai: teisine_baze/. Išvados: Funkciju_ir_teises_aktu_aprasymas.md, 2027_atitikties_registras.md.
 - Svarbiausia: narkotikų ketvirčio ataskaita iki kito mėnesio 15 d. (V-854 17 p.); psichotropikai pagal paraišką į žurnalą tą pačią dieną; pasibaigę vaistai – atliekos 18 02 07/08, nurašymas ≠ perdavimas ≠ sunaikinimas; paraiška tik to laikytojo, kurio darbuotojas gydytojas ją išrašė.
 - Nepatikrinta: 5 vs 10 d. recepto/paraiškos galiojimo sąlyga, V-1099 galutinis tekstas (įsigaliojimas 2027-01-01 ar 03-01), V-753 suvestinė, 6 priedo XLSX.
+
+2026-12-27 – Sprendimas: kuriant paraiškų importą kol kas taikyti 10 kalendorinių dienų galiojimą (5 d. sąlyga nepatikrinta).

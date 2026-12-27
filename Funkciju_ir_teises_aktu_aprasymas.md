@@ -286,3 +286,6 @@ Pastabos: kiekiai nurodomi **išorinėmis pakuotėmis**, jei jų nėra – vidin
 | 2026-12-27 | B1-201 (B1-35) | patikrinta pagal failą | – |
 | 2026-12-27 | B1-562 | patikrinta pagal failą | atliekų žurnalo realizacija |
 | 2026-12-27 | V-854 | patikrinta pagal failą | 13/14/17 p. kode |
+
+### 2026-12-27 — Naudotojo sprendimas dėl paraiškos galiojimo
+Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos galiojimas laikomas **10 kalendorinių dienų** (naudotojo nurodymas). 5 d. variantas (tikėtina antimikrobiniams) – nepatikrinta ir neįgyvendinta; dienų skaičiavimo taisyklė – nepatikrinta.
