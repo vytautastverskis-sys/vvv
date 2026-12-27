@@ -451,7 +451,8 @@ function loadM(){
     batches: m.batches || {},
     movements: m.movements || [],
     wasteLog: Array.isArray(m.wasteLog) ? m.wasteLog : [],
-    paraiskos: Array.isArray(m.paraiskos) ? m.paraiskos : []
+    paraiskos: Array.isArray(m.paraiskos) ? m.paraiskos : [],
+    monthlyArchives: Array.isArray(m.monthlyArchives) ? m.monthlyArchives : []
   };
 }
 function loadT(){

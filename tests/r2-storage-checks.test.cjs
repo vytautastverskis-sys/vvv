@@ -6,8 +6,10 @@ const code = fs.readFileSync(path.join(__dirname, "../js/r2-storage-checks.js"),
 const html = fs.readFileSync(path.join(__dirname, "../vetas3.html"), "utf8");
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 for (const id of ["r2-storage-check", "r2-storage-status", "prep-r2-check", "prep-r2-status", "dl", "restore-file", "restore-apply"]) assert.equal(ids.filter(x=>x===id).length, 1, id);
-assert.ok(html.indexOf('src="js/supabase.js"') < html.indexOf('src="js/r2-storage-checks.js"'));
-assert.ok(html.includes('src="js/preparation-descriptions.js"'));
+const idxSupabase = html.search(/src="js\/supabase\.js(?:\?[^"]*)?"/);
+const idxR2Checks = html.search(/src="js\/r2-storage-checks\.js(?:\?[^"]*)?"/);
+assert.ok(idxSupabase >= 0 && idxR2Checks > idxSupabase, "supabase.js must load before r2-storage-checks.js");
+assert.match(html, /src="js\/preparation-descriptions\.js(?:\?[^"]*)?"/);
 const success = {data:{ok:true,write:true,read:true,cleanup:true},error:null};
 function mount({responses=[success,success,success,success], signedIn=true, offline=false, missing=false, authThrows=false}={}) {
   const calls=[], messages=[];

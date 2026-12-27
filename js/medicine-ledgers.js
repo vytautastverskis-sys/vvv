@@ -1186,6 +1186,7 @@ function renderM(){
       return {cells:[m.received_at||"","Sąskaita "+(m.invoice.number||"–")+(m.invoice.date?", "+m.invoice.date:"")+(m.invoice.supplier?" ("+m.invoice.supplier+")":""),fmtQ(m.qty)+" "+m.unit,m.expiry||"be galiojimo",m.serial||"–", usedCell, remCell]};
     }));
   if(typeof renderMedicalWaste === "function") renderMedicalWaste();
+  if(typeof renderMonthlyArchive === "function") renderMonthlyArchive();
 }
 ["sq","skind","szero","jdrug","sowner","jowner","jdowner"].forEach(i=>{ $(i).oninput = renderM; $(i).onchange = renderM; });
 

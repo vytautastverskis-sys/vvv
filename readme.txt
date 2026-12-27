@@ -664,5 +664,12 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Testai: JS sintaksė OK, tests/vvais-paraiska.test.cjs PASS, visa rinktinė 37/42 PASS (5 ankstesni nesusiję gedimai).
 - Liko: gyvas naršyklės bandymas ir dienų skaičiavimo taisyklės patikra.
 
+2026-12-27 – mėnesinių PDF žurnalų archyvo kontrolė (bandomoji šaka monthly-pdf-archive-2027, dar nesujungta į main)
+- Pridėta mėnesinių PDF žurnalų archyvo ir saugojimo kontrolė (js/monthly-archive.js) visiems 5 žurnalams (gydomų gyvūnų 3 m., vaistų 5 m., biocidų 3 m., medicininių atliekų 5 m., narkotinių 5 m.) pagal B1-457 4 priedo 3–4 p. ir B1-562 43 p.
+- Kiekvienam mėnesiui ir žurnalui skaičiuojamas duomenų kontrolinis kodas; jei po PDF išsaugojimo to mėnesio įrašai pakeičiami, programa iškart perspėja, kad PDF reikia perspausdinti. Pridėtas spausdinamas mėnesio bylos aprašas ir priminimo juosta.
+- Testai: JS sintaksė OK, tests/monthly-archive-b1457.test.cjs PASS, visa rinktinė 38/43 PASS (5 ankstesni nesusiję gedimai).
+- Liko: gyvas naršyklės bandymas ir patvirtinimas sujungti į main.
+
+
 
 

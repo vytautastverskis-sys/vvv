@@ -533,5 +533,12 @@ Naudotojas pateikė V_753_proj_2026_11_19_RED.docx (išsaugota teisine_baze/). T
 - Testai: `node --check js/*.js` OK; `tests/vvais-paraiska.test.cjs` PASS; visa rinktinė 37/42 PASS (tie patys 5 ankstesni nesusiję gedimai).
 - Toliau: mėnesinis PDF žurnalų archyvas ir saugojimo kontrolė (B1-457, #7).
 
+2026-12-27 – Mėnesinių PDF žurnalų archyvo ir saugojimo kontrolė (bandomoji šaka `monthly-pdf-archive-2027`, dar nesujungta į `main`)
+- Pakeisti: `js/monthly-archive.js` (naujas), `js/app-core.js`, `js/medicine-ledgers.js`, `js/settings-backup.js`, `vetas3.html`, pridėtas `tests/monthly-archive-b1457.test.cjs`.
+- Įgyvendinta: 5 žurnalų (gydomų gyvūnų 3 m., vaistų 5 m., biocidų 3 m., atliekų 5 m., narkotikų 5 m.) mėnesinio PDF archyvo kontrolė su deterministiniu duomenų kontroliniu kodu (`fingerprint`), pakeitimų po archyvavimo aptikimu („PASIKEITĖ po PDF – perspausdinti!“), revizijų istorija, praėjusio mėnesio priminimo juosta, vieno paspaudimo perėjimu į žurnalą, spausdinamu bylos aprašu ir atsarginių kopijų patikra.
+- Testai: `node --check js/*.js` OK; `tests/monthly-archive-b1457.test.cjs` PASS; visa rinktinė 38/43 PASS (tie patys 5 ankstesni nesusiję gedimai).
+- Liko: gyvas naršyklės bandymas, naudotojo patvirtinimas sujungti į `main` (su atsargine šaka); visi 9 registro punktai įgyvendinti kodu (lieka gyvi bandymai ir nepatikrintų oficialių teisės aktų / šablonų sutikrinimas).
+
+
 
 
