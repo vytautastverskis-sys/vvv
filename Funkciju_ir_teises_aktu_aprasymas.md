@@ -302,3 +302,10 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
   - ištaisytas el. pašto adresas pagal B1-457 46 p. (`vaistuataskaitos@vmvt.lt`).
 - **Dar neįgyvendinta (2 etapas):** gyvūno kategorijos (pieniniai/mėsiniai ir kt.) ir paskyrimo būdo pasirinkimas gydymo įvedimo formoje; paslaugų teikėjo rekvizitai (įmonės/asmens kodas, tel. Nr.) nustatymuose; sutikrinimas su oficialiu VMVT `.xlsx` šablonu (nepatikrinta).
 - **Testai:** `tests/annual-report.test.cjs` PASS, `tests/drug-classification.test.cjs` PASS, sugeneruoto `.xlsx` ZIP/CRC ir XML patikra (7 failai) OK; visa testų rinktinė: 32/37 PASS (tie patys 5 iš anksto neveikiantys aplinkos/seni testai).
+
+### 2026-12-27 — Metinės antimikrobinių ataskaitos 2 etapas (šaka `annual-report-2027-stage2`, dar nepublikuota)
+- **Paslaugų teikėjo rekvizitai (`vet_provider_profile_v1`):** `js/app-core.js`, `js/settings-backup.js`, `vetas3.html` – pavadinimas, juridinio asmens kodas, telefonas, patvirtinimo / licencijos Nr. įtraukiami į JSON/debesies atsargines kopijas (išlaikant suderinamumą su senesnėmis kopijomis) ir automatiškai pildo 6 priedo `.xlsx` bei spausdinimo antraštę.
+- **Gydymų forma (`js/treatments.js`, `vetas3.html`):** pridėtas pasirenkamas gyvūno kategorijos / etapo (B1-457) laukas (`#t-animal-category`) ir panaudojimo pobūdis (sunaudota gydytojo / perduota laikytojui tęstiniam gydymui, 43.9 p.). Įdiegta B1-457 43.9 p. patikra, neleidžianti perduoti tęstiniam gydymui narkotinių ir „tik veterinarijos gydytojui“ pažymėtų preparatų.
+- **Receptiniai paskyrimai (6 priedo 3 st.):** `js/annual-report.js`, `js/app-core.js` (`loadT()` išsaugo `prescriptions`), `vetas3.html` – atskiras įvedimas ir šalinimas ataskaitos kortelėje be nurašymo iš sandėlio likučių.
+- **Dar nepatikrinta:** oficialus VMVT `.xlsx` šablonas iš vmvt.lrv.lt.
+- **Testai:** `tests/annual-report.test.cjs`, `tests/drug-classification.test.cjs`, `tests/vial-treatment-integration.test.cjs`, `tests/auto-backup.test.cjs`, `tests/cloud-backup-first.test.cjs` – visi PASS; bendra rinktinė 32/37 PASS (tie patys 5 ankstesni nesusiję gedimai).

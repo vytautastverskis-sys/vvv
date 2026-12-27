@@ -17,6 +17,7 @@ function loadAnnualReportModule(store = {}) {
     createElement: () => ({ appendChild() {}, style: {} })
   };
 
+  const memStore = { ...store };
   const ctx = vm.createContext({
     console,
     TextEncoder,
@@ -34,12 +35,18 @@ function loadAnnualReportModule(store = {}) {
     JSON,
     window: {},
     document: stubDoc,
-    localStorage: { getItem: (k) => (k in store ? store[k] : null) }
+    localStorage: {
+      getItem: (k) => (k in memStore ? memStore[k] : null),
+      setItem: (k, v) => { memStore[k] = String(v); },
+      removeItem: (k) => { delete memStore[k]; }
+    }
   });
 
   vm.runInContext(coreSrc.slice(0, cutIdx), ctx);
   const arSrc = fs.readFileSync(path.join(ROOT, "js/annual-report.js"), "utf8");
   vm.runInContext(arSrc, ctx);
+  ctx.window.__store = memStore;
+  ctx.window.__core = ctx;
   return ctx.window;
 }
 
@@ -252,13 +259,90 @@ function loadAnnualReportModule(store = {}) {
   assert.ok(rawText.includes("vaistuataskaitos@vmvt.lt"));
 }
 
-// 4. HTML wiring check
+// 4. Stage 2: provider profile fills Annex 6 header & XLSX; prescription-only entries feed Col 3 without touching stock
 {
-  const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
-  assert.ok(html.includes('id="ar-xlsx"'));
-  assert.ok(html.includes('id="ar-scope"'));
-  assert.ok(html.includes('id="ar-include-future"'));
-  assert.ok(html.includes("vaistuataskaitos@vmvt.lt"));
+  const win = loadAnnualReportModule({
+    vet_doctor_name: "Dr. Vardenis Pavardenis",
+    vet_provider_profile_v1: JSON.stringify({
+      providerName: "MB Vetklinika",
+      providerCode: "305551111",
+      providerPhone: "+37060012345",
+      providerLicense: "VPL-999"
+    }),
+    vet_vaistai_v1: JSON.stringify({ catalog: {}, batches: {}, movements: [] }),
+    vet_gydymai_v1: JSON.stringify({ treatments: [] }),
+    vet_gyvuliai_v1: JSON.stringify({ farms: {}, animals: {} })
+  });
+
+  const beforeStock = win.__store.vet_vaistai_v1;
+  const rx = win.vetAddAnnualPrescriptionEntry({
+    date: "2026-10-12",
+    owner: "vet",
+    name: "Cobactan 2,5%",
+    regNo: "LT/2/05/1670/001",
+    packSize: "100 ml",
+    qty: 100,
+    unit: "ml",
+    animalCategory: "cattle_dairy",
+    activeSubstanceFull: "cefkvinomo sulfatas"
+  });
+  assert.ok(rx.id);
+  // Stock store MUST remain untouched by recipe-only entries
+  assert.equal(win.__store.vet_vaistai_v1, beforeStock);
+
+  const rep = win.vetBuildAnnualAntimicrobialReport(2026, { ownerScope: "vet" });
+  assert.ok(rep.providerHeaderLine.includes("MB Vetklinika"));
+  assert.ok(rep.providerHeaderLine.includes("kodas 305551111"));
+  assert.ok(rep.providerHeaderLine.includes("tel. +37060012345"));
+  assert.ok(!rep.warnings.some(w => w.includes("trūksta paslaugų teikėjo rekvizitų")));
+
+  assert.equal(rep.annex6Rows.length, 1);
+  assert.equal(rep.annex6Rows[0].col1NameOrReg, "Cobactan 2,5% (LT/2/05/1670/001)");
+  assert.equal(rep.annex6Rows[0].col2PackSize, "100 ml");
+  assert.equal(rep.annex6Rows[0].col3Prescribed, "100 ml");
+  assert.equal(rep.annex6Rows[0].col4Used, "0");
+  assert.equal(rep.annex6Rows[0].col5AnimalGroup, "Galvijai – pieniniai");
+  assert.equal(rep.annex6Rows[0].col6ActiveSubstance, "cefkvinomo sulfatas");
+
+  const xlsxText = Buffer.from(win.vetBuildAnnualReportXlsx(rep)).toString("utf8");
+  assert.ok(xlsxText.includes("MB Vetklinika"));
+  assert.ok(xlsxText.includes("305551111"));
+  assert.ok(xlsxText.includes("cefkvinomo sulfatas"));
+
+  // Delete prescription cleanly
+  assert.equal(win.vetDeleteAnnualPrescriptionEntry(rx.id), true);
+  const repAfterDel = win.vetBuildAnnualAntimicrobialReport(2026, { ownerScope: "vet" });
+  assert.equal(repAfterDel.annex6Rows.length, 0);
 }
 
-console.log("PASS: B1-457 Annex 6 annual antimicrobial report grouping, 48.1-48.3 species/stage logic, prescribed vs used split, scope filtering, and offline .xlsx generation.");
+// 5. HTML & treatment Stage 2 wiring check
+{
+  const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
+  for (const id of [
+    'id="ar-xlsx"',
+    'id="ar-scope"',
+    'id="ar-include-future"',
+    'id="provider-name"',
+    'id="provider-code"',
+    'id="provider-phone"',
+    'id="provider-license"',
+    'id="t-animal-category"',
+    'id="ar-rx-add"',
+    'id="ar-rx-category"',
+    'id="ar-rx-list"'
+  ]) {
+    assert.ok(html.includes(id), `Expected ${id} in vetas3.html`);
+  }
+  assert.ok(html.includes("vaistuataskaitos@vmvt.lt"));
+
+  const treatSrc = fs.readFileSync(path.join(ROOT, "js/treatments.js"), "utf8");
+  assert.ok(treatSrc.includes("handoverToKeeper"));
+  assert.ok(treatSrc.includes("43.9 p."));
+  assert.ok(treatSrc.includes("animalCategory"));
+
+  const coreSrc = fs.readFileSync(path.join(ROOT, "js/app-core.js"), "utf8");
+  assert.ok(coreSrc.includes("PROVIDER_STORE"));
+  assert.ok(coreSrc.includes("prescriptions: Array.isArray(t.prescriptions)"));
+}
+
+console.log("PASS: B1-457 Annex 6 annual antimicrobial report (Stages 1 & 2): grouping, 48.1-48.3 species/stage, prescribed vs used, provider profile, prescription CRUD, and offline .xlsx.");

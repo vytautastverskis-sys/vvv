@@ -1,6 +1,6 @@
 "use strict";
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-const STORE_A = "vet_gyvuliai_v1", STORE_M = "vet_vaistai_v1", STORE_T = "vet_gydymai_v1", STORE_N = "vet_narkotiniai_v1", STORE_SUP = "vet_tiekejai_v1", KEYSTORE = "vet_api_key", VETSTORE = "vet_doctor_name";
+const STORE_A = "vet_gyvuliai_v1", STORE_M = "vet_vaistai_v1", STORE_T = "vet_gydymai_v1", STORE_N = "vet_narkotiniai_v1", STORE_SUP = "vet_tiekejai_v1", KEYSTORE = "vet_api_key", VETSTORE = "vet_doctor_name", PROVIDER_STORE = "vet_provider_profile_v1";
 const MODEL = "claude-sonnet-5-5";
 const VET_OWNER = "vet";
 
@@ -382,7 +382,29 @@ function loadM(){
 function loadT(){
   let t;
   try{ t = JSON.parse(localStorage.getItem(STORE_T)) || {}; }catch(e){ t = {}; }
-  return { treatments: t.treatments || [] };
+  return { treatments: t.treatments || [], prescriptions: Array.isArray(t.prescriptions) ? t.prescriptions : [] };
+}
+function loadProviderProfile(){
+  let p;
+  try{ p = JSON.parse(localStorage.getItem(PROVIDER_STORE)) || {}; }catch(e){ p = {}; }
+  if(!p || typeof p !== "object" || Array.isArray(p)) p = {};
+  return {
+    providerName: norm(p.providerName),
+    providerCode: norm(p.providerCode),
+    providerPhone: norm(p.providerPhone),
+    providerLicense: norm(p.providerLicense)
+  };
+}
+function saveProviderProfile(data){
+  const p = data && typeof data === "object" ? data : {};
+  const clean = {
+    providerName: norm(p.providerName),
+    providerCode: norm(p.providerCode),
+    providerPhone: norm(p.providerPhone),
+    providerLicense: norm(p.providerLicense)
+  };
+  localStorage.setItem(PROVIDER_STORE, JSON.stringify(clean));
+  return clean;
 }
 function loadN(){
   let n;

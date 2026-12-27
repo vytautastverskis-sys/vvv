@@ -625,3 +625,8 @@ Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ank
 - Atnaujinti js/annual-report.js ir vetas3.html pagal B1-457 46–48 p. ir 6 priedą: atskiros eilutės pagal preparatą/reg. Nr., pakuotę, gyvūno rūšį/kategoriją/etapą (įsk. 2026–2028 m. 48.2 rūšis: antys/žąsys, avys, ožkos, pelekinės žuvys, arkliai, maistiniai triušiai), atskiri 3 („paskirta“) ir 4 („sunaudota“) stulpeliai, 6 st. veiklioji medžiaga iš lapelio, sandėlio filtras ir vietinis .xlsx eksportas.
 - Testai: tests/annual-report.test.cjs PASS, tests/drug-classification.test.cjs PASS, .xlsx ZIP/CRC/XML OK; 32/37 visų testų PASS (5 ankstesni nesusiję gedimai).
 - Dar liko (2 etapas): gydymo formos kategorijos / recepto laukai, teikėjo rekvizitai nustatymuose, palyginimas su oficialia VMVT .xlsx forma (nepatikrinta).
+
+2026-12-27 – metinės antimikrobinių ataskaitos 2 etapas (šaka annual-report-2027-stage2, nepublikuota)
+- Pridėti paslaugų teikėjo rekvizitai nustatymuose (įtraukiami į kopijas ir 6 priedo .xlsx/spausdinimo antraštę), gyvūno kategorijos/etapo pasirinkimas bei tęstinio perdavimo žyma gydymuose (su B1-457 43.9 p. apsauga nuo narkotikų ir „tik vet. gydytojui“ perdavimo), receptinių paskyrimų (3 st., be nurašymo iš sandėlio) įvedimas ataskaitos kortelėje.
+- Testai: annual-report, drug-classification, vial-treatment-integration, auto-backup, cloud-backup-first PASS; visa rinktinė 32/37 PASS.
+- Nepatikrinta: oficialus VMVT .xlsx šablonas.
