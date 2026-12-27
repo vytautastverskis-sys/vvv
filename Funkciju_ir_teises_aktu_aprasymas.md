@@ -310,7 +310,7 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 - **Dar nepatikrinta:** oficialus VMVT `.xlsx` šablonas iš vmvt.lrv.lt.
 - **Testai:** `tests/annual-report.test.cjs`, `tests/drug-classification.test.cjs`, `tests/vial-treatment-integration.test.cjs`, `tests/auto-backup.test.cjs`, `tests/cloud-backup-first.test.cjs` – visi PASS; bendra rinktinė 32/37 PASS (tie patys 5 ankstesni nesusiję gedimai).
 
-### 2026-12-27 — Klasifikavimo pertvarkymo 2B etapas (šaka `classification-2027-stage2b`, dar nepublikuota)
+### 2026-12-27 — Klasifikavimo pertvarkymo 2B etapas (sujungta į `main`, atsarginė šaka `backup-main-2026-12-27-pries-klasifikavimo-2b`)
 - **3 receptiškumo statusai + 3 atskiri kontrolės požymiai** (`js/app-core.js`, `js/medicine-ledgers.js`, `vetas3.html`):
   - Preparato kortelėje receptiškumo sąraše palikti tik trys pagrindiniai pasirinkimai: `Receptinis`, `Nereceptinis`, `Netaikoma (biocidas / priemonė / papildas)` (ir `Nenustatyta`, kai reikia patikrinti).
   - Pridėti trys atskiri trijų būsenų (`Nenustatyta` / `Taip` / `Ne`) pasirinkimai: `Tik veterinarijos gydytojui`, `Narkotinis (II sąrašas)`, `Psichotropinis (III sąrašas)`.
