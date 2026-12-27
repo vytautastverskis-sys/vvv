@@ -627,19 +627,40 @@
           applyBtn.type = "button";
           applyBtn.style.cssText = "padding:4px 9px;font-size:.8rem;margin-right:4px;margin-bottom:4px;";
           applyBtn.onclick = () => {
+            const feedback = byId("registry-reconcile-feedback");
+            feedback.textContent = "";
             const liveDb = root.loadM();
             const liveCard = liveDb.catalog[r.medKey];
-            if (!liveCard) return;
-            applyReconciledRowToCard(liveCard, activeRow);
-            try {
-              root.persist(root.STORE_M, liveDb);
-            } catch (e) {
-              alert("Nepavyko išsaugoti kortelės: " + e.message);
+            if (!liveCard) {
+              feedback.appendChild(mk("div", "Kortelė nerasta. Paleisk sutikrinimą iš naujo.", "msg err"));
               return;
             }
+            if (typeof medicineCardDirty !== "undefined" && medicineCardDirty && medicineCardKey === r.medKey) {
+              feedback.appendChild(mk("div", "Pirmiausia išsaugok šios kortelės pakeitimus ir pakartok sutikrinimą.", "msg warn"));
+              const open = mk("button", "Atidaryti kortelę", "sec");
+              open.type = "button";
+              open.onclick = () => byId("medicine-card-section")?.scrollIntoView({ block: "start" });
+              feedback.appendChild(open);
+              return;
+            }
+            try {
+              applyReconciledRowToCard(liveCard, activeRow);
+              root.persist(STORE_M, liveDb);
+            } catch (e) {
+              feedback.appendChild(mk("div", "Nepavyko išsaugoti kortelės: " + e.message, "msg err"));
+              return;
+            }
+
             delete selectedCandidateByMedKey[r.medKey];
-            if (typeof root.renderM === "function") root.renderM();
+            const saved = mk("div", "VMVT duomenys išsaugoti kortelėje „" + liveCard.name + "“.", "msg ok");
+            const open = mk("button", "Atidaryti atnaujintą kortelę", "sec");
+            open.type = "button";
+            open.onclick = () => openMedicineCardInUi(r.medKey);
+            feedback.appendChild(saved);
+            feedback.appendChild(open);
             renderReconcileResults();
+            if (typeof root.renderM === "function") root.renderM();
+            if (typeof feedback.scrollIntoView === "function") feedback.scrollIntoView({ block: "nearest" });
           };
           td5.appendChild(applyBtn);
           if (chosenCand) {
@@ -726,6 +747,8 @@
     const sumBox = byId("registry-reconcile-summary");
     const resBox = byId("registry-reconcile-results");
     if (!sumBox || !resBox) return;
+    const feedback = byId("registry-reconcile-feedback");
+    if (feedback) feedback.textContent = "";
     sumBox.textContent = "Tikrinamos preparatų kortelės…";
     try {
       lastSnapshot = await readCatalogSnapshotFallback();
