@@ -587,3 +587,7 @@ Naudotojas suderino gamintojo galiojimo išankstinius perspėjimus: likus 30 kal
 
 2026-12-27 – Naudotojo patikslinimas dėl 2027 reikalavimų
 Programos tikslinė versija – nuo 2027 m. taikomi reikalavimai, įskaitant ankstesnius teisės aktus ir formas, kurie 2027 m. lieka galioti. Nekurti dviejų lygiagrečių 2026/2027 sąsajų, pasenusių formų ar papildomo suderinamumo kodo vien dėl bandomųjų duomenų. Atskirti naują redakciją nuo tebegaliojančių prievolių, nenaikinti duomenų ar istorijos automatiškai; jei kada reikės pateikti ankstesnio laikotarpio oficialią ataskaitą, atskirai nuspręsti dėl archyvinės formos. Programos ir testų specifikaciją atnaujinti pagal tikslinę 2027 m. redakciją; išsaugoti atsarginę kodo kopiją prieš kiekvieną publikavimą.
+
+2026-12-27 – narkotinių vaistų ataskaitos juodraščio pataisymas (bandomoji šaka):
+- Apskaitinis likutis skaičiuojamas iš judėjimų ir ataskaitoje neredaguojamas. Faktinis inventorizacijos likutis įvedamas atskirai, automatiškai nekopijuojamas; neįvestas spausdinant žymimas „Nepatikrinta“. Nulis yra galimas faktinis likutis.
+- Aštuoni vietiniai testų rinkiniai praėjo. Oficialios 2027 m. formos, VET žyma ir kiti patikros plano punktai dar nebaigti. Bandomieji apskaitos duomenys nekeisti.
