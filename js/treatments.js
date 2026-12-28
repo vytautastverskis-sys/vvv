@@ -1406,10 +1406,12 @@ $("tprint").onclick = () => {
     ? "Veterinarijos gydytojo atliktų gydymų suvestinė"
     : (farm ? `Laikytojas: <b>${esc(farm.holder)}</b>${farm.holding ? ", valda: " + esc(farm.holding) : ""}` : "Visi ūkiai");
 
-  let html = `<div class="p-page">
+  let html = `<div class="p-page p-treat-journal">
     <h1>Gydomų gyvūnų registracijos žurnalas (VMVT įsakymo B1-457 1 priedas)</h1>
     <div class="p-meta">${sub} &nbsp;|&nbsp; Laikotarpis: <b>${esc(periodLabel)}</b> &nbsp;|&nbsp; Įrašų: <b>${rows.length}</b></div>
-    <table><thead><tr>
+    <table><colgroup>
+      <col style="width:3%"><col style="width:6%"><col style="width:11%"><col style="width:6%"><col style="width:5%"><col style="width:10%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:14%"><col style="width:10%"><col style="width:5%"><col style="width:5%">
+    </colgroup><thead><tr>
       <th>1. Eil. Nr.</th>
       <th>2. Data</th>
       <th>3. Laikytojas</th>

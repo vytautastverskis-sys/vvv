@@ -630,3 +630,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS (be *live* ir *browser*).
 - Nepatikrinta: naršyklės vaizdas su tikru vaistu/kortele, CI.
 - Į main nesujungta.
+
+## 2026-12-27 – Gydymo žurnalo spausdinimas A4 gulščiam lapui + be gyvūno svorio + Trimerazin vnt./kg pataisymas (šaka work/dozavimas-gydymo-juodrastyje-20261227)
+- Pakeista:
+  - js/dosage-calculator.js: inferDoseUnit pirmenybė tabletėms/švirkštams/vnt prieš seną ml/kg; doApply nebeįrašo gyvūno svorio į dozės aprašą.
+  - js/treatments.js: spausdinant gydymo žurnalą (11 stulpelis) nuvalomas gyvūno svoris ir iš senesnių įrašų; pridėta p-treat-journal klasė ir 14 stulpelių proporciniai pločiai (colgroup, 100%).
+  - css/app.css: @page { size: A4 landscape; margin: 8mm }, tr { break-inside: avoid }, kompaktiškas 14 stulpelių išdėstymas (.p-treat-journal), kad tilptų ant gulščio A4 lapo be nukirpimo ir eilučių lūžio.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
+- Nepatikrinta: tikras spausdinimas naršyklėje, CI.
