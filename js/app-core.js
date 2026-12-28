@@ -731,6 +731,7 @@ function renderFarmsTable(){
       else delete d.farms[f.id].shortName;
       persist(STORE_A, d);
       syncFarmSelectors();
+      if(typeof renderA === "function") renderA();
       if(typeof renderM === "function") renderM();
       if(typeof renderT === "function") renderT();
       if(typeof renderBio === "function") renderBio();

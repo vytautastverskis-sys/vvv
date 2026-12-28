@@ -238,6 +238,7 @@ function fillTable(tbl,rows,flag,opts={}){
   thead.appendChild(hr); tbl.appendChild(thead);
   const tb=el("tbody");
   const allTreats = opts.withHistory && typeof loadT === "function" ? (loadT().treatments || []) : [];
+  const farmsMap = typeof loadA === "function" ? (loadA().farms || {}) : {};
   for(const a of rows){
     const tr=el("tr");
     const c=flag?flag(a):""; if(c) tr.className=c;
@@ -260,6 +261,11 @@ function fillTable(tbl,rows,flag,opts={}){
           tag.style.fontSize = ".75rem";
           td.appendChild(tag);
         }
+      } else if(k === "holder"){
+        const shortH = a.farm_id && farmsMap[a.farm_id]?.shortName ? norm(farmsMap[a.farm_id].shortName) : "";
+        const fullH = a.holder || "";
+        td.textContent = shortH || fullH;
+        if(shortH && fullH && shortH !== fullH) td.title = fullH;
       } else if(k === "breed"){
         const fullB = norm(a.breed || "");
         const shortB = typeof abbreviateBreed === "function" ? abbreviateBreed(fullB) : fullB;
