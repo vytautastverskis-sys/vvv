@@ -196,14 +196,18 @@ function applySelectedAnimalsToForm(){
     + (chosen.length > 1 ? ` (${chosen.length} gyv.)` : "");
   $("t-withhold-species").value = spList[0] || "";
   const ages = chosen.map(a => Number(ageMonths(a.birth_date))).filter(n => Number.isFinite(n) && n >= 0);
-  if(ages.length){
-    const minA = Math.min(...ages), maxA = Math.max(...ages);
-    $("t-age").value = minA === maxA ? `${minA} mėn.` : `${minA}–${maxA} mėn.`;
-  } else {
-    $("t-age").value = "";
-  }
+  $("t-age").value = formatSelectedAnimalsAge(ages);
   renderTreatMedRows();
 }
+
+function formatSelectedAnimalsAge(ages){
+  const valid = (Array.isArray(ages) ? ages : []).filter(n => Number.isFinite(n) && n >= 0);
+  if(!valid.length) return "";
+  const minA = Math.min(...valid), maxA = Math.max(...valid);
+  if(valid.length > 1 && minA >= 24) return "virš 2 metų";
+  return minA === maxA ? `${minA} mėn.` : `${minA}–${maxA} mėn.`;
+}
+window.formatSelectedAnimalsAge = formatSelectedAnimalsAge;
 
 window.selectAnimalForNewTreatment = function(animalKey){
   if(!animalKey) return;
@@ -326,8 +330,12 @@ function getTreatmentAnimalContext(){
       };
     }
   }
-  const ageMatch = norm($("t-age").value).match(/(\d+(?:[.,]\d+)?)/);
-  const manualAge = ageMatch ? Number(ageMatch[1].replace(",", ".")) : null;
+  const ageText = norm($("t-age").value);
+  const ageMatch = ageText.match(/(\d+(?:[.,]\d+)?)/);
+  let manualAge = ageMatch ? Number(ageMatch[1].replace(",", ".")) : null;
+  if(manualAge !== null && !/mėn|men/i.test(ageText) && /\b(met\w*|m\.)/i.test(ageText)){
+    manualAge = manualAge * 12;
+  }
   return {
     count: 1,
     suggestedWeight: estFn && manualAge !== null ? estFn({ species: norm($("t-withhold-species").value), ageMonths: manualAge }) : null

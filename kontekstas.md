@@ -722,3 +722,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/animal-card.test.cjs: pridėti regresijos testai gyvulio istorijai, išlaukos pabaigos skaičiavimui (įskaitant `plannedLastDoseAt` ir `unknown`), po-importinei VIC baigčių patikrai ir tęstinio gydymo „Gydoma“ žymėjimui.
 - Testai: `node --check js/*.js` OK; **45/45** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, realus VIC Word failo įkėlimas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – Kelių gyvulių amžius gydymo žurnale: „virš 2 metų“ nuo 24 mėn. (šaka work/grupes-amzius-virs-2m-20261228, bazė main 3f414f6)
+- Pakeista:
+  - js/treatments.js: pridėta `formatSelectedAnimalsAge(ages)` – pasirinkus daugiau nei 1 gyvulį ir visų amžiui esant >= 24 mėn., lauke „Amžius“ rašoma „virš 2 metų“ vietoj mėnesių intervalo (vienam gyvuliui ir grupėms su jaunesniais nei 24 mėn. lieka tikslus amžius / intervalas mėnesiais); rankinio amžiaus skaityme (`getTreatmentAnimalContext`) tekstas su „met…“ / „m.“ verčiamas į mėnesius (×12).
+  - vetas3.html: atnaujintas `js/treatments.js?v=20261228-age1`.
+  - tests/animal-card.test.cjs: pridėti regresijos testai `formatSelectedAnimalsAge`.
+- Testai: `node --check js/*.js` OK; **45/45** vietiniai `.cjs` testai PASS. Į `main` nesujungta.

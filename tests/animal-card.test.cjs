@@ -174,13 +174,28 @@ const outcomes = ctx.window.vetTreatmentOutcomes;
   assert.equal(list.find((t) => t.id === "other_farm").outcome, "");
 }
 
-// 5. vetas3.html wiring & cache-busting check
+// 5. formatSelectedAnimalsAge: >1 animals all >= 24m -> "virš 2 metų", mixed or <24m -> months interval, 1 animal -> months
+{
+  const treatCode = fs.readFileSync(path.join(ROOT, "js", "treatments.js"), "utf8");
+  const fm = treatCode.match(/function formatSelectedAnimalsAge[\s\S]*?^window\.formatSelectedAnimalsAge = formatSelectedAnimalsAge;/m);
+  assert.ok(fm, "formatSelectedAnimalsAge turi būti apibrėžta js/treatments.js");
+  vm.runInContext(fm[0], ctx, { filename: "js/treatments.js#age" });
+  const fmtAge = ctx.window.formatSelectedAnimalsAge;
+  assert.equal(fmtAge([48]), "48 mėn.", "vienam gyvuliui lieka tikslus amžius mėnesiais");
+  assert.equal(fmtAge([24, 60, 84]), "virš 2 metų", "keliems gyvuliams >= 24 mėn. rodoma virš 2 metų");
+  assert.equal(fmtAge([25, 25]), "virš 2 metų");
+  assert.equal(fmtAge([6, 14]), "6–14 mėn.", "jaunesniems nei 24 mėn. lieka intervalas");
+  assert.equal(fmtAge([12, 48]), "12–48 mėn.", "mišriai grupei lieka intervalas");
+  assert.equal(fmtAge([]), "");
+}
+
+// 6. vetas3.html wiring & cache-busting check
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="animal-card-section"'));
   assert.ok(html.includes('id="animal-outcome-review"'));
   assert.ok(html.includes('js/animals.js?v=20261228-card1'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-card1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-age1'));
 }
 
 console.log("OK animal-card");
