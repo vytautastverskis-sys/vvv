@@ -775,3 +775,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/treatment-stage2.test.cjs (naujas), tests/animal-card.test.cjs, tests/animal-condition.test.cjs, tests/treatment-stage1.test.cjs: pridėti regresijos testai visai II etapo logikai.
 - Testai: `node --check js/*.js` OK; **48/48** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – Visiško švaraus starto mygtukas bandomajai aplinkai (šaka work/visiskas-svarus-startas-20261228, bazė main c4e436c)
+- Pakeista:
+  - vetas3.html: skiltyje „Nustatymai ir kopijos“ pridėtas raudonas mygtukas `#wipe-clean-start` („Visiškas švarus startas (ištrinti visus asmeninius duomenis)“) ir būsenos eilutė `#wipe-clean-start-msg`; atnaujintas `js/settings-backup.js?v=20261228-clean1`.
+  - js/settings-backup.js: pridėta `buildCleanStartPayload(currentM)` ir `#wipe-clean-start` eiga — prieš valymą automatiškai atsisiunčia JSON atsarginę kopiją, reikalauja patvirtinimui įrašyti `ŠVARUS STARTAS`, atomiškai per `persistMany` išvalo ūkius, gyvulius, veterinaro ir paslaugų teikėjo rekvizitus, tiekėjus, vaistų partijas, likučius, judėjimus, sąskaitas, paraiškas, atliekas, mėnesinius archyvus, gydymų ir narkotikų žurnalus, **palikdamas** neutralų vaistų katalogą (kortelių išlaukų/dozavimo taisykles ir PDF nuorodas, nuvalant savikainos laukus), R2 PDF failus bei DI API raktus, ir sinchronizuoja tuščią būseną debesyje.
+  - tests/clean-start.test.cjs (naujas): regresijos testai `buildCleanStartPayload` ir `vetas3.html` susiejimui.
+- Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, gyvas debesies valymas, CI. Į `main` nesujungta.

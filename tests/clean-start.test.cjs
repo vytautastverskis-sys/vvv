@@ -1,0 +1,81 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT = path.join(__dirname, "..");
+
+function loadCleanStart() {
+  const code = fs.readFileSync(path.join(ROOT, "js", "settings-backup.js"), "utf8");
+  const start = code.indexOf("// Visiškas švarus startas:");
+  assert.ok(start > 0, "clean start blokas turi būti js/settings-backup.js");
+  const slice = code.slice(start);
+  const ctx = vm.createContext({
+    console,
+    Object,
+    JSON,
+    $: () => null,
+    window: {}
+  });
+  ctx.window = ctx;
+  vm.runInContext(slice, ctx, { filename: "js/settings-backup.js#cleanStart" });
+  return ctx.window.vetCleanStart;
+}
+
+const api = loadCleanStart();
+
+// 1. buildCleanStartPayload clears all personal/accounting data but preserves neutral catalog cards & PDF links
+{
+  const currentM = {
+    catalog: {
+      synulox: {
+        name: "Synulox",
+        registryId: "LT/2/99/1234",
+        pdfKey: "pdfs/synulox.pdf",
+        withdrawalRules: [{ species: "Galvijas", product: "Pienas", duration: 60, unit: "hours" }],
+        leafletData: { dosing_rules: [{ species: "Galvijas", dose_text: "1 ml / 20 kg" }] },
+        lastUnitCost: 12.5,
+        unitCost: 12.5,
+        privateCost: 9.9
+      }
+    },
+    batches: { b1: { id: "b1", qty_left: 50 } },
+    movements: [{ id: "mv1", qty: 100 }],
+    wasteLog: [{ id: "w1" }],
+    paraiskos: [{ id: "p1" }],
+    monthlyArchives: [{ id: "a1" }]
+  };
+
+  const payload = JSON.parse(JSON.stringify(api.buildCleanStartPayload(currentM)));
+
+  // Cleared stores
+  assert.deepEqual(payload.animals, { farms: {}, animals: {} });
+  assert.deepEqual(payload.medicines.batches, {});
+  assert.deepEqual(payload.medicines.movements, []);
+  assert.deepEqual(payload.medicines.wasteLog, []);
+  assert.deepEqual(payload.medicines.paraiskos, []);
+  assert.deepEqual(payload.medicines.monthlyArchives, []);
+  assert.deepEqual(payload.treatments, { treatments: [], prescriptions: [] });
+  assert.deepEqual(payload.narcotics, { pending: [], rejected: [], corrections: [], dismissedAlerts: [], withdrawals: [] });
+  assert.deepEqual(payload.suppliers, []);
+  assert.deepEqual(payload.provider, { providerName: "", providerCode: "", providerPhone: "", providerLicense: "" });
+
+  // Preserved neutral catalog card & PDF metadata, stripped private costs
+  assert.ok(payload.medicines.catalog.synulox);
+  assert.equal(payload.medicines.catalog.synulox.pdfKey, "pdfs/synulox.pdf");
+  assert.equal(payload.medicines.catalog.synulox.withdrawalRules.length, 1);
+  assert.equal(payload.medicines.catalog.synulox.leafletData.dosing_rules.length, 1);
+  assert.equal(payload.medicines.catalog.synulox.lastUnitCost, undefined);
+  assert.equal(payload.medicines.catalog.synulox.unitCost, undefined);
+  assert.equal(payload.medicines.catalog.synulox.privateCost, undefined);
+}
+
+// 2. vetas3.html wiring check
+{
+  const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
+  assert.ok(html.includes('id="wipe-clean-start"'));
+  assert.ok(html.includes('id="wipe-clean-start-msg"'));
+  assert.ok(html.includes('js/settings-backup.js?v=20261228-clean1'));
+}
+
+console.log("OK clean-start");

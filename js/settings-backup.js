@@ -259,3 +259,116 @@ if ($("wipe-test-accounting")) {
     } finally { btn.disabled=false; }
   };
 }
+
+// Visiškas švarus startas: ištrina asmeninius ir apskaitos duomenis, palieka neutralų vaistų katalogą (korteles / taisykles / PDF nuorodas) ir API raktus.
+function buildCleanStartPayload(currentM){
+  const srcCatalog = (currentM && currentM.catalog && typeof currentM.catalog === "object") ? currentM.catalog : {};
+  const cleanCatalog = {};
+  for(const [k, card] of Object.entries(srcCatalog)){
+    if(!card || typeof card !== "object") continue;
+    const copy = JSON.parse(JSON.stringify(card));
+    delete copy.lastUnitCost;
+    delete copy.unitCost;
+    delete copy.privateCost;
+    cleanCatalog[k] = copy;
+  }
+  return {
+    animals: { farms: {}, animals: {} },
+    medicines: {
+      catalog: cleanCatalog,
+      batches: {},
+      movements: [],
+      wasteLog: [],
+      paraiskos: [],
+      monthlyArchives: []
+    },
+    treatments: { treatments: [], prescriptions: [] },
+    narcotics: { pending: [], rejected: [], corrections: [], dismissedAlerts: [], withdrawals: [] },
+    suppliers: [],
+    provider: { providerName: "", providerCode: "", providerPhone: "", providerLicense: "" }
+  };
+}
+
+if($("wipe-clean-start")){
+  $("wipe-clean-start").onclick = async () => {
+    const btn = $("wipe-clean-start"), out = $("wipe-clean-start-msg");
+    btn.disabled = true;
+    let changed = false;
+    try{
+      const hasCloud = typeof window.vetSyncNow === "function";
+      if(hasCloud){
+        out.textContent = "Tikrinama debesies sinchronizacija…";
+        try{ await window.vetSyncNow(); }catch(_){}
+      }
+      const aDb = loadA(), mDb = loadM(), tDb = loadT(), nDb = loadN(), sups = loadSuppliers();
+      const summary = [
+        `Ūkiai: ${Object.keys(aDb.farms || {}).length}`,
+        `Gyvuliai: ${Object.keys(aDb.animals || {}).length}`,
+        `Partijos: ${Object.keys(mDb.batches || {}).length}`,
+        `Judėjimai/sąskaitos: ${(mDb.movements || []).length}`,
+        `Gydymai: ${(tDb.treatments || []).length}`,
+        `Narkotikai: ${(nDb.pending || []).length + (nDb.withdrawals || []).length}`,
+        `Tiekėjai: ${sups.length}`,
+        `Išliks vaistų kortelių (taisyklės/PDF): ${Object.keys(mDb.catalog || {}).length}`
+      ].join("; ");
+
+      if(!confirm(
+        "VISIŠKAS ŠVARUS STARTAS (skirta bandomajai aplinkai prieš realų darbą).\n\n" +
+        "BUS IŠTRINTA: ūkiai, gyvuliai, veterinaro ir teikėjo rekvizitai, tiekėjai, visi vaistų likučiai, sąskaitos, paraiškos, atliekos, mėnesiniai archyvai, gydymų ir narkotikų žurnalai.\n" +
+        "IŠLIKS: oficialus VMVT katalogas, parsiųsti PDF failai, vaistų kortelių išlaukų/dozavimo taisyklės ir DI API raktai.\n\n" +
+        summary + "\n\nPrieš valymą bus automatiškai atsisiųsta JSON atsarginė kopija. Tęsti?"
+      )){
+        out.textContent = "Atšaukta.";
+        return;
+      }
+
+      downloadBackup();
+      const typed = prompt("Įsitikink, kad JSON kopija atsisiųsta ir programa uždaryta kituose įrenginiuose.\nNorint visiškai išvalyti asmeninius ir apskaitos duomenis, įrašyk tiksliai: ŠVARUS STARTAS");
+      if(norm(typed) !== "ŠVARUS STARTAS"){
+        out.textContent = "Atšaukta; duomenys nepakeisti.";
+        return;
+      }
+
+      const payload = buildCleanStartPayload(loadM());
+      persistMany([
+        [STORE_A, payload.animals],
+        [STORE_M, payload.medicines],
+        [STORE_T, payload.treatments],
+        [STORE_N, payload.narcotics],
+        [STORE_SUP, payload.suppliers]
+      ]);
+      localStorage.removeItem(VETSTORE);
+      saveProviderProfile(payload.provider);
+      if($("t-vet")) $("t-vet").value = "";
+      if($("vet-default")) $("vet-default").value = "";
+      if(typeof fillProviderProfileForm === "function") fillProviderProfileForm();
+      if(typeof renderSuppliersTable === "function") renderSuppliersTable();
+      if(typeof syncFarmSelectors === "function") syncFarmSelectors();
+      if(typeof renderA === "function") renderA();
+      if(typeof renderM === "function") renderM();
+      if(typeof renderT === "function") renderT();
+      if(typeof renderN === "function") renderN();
+      if(typeof renderMonthlyArchive === "function") renderMonthlyArchive();
+      if(typeof renderWasteLog === "function") renderWasteLog();
+      changed = true;
+
+      if(hasCloud){
+        out.textContent = "Išvalyta vietoje. Sinchronizuojama su debesiu…";
+        await window.vetSyncNow();
+        if(typeof window.vetVerifyAccountingSync === "function"){
+          await window.vetVerifyAccountingSync();
+        }
+        out.textContent = `Visiškas švarus startas atliktas ir patvirtintas debesyje. Išliko neutralių vaistų kortelių: ${Object.keys(payload.medicines.catalog).length}.`;
+      } else {
+        out.textContent = `Visiškas švarus startas atliktas vietoje. Išliko neutralių vaistų kortelių: ${Object.keys(payload.medicines.catalog).length}.`;
+      }
+    }catch(e){
+      out.textContent = (changed ? "Vietinis valymas atliktas, bet debesies patvirtinimas nepavyko: " : "Valymas neatliktas: ") + e.message;
+    }finally{
+      btn.disabled = false;
+    }
+  };
+}
+
+window.vetCleanStart = Object.freeze({ buildCleanStartPayload });
+
