@@ -222,7 +222,7 @@ Griežtos saugumo taisyklės:
       const out = [];
       let cur = { heading: "Pradžia", text: "" };
       for (const line of raw.split(/\r?\n/)) {
-        if (/^\s*\d{1,2}(?:\.\d{1,2})*\.?\s+\S+/.test(line)) {
+        if (/^\s*[1-9]\d?(?:\.\d{1,2})*\.?\s+\S+/.test(line)) {
           if (cur.text.trim()) out.push(cur);
           cur = { heading: line.trim(), text: "" };
         } else {
