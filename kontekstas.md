@@ -729,3 +729,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - vetas3.html: atnaujintas `js/treatments.js?v=20261228-age1`.
   - tests/animal-card.test.cjs: pridėti regresijos testai `formatSelectedAnimalsAge`.
 - Testai: `node --check js/*.js` OK; **45/45** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
+
+## 2026-12-28 – Automatinis „8. Sveikatos būklė“ parinkimas ir neprivalomas „Temp. (°C)“ laukelis (šaka work/gyvuno-bukle-auto-20261228, bazė work/grupes-amzius-virs-2m-20261228 f9e06f0)
+- Pakeista:
+  - vetas3.html: 8 skiltyje pridėtas išskleidžiamas būklės pasirinkimas (`#t-condition`: `Patenkinama`, `Kliniškai sveikas`, `Vidutinė`, `Sunki`), komentaro laukelis šalia (`#t-state`), automatinio parinkimo užuomina (`#t-condition-hint`) ir atskiras neprivalomas `Temp. (°C)` laukelis (`#t-temp`) su galvijų grupės orientacinės normos užuomina (`#t-temp-norm`); atnaujintas `js/treatments.js?v=20261228-cond1`.
+  - js/treatments.js: įdiegti `parseBodyTemperature`, `getNormalTemperatureRange` (pieninė karvė 38,0–39,3 °C, mėsinė karvė 36,7–39,1 °C, bulius 38,0–39,0 °C, telyčia 38,0–39,3 °C, veršelis 38,5–39,5 °C), `suggestAnimalCondition` (prioritetas: `Sunki` ≥40,5 / ≤37,5 °C ar kritiniai požymiai → `Vidutinė` 39,5–40,4 °C ar ūmi eiga → `Kliniškai sveikas` profilaktikai / parazitų kontrolei, išskyrus niežus/demodekozę → `Patenkinama`), `composeTreatmentStateText` (neįvedus temperatūros joks išgalvotas skaičius negeneruojamas). Ranka pakeitus būklę automatika sustabdoma iki įrašo išsaugojimo.
+  - tests/animal-condition.test.cjs ir tests/animal-card.test.cjs: pridėti regresijos testai visoms 4 taisyklėms, išimtims, temperatūros skaitymui, normoms ir būklės tekstui.
+- Testai: `node --check js/*.js` OK; **46/46** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.

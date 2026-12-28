@@ -195,7 +195,7 @@ const outcomes = ctx.window.vetTreatmentOutcomes;
   assert.ok(html.includes('id="animal-card-section"'));
   assert.ok(html.includes('id="animal-outcome-review"'));
   assert.ok(html.includes('js/animals.js?v=20261228-card1'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-age1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-cond1'));
 }
 
 console.log("OK animal-card");

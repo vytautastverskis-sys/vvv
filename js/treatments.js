@@ -541,6 +541,7 @@ function renderTreatMedRows(){
     if(val.selected)costSummary.textContent="Preliminari vaistų savikaina be PVM: "+(val.unknown?"žinoma dalis "+privateCostFmt(val.total)+" (ne visos kainos / kiekiai žinomi)":privateCostFmt(val.total));
   };
   refreshCost();
+  if(typeof updateTreatmentConditionAuto === "function") updateTreatmentConditionAuto();
   const farmId = $("t-farm").value;
   const species = norm($("t-withhold-species").value);
   const farms = loadA().farms;
@@ -1187,7 +1188,11 @@ $("t-to-review").onclick = () => {
     animalCategory,
     age: norm($("t-age").value),
     onset: $("t-onset").value || "",
-    state: norm($("t-state").value),
+    state: composeTreatmentStateText(
+      $("t-condition") ? $("t-condition").value : "Patenkinama",
+      norm($("t-state").value),
+      parseBodyTemperature($("t-temp") ? $("t-temp").value : "", "")
+    ),
     tests: norm($("t-tests").value),
     diag,
     withhold: norm($("t-withhold").value),
@@ -1201,7 +1206,7 @@ $("t-to-review").onclick = () => {
   const p = el("div");
   p.innerHTML = `<b>Ūkio gydymų žurnalo Nr.:</b> ${tDraft.seq_no} (${year} m.) &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
     <b>Laikytojas:</b> ${esc(tDraft.holder_info)}<br>
-    <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}`;
+    <b>Būklė:</b> ${esc(tDraft.state || "–")} &nbsp;|&nbsp; <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}`;
   sumBox.appendChild(p);
 
   if(tDraft.meds.length){
@@ -1411,7 +1416,10 @@ $("t-commit").onclick = () => {
     $("t-withhold-species").value = "";
     if($("t-animal-category")) $("t-animal-category").value = "";
     $("t-age").value = "";
+    tConditionManualOverride = false;
+    if($("t-condition")) $("t-condition").value = "Patenkinama";
     $("t-state").value = "";
+    if($("t-temp")) $("t-temp").value = "";
     $("t-tests").value = "";
     $("t-diag").value = "";
     $("t-withhold").value = "";
@@ -1769,5 +1777,176 @@ $("tprint").onclick = () => {
   $("print-sheet").innerHTML = html;
   window.print();
 };
+
+// ===== Automatinis „8. Sveikatos būklė“ parinkimas ir temperatūros norma =====
+let tConditionManualOverride = false;
+
+function parseBodyTemperature(tempInput, fallbackText = ""){
+  const raw = String(tempInput ?? "").trim().replace(",", ".");
+  if(raw){
+    const m = raw.match(/(\d{2}(?:\.\d+)?)/);
+    if(m){
+      const v = Number(m[1]);
+      if(Number.isFinite(v) && v >= 30 && v <= 45) return v;
+    }
+  }
+  const fb = String(fallbackText ?? "").replace(/,/g, ".");
+  if(fb){
+    const m1 = fb.match(/(?:\b(?:t|temp\.?|temperat[uū]ra)\s*[=:]?\s*)(\d{2}(?:\.\d+)?)/i)
+      || fb.match(/(\d{2}(?:\.\d+)?)\s*°\s*c\b/i);
+    if(m1){
+      const v = Number(m1[1]);
+      if(Number.isFinite(v) && v >= 30 && v <= 45) return v;
+    }
+  }
+  return null;
+}
+
+function getNormalTemperatureRange({ species = "", sex = "", breed = "", ageMonths: ageM = null, category = "" } = {}){
+  const sp = String(species || "").toLowerCase();
+  const cat = String(category || "").toLowerCase();
+  const isCattle = /galvij|karv|bul|tely|verš|vers/.test(sp) || /^cattle/.test(cat);
+  if(!isCattle) return null;
+
+  const sx = String(sex || "").toLowerCase();
+  const br = String(breed || "").toLowerCase();
+  const m = Number(ageM);
+  const hasAge = ageM !== null && ageM !== undefined && ageM !== "" && Number.isFinite(m) && m >= 0;
+
+  if(/calv|verš|vers/.test(cat) || /verš|vers/.test(sp) || (hasAge && m < 12)){
+    return { group: "Veršelis", min: 38.5, max: 39.5, note: "Norma veršeliui: 38,5–39,5 °C" };
+  }
+  if(/bull|bul/.test(cat) || /patin|bul/.test(sx)){
+    return { group: "Bulius", min: 38.0, max: 39.0, note: "Norma buliui: 38,0–39,0 °C" };
+  }
+  if(/tely/.test(sp) || (hasAge && m >= 12 && m < 24)){
+    return { group: "Telyčia", min: 38.0, max: 39.3, note: "Norma telyčiai: 38,0–39,3 °C" };
+  }
+  if(/beef|mėsin|mesin/.test(cat) || /limuzin|šarol|sarol|angus|hereford|aubrak|aubrac|simmental|galov|galloway|belg|mėsin|mesin|blond/.test(br)){
+    return { group: "Suaugusi karvė (mėsinė)", min: 36.7, max: 39.1, note: "Norma mėsinei karvei: 36,7–39,1 °C" };
+  }
+  return { group: "Suaugusi karvė (pieninė)", min: 38.0, max: 39.3, note: "Norma pieninei karvei: 38,0–39,3 °C (≥ 39,5 °C – karščiavimas)" };
+}
+
+function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment = "", medTexts = [] } = {}){
+  const t = tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC)) ? Number(tempC) : null;
+  const diagLow = String(diag || "").toLowerCase();
+  const clinicalLow = `${diag || ""} ${tests || ""} ${comment || ""}`.toLowerCase();
+  const medLow = (Array.isArray(medTexts) ? medTexts.join(" ") : String(medTexts || "")).toLowerCase();
+  const allLow = `${diagLow} ${medLow}`;
+
+  // 1 (aukščiausias prioritetas): Kritiniai rodikliai -> Sunki
+  if(t !== null && (t >= 40.5 || t <= 37.5)){
+    return { condition: "Sunki", reason: `kritinė temp. ${String(t).replace(".", ",")} °C` };
+  }
+  if(/(parez|seps|guli|nesikel|apsinuodij|kolaps|šok|sok\b|kom[ao]\b|agonij)/i.test(clinicalLow)){
+    return { condition: "Sunki", reason: "kritiniai požymiai" };
+  }
+
+  // 2: Karščiavimas / ūmi eiga -> Vidutinė
+  if(t !== null && t >= 39.5 && t < 40.5){
+    return { condition: "Vidutinė", reason: `karščiavimas ${String(t).replace(".", ",")} °C` };
+  }
+  if(/(ūmin|umin|bronchopneumon|pneumon|metrit|endometrit|karščiav|karsciav)/i.test(clinicalLow)){
+    return { condition: "Vidutinė", reason: "ūmi eiga / karščiavimas" };
+  }
+
+  // 3: Profilaktika ir parazitų kontrolė -> Kliniškai sveikas (išskyrus niežus, demodekozę ir pan.)
+  const hasParasiticLesion = /(niež|niez|demodekoz|sarkoptoz|psoroptoz|grybel|trichofit)/i.test(diagLow);
+  if(!hasParasiticLesion && /(vakcin|dehelmint|dezinsekc|ektoparazit|nuo\s+erki|nuo\s+utėl|nuo\s+utel|nuo\s+musi|užtrūkin|uztrukin|užtruk|uztruk|ragų\s+šalin|ragu\s+salin|nuragin|kastrac|nagų\s+tvark|nagu\s+tvark|profilakt|ivermektin|ivermectin|doramektin|doramectin|eprinomektin|eprinomectin|deltametrin|deltamethrin|butox|pour[\s-]?on|orbeseal|bovaclox|\bdc\b)/i.test(allLow)){
+    return { condition: "Kliniškai sveikas", reason: "profilaktika / parazitų kontrolė" };
+  }
+
+  // 4: Pagal nutylėjimą -> Patenkinama
+  return { condition: "Patenkinama", reason: "" };
+}
+
+function composeTreatmentStateText(condition, comment = "", tempC = null){
+  const cond = norm(condition) || "Patenkinama";
+  const comm = norm(comment);
+  const t = tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC)) ? Number(tempC) : null;
+  const parts = [];
+  const commStartsWithCond = comm && comm.toLowerCase().startsWith(cond.toLowerCase());
+  if(!commStartsWithCond) parts.push(cond);
+  if(t !== null && !/°\s*c|\bt\s*\d{2}/i.test(comm)){
+    parts.push(`t ${String(t).replace(".", ",")} °C`);
+  }
+  if(comm) parts.push(comm);
+  return parts.join(", ");
+}
+
+function updateTreatmentConditionAuto(){
+  const normBox = $("t-temp-norm");
+  if(normBox){
+    const aDb = loadA();
+    const chosen = tSelectedAnimals.map(k => aDb.animals[k]).filter(Boolean);
+    const first = chosen[0] || null;
+    const ages = chosen.map(a => Number(ageMonths(a.birth_date))).filter(n => Number.isFinite(n) && n >= 0);
+    const avgAge = ages.length ? ages.reduce((s,v)=>s+v,0) / ages.length : null;
+    const range = getNormalTemperatureRange({
+      species: first?.species || norm($("t-withhold-species")?.value),
+      sex: chosen.length === 1 ? (first?.sex || "") : "",
+      breed: chosen.map(a => a.breed).find(Boolean) || "",
+      ageMonths: avgAge,
+      category: norm($("t-animal-category")?.value)
+    });
+    normBox.textContent = range ? range.note : "";
+  }
+
+  const condEl = $("t-condition");
+  const hintEl = $("t-condition-hint");
+  if(!condEl) return;
+  if(tConditionManualOverride){
+    if(hintEl) hintEl.textContent = "Pasirinkta ranka (automatinis keitimas sustabdytas).";
+    return;
+  }
+
+  const tempC = parseBodyTemperature($("t-temp")?.value, `${$("t-tests")?.value || ""} ${$("t-state")?.value || ""}`);
+  const mDb = loadM();
+  const medTexts = [];
+  for(const r of (Array.isArray(tMedRows) ? tMedRows : [])){
+    const b = r?.batchId ? mDb.batches?.[r.batchId] : null;
+    if(!b) continue;
+    medTexts.push(b.name || "");
+    const card = b.med_key ? mDb.catalog?.[b.med_key] : null;
+    if(card){
+      if(card.name) medTexts.push(card.name);
+      if(card.activeSubstance) medTexts.push(card.activeSubstance);
+      if(card.leafletData?.active_substances) medTexts.push(String(card.leafletData.active_substances));
+      if(card.leafletData?.indications) medTexts.push(String(card.leafletData.indications));
+    }
+  }
+  const res = suggestAnimalCondition({
+    tempC,
+    diag: $("t-diag")?.value || "",
+    tests: $("t-tests")?.value || "",
+    comment: $("t-state")?.value || "",
+    medTexts
+  });
+  condEl.value = res.condition;
+  if(hintEl) hintEl.textContent = res.reason ? `Automatiškai: ${res.condition} (${res.reason})` : "";
+}
+
+if($("t-condition")){
+  $("t-condition").onchange = () => {
+    tConditionManualOverride = true;
+    const hintEl = $("t-condition-hint");
+    if(hintEl) hintEl.textContent = "Pasirinkta ranka (automatinis keitimas sustabdytas).";
+  };
+}
+["t-temp", "t-diag", "t-tests", "t-state", "t-animal-category", "t-withhold-species"].forEach(id => {
+  const elNode = $(id);
+  if(!elNode) return;
+  elNode.addEventListener("input", updateTreatmentConditionAuto);
+  elNode.addEventListener("change", updateTreatmentConditionAuto);
+});
+
+window.vetAnimalCondition = Object.freeze({
+  parseBodyTemperature,
+  getNormalTemperatureRange,
+  suggestAnimalCondition,
+  composeTreatmentStateText
+});
+
 
 

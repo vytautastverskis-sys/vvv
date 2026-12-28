@@ -523,7 +523,24 @@
         </label>
         <label><span>6. Amžius</span><input type="text" id="t-age" placeholder="pvz. 36 mėn."></label>
         <label><span>7. Pirmųjų ligos požymių data</span><input type="date" id="t-onset"></label>
-        <label><span>8. Sveikatos būklė</span><input type="text" id="t-state" placeholder="pvz. Vidutinė, t 39.8 °C"></label>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:.86rem;font-weight:600;color:#334155;">8. Sveikatos būklė</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <select id="t-condition" style="flex:1 1 150px;min-width:140px;">
+              <option value="Patenkinama">Patenkinama</option>
+              <option value="Kliniškai sveikas">Kliniškai sveikas</option>
+              <option value="Vidutinė">Vidutinė</option>
+              <option value="Sunki">Sunki</option>
+            </select>
+            <input type="text" id="t-state" placeholder="komentaras (pvz. vangi)" style="flex:1 1 130px;min-width:120px;">
+          </div>
+          <div id="t-condition-hint" class="mut" style="font-size:.78rem;"></div>
+        </div>
+        <label>
+          <span>Temp. (°C) <small class="mut">(neprivaloma)</small></span>
+          <input type="text" id="t-temp" inputmode="decimal" placeholder="pvz. 39,8">
+          <div id="t-temp-norm" class="mut" style="font-size:.78rem;margin-top:2px;"></div>
+        </label>
         <label><span>9. Tyrimai ir rezultatai</span><input type="text" id="t-tests" placeholder="pvz. CMT testas +++, auskultacija"></label>
         <label><span>10. Diagnozė *</span><input type="text" id="t-diag" placeholder="pvz. Kairiojo užpakalinio ketvirčio mastitas"></label>
         <label><span>12. Išlauka / papildoma pastaba</span><input type="text" id="t-withhold" placeholder="Papildoma pastaba (išlauka apskaičiuojama iš kortelės)"></label>
@@ -860,7 +877,7 @@
 <script src="js/registry-reconcile.js?v=20261227-save1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
-<script src="js/treatments.js?v=20261228-age1"></script>
+<script src="js/treatments.js?v=20261228-cond1"></script>
 <script src="js/settings-backup.js?v=20261227-arch1"></script>
 <script src="js/narcotics.js?v=20261227-v1099-1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
