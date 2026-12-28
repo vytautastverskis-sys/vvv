@@ -75,7 +75,12 @@ const api = loadCleanStart();
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="wipe-clean-start"'));
   assert.ok(html.includes('id="wipe-clean-start-msg"'));
-  assert.ok(html.includes('js/settings-backup.js?v=20261228-clean1'));
+  assert.ok(html.includes('id="r2-storage-check"'));
+  assert.ok(!html.includes('id="wipeA"'));
+  assert.ok(!html.includes('id="wipeM"'));
+  assert.ok(!html.includes('id="wipeT"'));
+  assert.ok(!html.includes('id="wipe-test-accounting"'));
+  assert.ok(html.includes('js/settings-backup.js?v=20261228-clean2'));
 }
 
 console.log("OK clean-start");

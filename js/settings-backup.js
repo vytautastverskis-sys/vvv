@@ -212,13 +212,13 @@ $("restore-apply").onclick = ()=>{
   syncFarmSelectors(); renderA(); renderM(); renderT(); renderN(); renderSuppliersTable(); renderProviderProfileFields(); if(typeof renderMedicalWaste === "function") renderMedicalWaste(); if(typeof renderParaiskos === "function") renderParaiskos(); if(typeof renderMonthlyArchive === "function") renderMonthlyArchive();
   msg($("restore-msg"),"ok","Atsarginė kopija atkurta. API raktas ir gydytojo nustatymas nepakeisti.");
 };
-$("wipeA").onclick = ()=>{ if(confirm("Tikrai ištrinti visą gyvulių sąrašą? Tai nebeatstatoma, nebent turi atsarginę kopiją.")){ localStorage.removeItem(STORE_A); syncFarmSelectors(); renderA(); } };
-$("wipeM").onclick = ()=>{
+if($("wipeA")) $("wipeA").onclick = ()=>{ if(confirm("Tikrai ištrinti visą gyvulių sąrašą? Tai nebeatstatoma, nebent turi atsarginę kopiją.")){ localStorage.removeItem(STORE_A); syncFarmSelectors(); renderA(); } };
+if($("wipeM")) $("wipeM").onclick = ()=>{
   if(loadN().pending.length){ alert("Pirmiausia patvirtink nurašymus arba pataisyk laukiančias narkotinių vaistų eilutes."); return; }
   if(loadM().movements.some(m=>m.kind==="narkotinis"&&m.type==="nurašymas")||loadN().withdrawals.some(w=>w.status==="approved"||w.status==="cancelled")){ alert("Vaistų ištrinti negalima, nes nurašymų lape yra išsaugotų narkotinių vaistų nurašymų. Pirminiai įrašai turi likti atsekami."); return; }
   if(confirm("Tikrai ištrinti visus vaistus, likučius ir žurnalą? Tai nebeatstatoma, nebent turi atsarginę kopiją.")){ localStorage.removeItem(STORE_M); renderM(); }
 };
-$("wipeT").onclick = ()=>{
+if($("wipeT")) $("wipeT").onclick = ()=>{
   if(loadN().pending.length){ alert("Pirmiausia patvirtink nurašymus arba pataisyk laukiančias narkotinių vaistų eilutes."); return; }
   if(loadM().movements.some(m=>m.kind==="narkotinis"&&m.type==="nurašymas")||loadN().withdrawals.some(w=>w.status==="approved"||w.status==="cancelled")){ alert("Gydymų ištrinti negalima, nes jų narkotinių vaistų nurašymų įrašai turi likti susieti ir atsekami."); return; }
   if(confirm("Tikrai ištrinti visus gydymo įrašus? (Vaistų likučiai nebus atstatyti.)")){ localStorage.removeItem(STORE_T); renderT(); }
