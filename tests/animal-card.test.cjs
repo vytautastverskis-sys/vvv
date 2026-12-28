@@ -1,0 +1,186 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT = path.join(__dirname, "..");
+
+function makeStubEl() {
+  return {
+    value: "",
+    textContent: "",
+    innerHTML: "",
+    disabled: false,
+    checked: false,
+    style: {},
+    children: [],
+    classList: { add() {}, remove() {}, toggle() {} },
+    appendChild(c) { this.children.push(c); return c; },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    scrollIntoView() {}
+  };
+}
+
+function loadContext() {
+  const els = {};
+  const $ = (id) => {
+    if (!els[id]) els[id] = makeStubEl();
+    return els[id];
+  };
+  const ctx = vm.createContext({
+    console,
+    Date,
+    Math,
+    Set,
+    Map,
+    Array,
+    Object,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    $,
+    window: {},
+    document: {
+      createElement: () => makeStubEl(),
+      createTextNode: (t) => ({ textContent: String(t) })
+    },
+    norm: (v) => String(v ?? "").trim(),
+    el: (tag, txt, cls) => ({ tag, textContent: txt ?? "", className: cls || "", style: {}, children: [], appendChild(c) { this.children.push(c); return c; } }),
+    msg: () => {},
+    esc: (s) => String(s ?? ""),
+    ageMonths: () => "",
+    makeFarmId: (h, v) => `${h}::${v}`,
+    STORE_A: "store_a",
+    STORE_T: "store_t",
+    STORE_M: "store_m",
+    STORE_N: "store_n",
+    VET_OWNER: "vet",
+    loadA: () => ({ farms: {}, animals: {} }),
+    loadT: () => ({ treatments: [] }),
+    loadM: () => ({ catalog: {}, batches: {}, movements: [] }),
+    loadN: () => ({ pending: [], withdrawals: [], corrections: [] }),
+    persist: () => {},
+    persistMany: () => {},
+    syncFarmSelectors: () => {},
+    renderM: () => {},
+    renderN: () => {},
+    uid: () => "id1",
+    fmtQ: (q) => String(q),
+    tableOf: () => {},
+    alert: () => {}
+  });
+  ctx.window = ctx;
+  const animalsCode = fs.readFileSync(path.join(ROOT, "js", "animals.js"), "utf8");
+  vm.runInContext(animalsCode, ctx, { filename: "js/animals.js" });
+
+  // Extract markPriorRecentOpenTreatmentsAsOngoing cleanly from js/treatments.js
+  const treatCode = fs.readFileSync(path.join(ROOT, "js", "treatments.js"), "utf8");
+  const m = treatCode.match(/function markPriorRecentOpenTreatmentsAsOngoing[\s\S]*?^window\.vetTreatmentOutcomes = Object\.freeze\(\{ markPriorRecentOpenTreatmentsAsOngoing \}\);/m);
+  assert.ok(m, "markPriorRecentOpenTreatmentsAsOngoing turi būti apibrėžta js/treatments.js");
+  vm.runInContext(m[0], ctx, { filename: "js/treatments.js#outcomes" });
+  return ctx;
+}
+
+const ctx = loadContext();
+const cards = ctx.window.vetAnimalCards;
+const outcomes = ctx.window.vetTreatmentOutcomes;
+
+// 1. treatmentsForAnimal: single + group treatments, farm scoping, newest-first sort
+{
+  const all = [
+    { id: "t1", farm_id: "F1", animal_num: "LT000001", date: "2026-12-01", seq_no: 1 },
+    { id: "t2", farm_id: "F1", animal_num: "LT000002, LT000001", date: "2026-12-10", seq_no: 5 },
+    { id: "t3", farm_id: "F2", animal_num: "LT000001", date: "2026-12-12", seq_no: 9 },
+    { id: "t4", farm_id: "F1", animal_num: "LT000099", date: "2026-12-15", seq_no: 10 }
+  ];
+  const res = cards.treatmentsForAnimal(all, { farm_id: "F1", number: "LT000001" });
+  assert.deepEqual(Array.from(res.map((t) => t.id)), ["t2", "t1"]);
+}
+
+// 2. isTreatmentWithdrawalFinished: active vs expired, plannedLastDoseAt, and unknown status
+{
+  const nowMs = Date.parse("2026-12-28T12:00:00Z");
+  const expired = {
+    date: "2026-12-10",
+    firstDoseAt: "2026-12-10T08:00:00Z",
+    meds: [{ firstDoseAt: "2026-12-10T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 5, unit: "days" }, { duration: 3, unit: "days" }] }]
+  };
+  assert.equal(cards.isTreatmentWithdrawalFinished(expired, nowMs), true);
+
+  const active = {
+    date: "2026-12-26",
+    firstDoseAt: "2026-12-26T08:00:00Z",
+    meds: [{ firstDoseAt: "2026-12-26T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 10, unit: "days" }] }]
+  };
+  assert.equal(cards.isTreatmentWithdrawalFinished(active, nowMs), false);
+
+  const multiDoseStillActive = {
+    date: "2026-12-20",
+    firstDoseAt: "2026-12-20T08:00:00Z",
+    meds: [{ plannedLastDoseAt: "2026-12-26T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 4, unit: "days" }] }]
+  };
+  assert.equal(cards.isTreatmentWithdrawalFinished(multiDoseStillActive, nowMs), false);
+
+  const unknownStatus = {
+    date: "2026-12-01",
+    firstDoseAt: "2026-12-01T08:00:00Z",
+    meds: [{ withdrawalStatus: "unknown", withdrawalRulesSnapshot: [] }]
+  };
+  assert.equal(cards.isTreatmentWithdrawalFinished(unknownStatus, nowMs), false);
+}
+
+// 3. evaluateFarmTreatmentOutcomesAfterImport: present+expired -> readyRecovered, missing -> missingBlocked
+{
+  const nowMs = Date.parse("2026-12-28T12:00:00Z");
+  const importedNums = new Set(["LT000001", "LT000002"]);
+  const treatments = [
+    // Present, withdrawal finished, open -> readyRecovered
+    { id: "r1", farm_id: "F1", animal_num: "LT000001", date: "2026-12-01", outcome: "", meds: [{ firstDoseAt: "2026-12-01T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 7, unit: "days" }] }] },
+    // Present, withdrawal still active, Gydoma -> stillActive
+    { id: "r2", farm_id: "F1", animal_num: "LT000002", date: "2026-12-26", outcome: "Gydoma", meds: [{ firstDoseAt: "2026-12-26T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 10, unit: "days" }] }] },
+    // Missing from new VIC list, even though withdrawal expired -> missingBlocked (MUST NOT auto-mark Pasveiko)
+    { id: "r3", farm_id: "F1", animal_num: "LT000003", date: "2026-12-01", outcome: "", meds: [{ firstDoseAt: "2026-12-01T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 3, unit: "days" }] }] },
+    // Already closed -> ignored
+    { id: "r4", farm_id: "F1", animal_num: "LT000003", date: "2026-11-15", outcome: "Pasveiko", meds: [{ firstDoseAt: "2026-11-15T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 3, unit: "days" }] }] },
+    // Another farm -> ignored
+    { id: "r5", farm_id: "F2", animal_num: "LT000003", date: "2026-12-01", outcome: "", meds: [{ firstDoseAt: "2026-12-01T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 3, unit: "days" }] }] }
+  ];
+  const ev = cards.evaluateFarmTreatmentOutcomesAfterImport("F1", importedNums, treatments, nowMs);
+  assert.deepEqual(Array.from(ev.readyRecovered.map((x) => x.treatment.id)), ["r1"]);
+  assert.deepEqual(Array.from(ev.stillActive.map((x) => x.treatment.id)), ["r2"]);
+  assert.deepEqual(Array.from(ev.missingBlocked.map((x) => x.treatment.id)), ["r3"]);
+  assert.deepEqual(Array.from(ev.missingBlocked[0].missingNums), ["LT000003"]);
+}
+
+// 4. markPriorRecentOpenTreatmentsAsOngoing: marks prior open treatment within 7 days as Gydoma
+{
+  const list = [
+    { id: "old_open", farm_id: "F1", animal_num: "LT000001", date: "2026-12-01", outcome: "" },
+    { id: "recent_open", farm_id: "F1", animal_num: "LT000001", date: "2026-12-25", outcome: "" },
+    { id: "recent_closed", farm_id: "F1", animal_num: "LT000001", date: "2026-12-24", outcome: "Pasveiko" },
+    { id: "other_animal", farm_id: "F1", animal_num: "LT000002", date: "2026-12-26", outcome: "" },
+    { id: "other_farm", farm_id: "F2", animal_num: "LT000001", date: "2026-12-26", outcome: "" }
+  ];
+  const newRec = { id: "new1", farm_id: "F1", animal_num: "LT000001", date: "2026-12-28", created_at: "2026-12-28T10:00:00Z" };
+  const changed = outcomes.markPriorRecentOpenTreatmentsAsOngoing(list, newRec, 7);
+  assert.equal(changed, 1);
+  assert.equal(list.find((t) => t.id === "recent_open").outcome, "Gydoma");
+  assert.equal(list.find((t) => t.id === "old_open").outcome, "", "senesnis nei 7 d. įrašas neliečiamas");
+  assert.equal(list.find((t) => t.id === "recent_closed").outcome, "Pasveiko", "jau užbaigtas įrašas neperrašomas");
+  assert.equal(list.find((t) => t.id === "other_animal").outcome, "");
+  assert.equal(list.find((t) => t.id === "other_farm").outcome, "");
+}
+
+// 5. vetas3.html wiring & cache-busting check
+{
+  const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
+  assert.ok(html.includes('id="animal-card-section"'));
+  assert.ok(html.includes('id="animal-outcome-review"'));
+  assert.ok(html.includes('js/animals.js?v=20261228-card1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-card1'));
+}
+
+console.log("OK animal-card");

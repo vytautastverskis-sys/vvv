@@ -55,6 +55,40 @@
       <div class="tw" style="max-height:480px"><table id="stable"></table></div>
       <p class="mut" id="sempty">Kol kas nieko neišsaugota.</p>
     </section>
+    <section class="card hidden" id="animal-outcome-review">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <h2 style="margin:0">Gydymų baigčių patikra po sąrašo įkėlimo</h2>
+        <button type="button" class="sec" id="animal-outcome-review-close">Uždaryti</button>
+      </div>
+      <div id="animal-outcome-review-body"></div>
+    </section>
+    <section class="card hidden" id="animal-card-section">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <h2 id="animal-card-title" style="margin:0">Gyvulio kortelė</h2>
+        <div class="row" style="gap:6px;flex-wrap:wrap;">
+          <button type="button" id="animal-card-new-treat">+ Naujas gydymas šiam gyvuliui</button>
+          <button type="button" class="sec" id="animal-card-print">Spausdinti kortelę</button>
+          <button type="button" class="sec" id="animal-card-close">Uždaryti</button>
+        </div>
+      </div>
+      <div class="kv" id="animal-card-meta"></div>
+      <div id="animal-card-active-withhold" style="margin:8px 0;"></div>
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;margin:8px 0;background:#f8fafc;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
+          <label style="margin:0"><span>Orientacinis svoris (kg, skaičiuoklei)</span><input type="number" id="animal-card-weight" min="1" step="1" placeholder="pvz. 600"></label>
+          <label style="margin:0"><span>Žymos (pvz. alergija, stebėti)</span><input type="text" id="animal-card-tags" placeholder="pvz. Mastitas PK, Stebėti"></label>
+          <label style="margin:0"><span>Būsena bandoje</span><select id="animal-card-status"><option value="">Aktyvus bandoje</option><option value="stebeti">Stebėti</option><option value="brokuotina">Brokuotinas</option><option value="isvyko">Išvyko / parduotas</option><option value="skerdykla">Išvežtas į skerdyklą</option><option value="nugaiso">Nugaišo</option></select></label>
+        </div>
+        <label style="display:block;margin:8px 0 0;"><span>Gydytojo pastabos (alergijos, lėtinės problemos, elgesys)</span><textarea id="animal-card-notes" rows="2" style="width:100%" placeholder="Pvz.: Alergija penicilinui, pasikartojantis mastitas PK…"></textarea></label>
+        <div class="row" style="margin-top:6px;gap:8px;align-items:center;">
+          <button type="button" id="animal-card-save-meta">Išsaugoti kortelės pastabas</button>
+          <span class="mut" id="animal-card-meta-msg"></span>
+        </div>
+      </div>
+      <h3 style="margin:12px 0 6px;">Gydymų istorija <span class="mut" id="animal-card-treat-count"></span></h3>
+      <div class="tw" style="max-height:460px"><table id="animal-card-history"></table></div>
+      <p class="mut hidden" id="animal-card-no-history">Šiam gyvuliui gydymų įrašų dar nėra.</p>
+    </section>
   </div>
 
   <!-- ================= VAISTAI ================= -->
@@ -811,7 +845,7 @@
 <div id="print-sheet"></div>
 
 <script src="js/app-core.js?v=20261227-vvais1"></script>
-<script src="js/animals.js?v=20261224q"></script>
+<script src="js/animals.js?v=20261228-card1"></script>
 <script src="js/paraiskos.js?v=20261227-autofill1"></script>
 <script src="js/invoices.js?v=20261227-paraiska-status1"></script>
 <script src="js/preparation-documents.js"></script>
@@ -826,7 +860,7 @@
 <script src="js/registry-reconcile.js?v=20261227-save1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
-<script src="js/treatments.js?v=20261228-islaukos11"></script>
+<script src="js/treatments.js?v=20261228-card1"></script>
 <script src="js/settings-backup.js?v=20261227-arch1"></script>
 <script src="js/narcotics.js?v=20261227-v1099-1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>

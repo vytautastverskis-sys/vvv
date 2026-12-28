@@ -205,6 +205,20 @@ function applySelectedAnimalsToForm(){
   renderTreatMedRows();
 }
 
+window.selectAnimalForNewTreatment = function(animalKey){
+  if(!animalKey) return;
+  const aDb = loadA();
+  const animal = aDb.animals[animalKey];
+  if(!animal) return;
+  if($("t-farm") && animal.farm_id && $("t-farm").value !== animal.farm_id){
+    $("t-farm").value = animal.farm_id;
+  }
+  tSelectedAnimals = [animalKey];
+  applySelectedAnimalsToForm();
+  renderMultiAnimalPicker();
+  $("t-diag")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+};
+
 function getFilteredFarmAnimals(farmId){
   const all = getFarmAnimals(farmId);
   const q = norm($("t-multi-animal-filter")?.value).toLowerCase();
@@ -286,6 +300,21 @@ function getTreatmentAnimalContext(){
   if(tSelectedAnimals.length > 0){
     const chosen = tSelectedAnimals.map(k => aDb.animals[k]).filter(Boolean);
     if(chosen.length){
+      const savedWeights = chosen
+        .map(a => Number(a.cardMeta?.weightKg))
+        .filter(w => Number.isFinite(w) && w > 0);
+      if(savedWeights.length){
+        const avgW = Math.round((savedWeights.reduce((s,v)=>s+v,0) / savedWeights.length) * 10) / 10;
+        return {
+          count: chosen.length,
+          suggestedWeight: {
+            weightKg: avgW,
+            note: chosen.length === 1
+              ? `Svoris iš gyvulio kortelės (${avgW} kg)`
+              : `Vidutinis svoris iš gyvulių kortelių (~${avgW} kg)`
+          }
+        };
+      }
       const ages = chosen.map(a => Number(ageMonths(a.birth_date))).filter(n => Number.isFinite(n) && n >= 0);
       const avgAge = ages.length ? ages.reduce((s,v)=>s+v,0) / ages.length : null;
       const breed = chosen.map(a => a.breed).find(Boolean) || "";
@@ -1355,6 +1384,7 @@ $("t-commit").onclick = () => {
       delete med.withdrawalCardSignature;
       delete med.withdrawalRulesToSave;
     }
+    const markedOngoing = markPriorRecentOpenTreatmentsAsOngoing(tDb.treatments, record, 7);
     tDb.treatments.push(record);
 
     try{
@@ -1381,16 +1411,54 @@ $("t-commit").onclick = () => {
     if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
     renderTreatMedRows();
     const hasPendingNarc = record.meds.some(m => m.narcoticStatus === "pending");
-    msg($("t-msgs"), "ok", hasPendingNarc
+    const ongoingNote = markedOngoing > 0 ? " Ankstesnis atviras šio gyvulio gydymas pažymėtas kaip „Gydoma“." : "";
+    msg($("t-msgs"), "ok", (hasPendingNarc
       ? `Gydymo įrašas Nr. ${record.seq_no} išsaugotas. Narkotinių vaistų kiekis rezervuotas ir laukia atskiro patvirtinimo; kiti vaistai nurašyti.`
-      : `Gydymo įrašas Nr. ${record.seq_no} išsaugotas, o vaistai nurašyti iš likučių.`);
+      : `Gydymo įrašas Nr. ${record.seq_no} išsaugotas, o vaistai nurašyti iš likučių.`) + ongoingNote);
     renderM();
     renderT();
     renderN();
+    if(typeof renderA === "function") renderA();
+    if(typeof renderAnimalCard === "function" && typeof activeAnimalCardKey === "string" && activeAnimalCardKey){
+      renderAnimalCard(activeAnimalCardKey);
+    }
   } finally {
     tCommitBusy = false;
   }
 };
+
+function markPriorRecentOpenTreatmentsAsOngoing(treatments, newRecord, windowDays = 7){
+  if(!Array.isArray(treatments) || !newRecord || !newRecord.farm_id) return 0;
+  const splitFn = typeof splitAnimalNumbers === "function"
+    ? splitAnimalNumbers
+    : (s => String(s || "").split(/[,;\n]+/).map(x => x.trim().toUpperCase()).filter(Boolean));
+  const newNums = new Set(splitFn(newRecord.animal_num));
+  if(!newNums.size) return 0;
+  const parseDayMs = d => {
+    const s = String(d || "").slice(0, 10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return NaN;
+    return Date.parse(s + "T12:00:00Z");
+  };
+  const newMs = parseDayMs(newRecord.date);
+  let count = 0;
+  const stamp = newRecord.created_at || new Date().toISOString();
+  for(const t of treatments){
+    if(!t || t.id === newRecord.id || t.farm_id !== newRecord.farm_id) continue;
+    if(norm(t.outcome)) continue;
+    const tNums = splitFn(t.animal_num);
+    if(!tNums.some(n => newNums.has(n))) continue;
+    const tMs = parseDayMs(t.date);
+    if(Number.isFinite(newMs) && Number.isFinite(tMs)){
+      const diffDays = (newMs - tMs) / 86400000;
+      if(diffDays < 0 || diffDays > windowDays) continue;
+    }
+    t.outcome = "Gydoma";
+    t.outcome_updated_at = stamp;
+    count++;
+  }
+  return count;
+}
+window.vetTreatmentOutcomes = Object.freeze({ markPriorRecentOpenTreatmentsAsOngoing });
 
 function stripAnimalWeightForPrint(doseText){
   return String(doseText || "")
@@ -1564,6 +1632,69 @@ function renderT(){
       ]
     }))
   );
+
+  // Greiti baigties mygtukai atviriems gydymams ir greitas perėjimas į gyvulio kortelę
+  const trNodes = $("ttable").querySelectorAll("tbody tr");
+  const aDb = loadA();
+  rows.forEach((t, idx) => {
+    const tr = trNodes[idx];
+    if(!tr) return;
+    const tds = tr.children;
+    if(tds[5] && t.farm_id && t.animal_num && typeof openAnimalCard === "function"){
+      const nums = (typeof splitAnimalNumbers === "function"
+        ? splitAnimalNumbers(t.animal_num)
+        : String(t.animal_num).split(/[,;\n]+/).map(x => x.trim()).filter(Boolean));
+      if(nums.length === 1){
+        const key = `${t.farm_id}::${nums[0]}`;
+        if(aDb.animals && aDb.animals[key]){
+          tds[5].textContent = "";
+          const link = document.createElement("button");
+          link.type = "button";
+          link.className = "sec";
+          link.style.cssText = "padding:2px 6px;font-size:.82rem;text-align:left;";
+          link.textContent = t.animal_num;
+          link.title = "Atidaryti gyvulio kortelę";
+          link.onclick = () => {
+            if(typeof switchTab === "function") switchTab("animals");
+            openAnimalCard(key);
+          };
+          tds[5].appendChild(link);
+        }
+      }
+    }
+    const outTd = tds[12];
+    if(outTd && typeof setTreatmentOutcomeById === "function"){
+      const cur = norm(t.outcome);
+      const isOpen = typeof isTreatmentOutcomeOpen === "function"
+        ? isTreatmentOutcomeOpen(t)
+        : (!cur || /^gydom/i.test(cur));
+      if(isOpen){
+        outTd.textContent = "";
+        if(cur){
+          const lbl = el("div", cur);
+          lbl.style.cssText = "font-size:.82rem;color:#92400e;margin-bottom:4px;font-weight:600;";
+          outTd.appendChild(lbl);
+        }
+        const bar = el("div");
+        bar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;";
+        const actions = [
+          ["Pasveiko", "Pasveiko"],
+          ["Nugaišo", "Nugaišo"],
+          ["Skerdykla", "Išvežtas į skerdyklą"]
+        ];
+        for(const [label, val] of actions){
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "sec";
+          b.style.cssText = "padding:2px 6px;font-size:.75rem;";
+          b.textContent = label;
+          b.onclick = () => setTreatmentOutcomeById(t.id, val);
+          bar.appendChild(b);
+        }
+        outTd.appendChild(bar);
+      }
+    }
+  });
 }
 
 ["tview-mode","tview-farm","tfrom","tto","tq"].forEach(id => {
