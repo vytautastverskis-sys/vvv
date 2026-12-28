@@ -792,3 +792,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/clean-start.test.cjs, tests/animal-card.test.cjs, tests/animal-condition.test.cjs, tests/treatment-stage1.test.cjs: pridėtas `farmDisplayName` regresijos testas ir atnaujintos `?v=` patikros.
 - Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – Gyvulių veislių trumpinimas sąrašuose (pirmosios žodžių raidės + užvedimo/paspaudimo išskleidimas) (šaka work/veisliu-trumpinimas-20261228, bazė main 1dceed2)
+- Pakeista:
+  - js/app-core.js: pridėta `abbreviateBreed(breed)` (pvz., `Lietuvos juodmargiai` → `LJ`, `Lietuvos žalieji` → `LŽ`, `Lietuvos juodmargiai x Holšteinai` → `LJH`).
+  - js/animals.js: gyvulių lentelėje (`fillTable`) veislė rodoma sutrumpintai su `title` užuomina užvedus pelę ir galimybe paspaudus/bakstelėjus išskleisti pilną pavadinimą (neatidarant kortelės); gyvulio kortelėje ir spausdinime lieka pilnas veislės pavadinimas.
+  - js/treatments.js: gydymo formos gyvulių pasirinkime (`renderMultiAnimalPicker`) veislė rodoma sutrumpintai su `title` užuomina pilnam pavadinimui.
+  - vetas3.html: atnaujinti `?v=20261228-breed1` failams `js/app-core.js`, `js/animals.js`, `js/treatments.js`.
+  - tests/clean-start.test.cjs ir kiti testai: pridėti `abbreviateBreed` testai ir atnaujintos `?v=` patikros.
+- Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS. Į `main` nesujungta.

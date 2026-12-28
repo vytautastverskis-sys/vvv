@@ -260,6 +260,23 @@ function fillTable(tbl,rows,flag,opts={}){
           tag.style.fontSize = ".75rem";
           td.appendChild(tag);
         }
+      } else if(k === "breed"){
+        const fullB = norm(a.breed || "");
+        const shortB = typeof abbreviateBreed === "function" ? abbreviateBreed(fullB) : fullB;
+        if(fullB && shortB !== fullB){
+          const sp = el("span", shortB);
+          sp.title = fullB;
+          sp.style.cssText = "cursor:help;border-bottom:1px dotted #94a3b8;";
+          let expanded = false;
+          sp.onclick = (e) => {
+            e.stopPropagation();
+            expanded = !expanded;
+            sp.textContent = expanded ? `${shortB} (${fullB})` : shortB;
+          };
+          td.appendChild(sp);
+        } else {
+          td.textContent = shortB;
+        }
       } else {
         td.textContent = k==="_age"?ageMonths(a.birth_date):(a[k]||"");
       }

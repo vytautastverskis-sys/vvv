@@ -286,8 +286,10 @@ function renderMultiAnimalPicker(){
       if(st) st.textContent = `Pasirinkta: ${tSelectedAnimals.length} gyv. (rodoma: ${filtered.length} iš ${all.length})`;
     };
     const m = ageMonths(a.birth_date);
-    const meta = [a.name, a.breed, a.sex, m ? `${m} mėn.` : ""].filter(Boolean).join(" • ");
+    const shortB = typeof abbreviateBreed === "function" ? abbreviateBreed(a.breed) : a.breed;
+    const meta = [a.name, shortB, a.sex, m ? `${m} mėn.` : ""].filter(Boolean).join(" • ");
     const txt = el("span", `${a.number}${meta ? " — " + meta : ""}`);
+    if(a.breed) txt.title = a.breed;
     txt.style.fontSize = ".85rem";
     lbl.appendChild(cb); lbl.appendChild(txt);
     list.appendChild(lbl);

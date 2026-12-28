@@ -579,6 +579,19 @@ function farmDisplayName(f){
   return (f.holder || "") + (f.holding ? " (" + f.holding + ")" : "");
 }
 
+function abbreviateBreed(breed){
+  const raw = norm(breed || "");
+  if(!raw) return "";
+  if(/^[A-ZĄČĘĖĮŠŲŪŽ0-9]{1,4}$/.test(raw)) return raw;
+  const words = raw
+    .replace(/[()[\],.;:/\\-]+/g, " ")
+    .split(/\s+/)
+    .map(w => w.trim())
+    .filter(w => w && !/^[x×]$/i.test(w));
+  if(!words.length) return raw;
+  return words.map(w => w[0].toLocaleUpperCase("lt")).join("");
+}
+
 function ownerLabel(ownerId, farms){
   if(!ownerId || ownerId === VET_OWNER) return "Mano (veterinaro) sandėlis";
   const f = (farms || loadA().farms)[ownerId];
