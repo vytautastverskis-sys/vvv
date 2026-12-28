@@ -155,4 +155,48 @@ const api = ctx.vetDosageCalculator;
   assert.equal(fn("Galvijas, Karvė", []), false, "tuščiam sąrašui neįspėja (jau rodoma kita žinutė)");
 }
 
+// 8. Bidirectional sync between qty, dose, courseDays, and intervalHours
+{
+  const tCode = fs.readFileSync(path.join(ROOT, "js", "treatments.js"), "utf8");
+  const f1 = tCode.match(/function calcTreatmentDosesCount\([\s\S]*?\n\}/);
+  const f2 = tCode.match(/function parseSingleDoseFromText\([\s\S]*?\n\}/);
+  const f3 = tCode.match(/function formatSingleDoseText\([\s\S]*?\n\}/);
+  const f4 = tCode.match(/function syncTreatmentDoseAndQty\([\s\S]*?\n\}/);
+  assert.ok(f1 && f2 && f3 && f4);
+  const sCtx = vm.createContext({});
+  vm.runInContext([f1[0], f2[0], f3[0], f4[0]].join("\n"), sCtx);
+
+  const row = { qty: "42", dose: "14 vnt per kartą", courseDays: "3", intervalHours: "24" };
+
+  // Change qty 42 -> 30 => dose becomes 10 vnt per kartą
+  row.qty = "30";
+  assert.equal(sCtx.syncTreatmentDoseAndQty(row, "qty", 1, "vnt"), true);
+  assert.equal(row.dose, "10 vnt per kartą");
+
+  // Change dose 10 -> 14 => qty becomes 42
+  row.dose = "14 vnt per kartą";
+  assert.equal(sCtx.syncTreatmentDoseAndQty(row, "dose", 1, "vnt"), true);
+  assert.equal(row.qty, "42");
+
+  // Change courseDays 3 -> 5 => qty becomes 70
+  row.courseDays = "5";
+  assert.equal(sCtx.syncTreatmentDoseAndQty(row, "course", 1, "vnt"), true);
+  assert.equal(row.qty, "70");
+
+  // Change intervalHours 24 -> 12 => qty becomes 140
+  row.intervalHours = "12";
+  assert.equal(sCtx.syncTreatmentDoseAndQty(row, "course", 1, "vnt"), true);
+  assert.equal(row.qty, "140");
+
+  // Group of 2 animals: change qty 80 (2 d., kas 12 val. = 4 dozės) => 10 vnt/gyv. per kartą (2 gyv.)
+  const row2 = { qty: "80", dose: "", courseDays: "2", intervalHours: "12" };
+  assert.equal(sCtx.syncTreatmentDoseAndQty(row2, "qty", 2, "vnt"), true);
+  assert.equal(row2.dose, "10 vnt/gyv. per kartą (2 gyv.)");
+
+  // Guard: weight-based rule text ("1 tabletė 15 kg kūno svorio") must not overwrite qty on course change
+  const rowRule = { qty: "42", dose: "1 tabletė 15 kg kūno svorio", courseDays: "3", intervalHours: "24" };
+  assert.equal(sCtx.syncTreatmentDoseAndQty(rowRule, "course", 1, "vnt"), false);
+  assert.equal(rowRule.qty, "42");
+}
+
 console.log("PASS treatment-dosing-link");

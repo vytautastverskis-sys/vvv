@@ -683,3 +683,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - vetas3.html: atnaujinti ?v=20261228-islaukos7.
   - tests/ai-replaces-local-draft.test.cjs: pridėtas 6 testas EU/ registracijos numeriams.
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.
+
+## 2026-12-28 – Abipusis ryšys gydyme tarp Sunaudoto kiekio, Dozavimo, Kurso dienų ir Valandų (šaka work/abipusis-dozes-kiekio-rysys-20261228, bazė main 8c2f981)
+- Pakeista:
+  - js/treatments.js: pridėtos funkcijos calcTreatmentDosesCount, parseSingleDoseFromText, formatSingleDoseText ir syncTreatmentDoseAndQty. Pakeitus „Sunaudotas kiekis“ automatiškai perskaičiuojamas „Dozavimas (aprašas)“ (per kartą pagal dienas, valandas ir gyvulių skaičių); pakeitus „Dozavimas“, „Kurso trukmė (paromis)“ arba „Tarpas tarp dozių (val.)“ automatiškai perskaičiuojamas „Sunaudotas kiekis“ (bei flakono/savikainos peržiūra). Apsauga: normos pagal svorį tekstas („… kg“) neperrašo kiekio.
+  - vetas3.html: atnaujintas js/treatments.js?v=20261228-islaukos8.
+  - tests/treatment-dosing-link.test.cjs: pridėtas 8 testas visoms kryptims ir apsaugai.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.
