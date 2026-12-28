@@ -386,7 +386,7 @@ function renderMedicineCardRules(){
   }
 
   const hasPendingDraft = medicineCardDirty || medicineCardRules.some(r => r._aiProposal || r._draftOrigin);
-  if (!medicineCardRulesEditing && !hasPendingDraft) {
+  if (!medicineCardRulesEditing && !hasPendingDraft && groups.length > 0) {
     const det = el("details");
     det.open = true;
     det.style.cssText = "background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;margin:4px 0 8px;font-size:.88rem;";
@@ -530,7 +530,7 @@ function renderMedicineCardRules(){
 
       const durInp = el("input");
       durInp.type = "number"; durInp.min = "0"; durInp.step = "0.01";
-      durInp.placeholder = "nežinoma";
+      durInp.placeholder = activeRule?.registryStatus === "prohibited" ? "DRAUDŽIAMA" : "nežinoma";
       durInp.title = "Išlauka (tuščia = nežinoma; 0 = nulinė)";
       durInp.style.cssText = "width:78px;padding:3px 5px;font-size:.84rem;margin:0;";
       durInp.value = activeRule && activeRule.duration !== null && activeRule.duration !== undefined ? activeRule.duration : "";
@@ -538,6 +538,7 @@ function renderMedicineCardRules(){
       durInp.oninput = () => {
         const r = ensureRule();
         r.duration = durInp.value;
+        if(String(durInp.value).trim() !== "" && r.registryStatus === "prohibited") delete r.registryStatus;
         delete r._draftOrigin;
         medicineCardDirty = true;
       };
