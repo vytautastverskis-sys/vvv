@@ -656,3 +656,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/treatment-dosing-link.test.cjs: pridėtas 7 testas.
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
 - Nepatikrinta: naršyklės vaizdas, CI. Į main nesujungta.
+
+## 2026-12-28 – Bendra „0 parų“ išlauka (be mėsos/pieno išskyrimo ir be draudimo) taikoma viskam (šaka work/nulis-paru-viskam-20261228, bazė main 566c53d)
+- Pakeista:
+  - js/catalog-withdrawal-assist.js: AI_FULL_LEAFLET_PROMPT 4 taisyklė, parseWithdrawalText ir parseAiFullLeafletJson dabar bendrą aiškią „0 parų / 0 dienų / 0 val.“ išlauką (be draudimo) išskleidžia į atskiras 0 eilutes tiek Mėsai, tiek Pienui. Draudimas ir nežinoma reikšmė niekada nevirsta 0.
+  - vetas3.html: atnaujintas js/catalog-withdrawal-assist.js?v=20261228-islaukos4.
+  - tests/ai-replaces-local-draft.test.cjs: pridėtas 5 testas.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
+- Nepatikrinta: tikras DI skaitymas su PDF, CI. Į main nesujungta.

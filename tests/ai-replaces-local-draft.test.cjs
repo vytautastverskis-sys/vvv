@@ -148,4 +148,20 @@ assert.ok(renderCount > 0, "lentelė perpiešta");
   assert.ok(msgs.some((x) => x.type === "warn" && x.text.includes("buvo 10 par.") && x.text.includes("nauja 14 par.")), "pranešimas parodo skirtumą");
 }
 
+// 5. General '0 parų' without meat/milk split applies to both Mėsa and Pienas (never when prohibited)
+{
+  const localZero = api.parseLocalLeafletText("4.11. Išlauka\n0 parų.", { fileName: "vit.pdf" });
+  assert.equal(localZero.withdrawalDraft.length, 2, "bendra 0 parų sukuria Mėsą ir Pieną");
+  assert.deepEqual(Array.from(localZero.withdrawalDraft.map((r) => r.production)).sort(), ["Mėsa", "Pienas"]);
+  assert.ok(localZero.withdrawalDraft.every((r) => r.duration === 0 && r.unit === "days"));
+
+  const aiGenericZero = api.parseAiFullLeafletJson(JSON.stringify({
+    routes: ["Leisti į raumenis"],
+    rules: [{ species: "Galvijas", route: "", production: "Visa produkcija", duration: 0, unit: "days" }]
+  }), { cattleOnly: false });
+  assert.equal(aiGenericZero.withdrawalDraft.length, 2);
+  assert.deepEqual(Array.from(aiGenericZero.withdrawalDraft.map((r) => r.production)).sort(), ["Mėsa", "Pienas"]);
+  assert.ok(aiGenericZero.withdrawalDraft.every((r) => r.duration === 0 && r.route === "Leisti į raumenis"));
+}
+
 console.log("PASS ai-replaces-local-draft");

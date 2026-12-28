@@ -79,7 +79,7 @@ Griežtos saugumo taisyklės:
 1. "target_species" ir "rules[].species": naudok lietuvišką vienaskaitą ("Galvijas", "Kiaulė", "Avis", "Ožka", "Arklys").
 2. "vet_only": true TIK jei dokumente aiškiai parašyta "tik veterinarijos gydytojui" / "naudoti tik veterinarijos gydytojui" (negalima perduoti laikytojui).
 3. "shelf_life_after_opening_unit": tik "hours", "days", "immediate" (sunaudoti nedelsiant), "none" (papildomas terminas netaikomas) arba null (nežinoma). Jei nežinoma, "shelf_life_after_opening_value" palik null.
-4. "rules[].duration": skaičius (pvz. 28, 72 arba 0), TIK jei dokumente aiškiai nurodytas skaičius (0 rašyk TIK kai aiškiai parašyta "0 parų" arba "0 val.").
+4. "rules[].duration": skaičius (pvz. 28, 72 arba 0), TIK jei dokumente aiškiai nurodytas skaičius (0 rašyk TIK kai aiškiai parašyta "0 parų" arba "0 val."). Jei dokumente parašyta bendra išlauka „0 parų“ / „0 dienų“ / „0 val.“ be atskiro išskyrimo mėsai ar pienui (ir be jokio draudimo pienui) – tai galioja visai produkcijai: sukurk atskiras 0 eilutes tiek „Mėsa“, tiek „Pienas“.
 5. Jei vaistas DRAUDŽIAMAS tam tikrai rūšiai ar produkcijai (pvz. „Negalima naudoti arkliams, kurių mėsa ir pienas skirtas žmonių maistui“ arba „draudžiama melžiamoms karvėms“) – sukurk atskirą eilutę kiekvienai paminėtai produkcijai (pvz. Mėsa ir Pienas) su "duration": null, "prohibited": true, "condition": "", o tikslų draudimo tekstą rašyk į "note". Jei trukmė neaiški arba nurodyta tik melžimais – rašyk "duration": null ir paaiškinimą į "note". NIEKADA nepaversk draudimo ar nežinomos reikšmės nuliu!
 6. "rules[].unit": tik "days" arba "hours". Jei dokumente matavimo vienetas nenurodytas, "unit" palik "" ir "duration" palik null.
 7. Kiekvienai rūšies + vartojimo būdo + produkcijos (mėsa, pienas, kiaušiniai ir pan.) kombinacijai – atskira eilutė. Nesujunk skirtingų rūšių, būdų ar produkcijos į vieną eilutę. "rules[].route" negali būti tuščias: jei išlaukų skyriuje vartojimo būdas neminimas (išlauka nesiskiria pagal būdą), priskirk tą pačią išlauką kiekvienam tos rūšies vartojimo būdui iš dozavimo skyriaus ("dosing_rules[].route" arba "routes") kaip atskiras eilutes; jei išlauka skiriasi pagal būdą, nurodyk kiekvienam būdui tik jo išlauką.
@@ -199,7 +199,15 @@ Griežtos saugumo taisyklės:
     }
 
     if (!results.length) {
-      addRule("Mėsa", null, "days", "Nepavyko vienareikšmiškai atpažinti – įrašyk pagal aprašą");
+      const hasProhib = /(?:draudžiam|negalim|nenaudot|neskirt|netaik)/iu.test(src);
+      const generalZero = !hasProhib && src.match(new RegExp("(?:^|[^\\d.,])0\\s*" + UNIT_RE, "iu"));
+      if (generalZero) {
+        const u = parseUnit(generalZero[1]);
+        addRule("Mėsa", 0, u, "Bendra 0 išlauka (taikoma viskam) – patikrink");
+        addRule("Pienas", 0, u, "Bendra 0 išlauka (taikoma viskam) – patikrink");
+      } else {
+        addRule("Mėsa", null, "days", "Nepavyko vienareikšmiškai atpažinti – įrašyk pagal aprašą");
+      }
     }
 
     return results;
@@ -404,26 +412,31 @@ Griežtos saugumo taisyklės:
       const condition = normSpaces(item.condition || "");
       const quote = normSpaces(item.quote || "").slice(0, 400);
       const pageNum = Number(item.page);
+      const isGenericZeroProd = safeDuration === 0 && !prohibited && unitExplicit
+        && /^(?:viskam|visai?\s+produkcij\p{L}*|bendra\p{L}*|išlauk\p{L}*|all|mės\p{L}*\s*(?:ir|,|\/)\s*pien\p{L}*|pien\p{L}*\s*(?:ir|,|\/)\s*mės\p{L}*)$/iu.test(production);
+      const targetProds = isGenericZeroProd ? ["Mėsa", "Pienas"] : [production];
       for (const route of targetRoutes) {
-        const row = {
-          species,
-          route,
-          production,
-          duration: safeDuration,
-          unit,
-          source: "manual",
-          sourceReference: "DI nuskaitymas iš PDF / lapelio",
-          registryStatus: status,
-          registryNote: prohibited
-            ? (noteText || condition || "Tikrinti: apraše minimas draudimas maistiniams gyvūnams (ne nulis!)")
-            : status === "unknown" && numberOk && !unitExplicit
-              ? (noteText || "Nenurodytas matavimo vienetas – tikrinti PDF")
-              : (noteText || (!explicitRoute && targetRoutes.length > 1 ? "Priskirta visiems rūšies leidimo būdams – patikrink" : "Nuskaityta iš PDF – patikrink"))
-        };
-        if (condition && !prohibited) { row.condition = condition; row.needsConfirmation = true; }
-        if (quote) row.quote = quote;
-        if (Number.isInteger(pageNum) && pageNum > 0) row.page = pageNum;
-        mapped.push(row);
+        for (const prod of targetProds) {
+          const row = {
+            species,
+            route,
+            production: prod,
+            duration: safeDuration,
+            unit,
+            source: "manual",
+            sourceReference: "DI nuskaitymas iš PDF / lapelio",
+            registryStatus: status,
+            registryNote: prohibited
+              ? (noteText || condition || "Tikrinti: apraše minimas draudimas maistiniams gyvūnams (ne nulis!)")
+              : status === "unknown" && numberOk && !unitExplicit
+                ? (noteText || "Nenurodytas matavimo vienetas – tikrinti PDF")
+                : (noteText || (!explicitRoute && targetRoutes.length > 1 ? "Priskirta visiems rūšies leidimo būdams – patikrink" : "Nuskaityta iš PDF – patikrink"))
+          };
+          if (condition && !prohibited) { row.condition = condition; row.needsConfirmation = true; }
+          if (quote) row.quote = quote;
+          if (Number.isInteger(pageNum) && pageNum > 0) row.page = pageNum;
+          mapped.push(row);
+        }
       }
     }
     const cattleRows = mapped.filter((r) => isCattleSpecies(r.species));
