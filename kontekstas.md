@@ -707,3 +707,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - vetas3.html: atnaujinti ?v=20261228-islaukos10.
   - tests/treatment-dosing-link.test.cjs: pridėtas 9 testas intramaminės suspensijos atvejui (3 kartai kas 12 val.).
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.
+
+## 2026-12-28 – Numatytas automatinių dozių apvalinimas iki sveiko skaičiaus (šaka work/numatytas-apvalinimas-20261228, bazė main b987640)
+- Pakeista:
+  - js/treatments.js: automatiškai užpildomos dozės (kai vienkartinė dozė >= 1) pagal nutylėjimą suapvalinamos iki sveiko skaičiaus (roundStep: 1); mažoms < 1 dozėms paliekama tiksli reikšmė; skaičiuoklėje numatytasis režimas lieka tikslus, kad prireikus būtų galima persiskaičiuoti tiksliai.
+  - vetas3.html: atnaujintas js/treatments.js?v=20261228-islaukos11.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.

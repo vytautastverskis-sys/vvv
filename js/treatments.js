@@ -595,7 +595,7 @@ function renderTreatMedRows(){
         const infDose = calcApi.inferPerAnimalDose(r, infUnit);
         const ctx = getTreatmentAnimalContext();
         const strength = r.strength_mg_per_ml || calcApi.parseStrengthMgPerMl?.(medCard);
-        const calc = infDose ? calcApi.calculateDosage({
+        const baseParams = {
           weightKg: ctx.suggestedWeight?.weightKg,
           animalCount: ctx.count,
           dosePerKg: infDose,
@@ -604,11 +604,15 @@ function renderTreatMedRows(){
           courseDays: isMulti ? spec.count : "",
           courseMode: row.courseMode,
           intervalHours: row.intervalHours
-        }) : null;
+        };
+        const rawCalc = infDose ? calcApi.calculateDosage(baseParams) : null;
+        const calc = rawCalc && rawCalc.perAnimalSingleDose >= 1
+          ? calcApi.calculateDosage({ ...baseParams, roundStep: 1 })
+          : rawCalc;
         if(calc && calc.groupCourseTotal > 0){
           row.qty = String(calc.groupCourseTotal);
           row.dose = formatSingleDoseText(calc.perAnimalSingleDose, calc.outputUnit, calc.animalCount, calc.dosesPerAnimal);
-          row._autoCalcNote = calc.weightKg ? `parinkta pagal ~${calc.weightKg} kg` : "parinkta pagal kortelę";
+          row._autoCalcNote = calc.weightKg ? `parinkta pagal ~${calc.weightKg} kg, suapvalinta` : "parinkta pagal kortelę";
           return;
         }
       }
