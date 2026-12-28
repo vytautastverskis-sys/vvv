@@ -668,3 +668,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 ## 2026-12-28 – Pieno išlaukos trūkumo įspėjimas praplėstas visiems pieniniams gyvūnams (šaka work/pieniniai-gyvunai-ispejimas-20261228, bazė main 245cb0b)
 - Pakeista: js/treatments.js (needsCowMilkWithdrawalWarning dabar apima karvę, ožką, avį/ėriavedę ir kumelę, išskyrus patinus ir prieauglį), vetas3.html (?v=20261228-islaukos5), tests/treatment-dosing-link.test.cjs (pridėti ožkos, avies, kumelės, avino ir ožiuko testai).
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.
+
+## 2026-12-28 – Pataisymas: „Pasiimti iš VMVT katalogo“ kortelėje išsaugo ir VMVT ID bei registracijos numerį (šaka work/vmvt-tapatybe-korteleje-20261228, bazė main f70ee94)
+- Pakeista:
+  - js/medicine-ledgers.js: applyVmvtCatalogRowToClassification dabar paruošia medicineCardVmvtIdentityDraft (id, code, name, form, status, legal, atcvet, revision), o išsaugojant preparato kortelę įrašomi registryId, regNumber ir kt., taip pat pašalinamas senas nesutampantis preparationDescription / leafletData.registration_number konfliktas.
+  - vetas3.html: atnaujintas js/medicine-ledgers.js?v=20261228-islaukos6.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
+- Nepatikrinta: gyvas NAXCEL atvejis naršyklėje, CI. Į main nesujungta.

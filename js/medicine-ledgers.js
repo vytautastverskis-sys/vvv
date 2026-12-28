@@ -718,6 +718,7 @@ let activeVialBatchId = "";
 let disposingVialId = "";
 
 let medicineCardRegistryLegalDraft = null;
+let medicineCardVmvtIdentityDraft = null;
 
 function ensureClassificationSelectOptions(){
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status");
@@ -752,6 +753,7 @@ function renderMedCardControlPreview(cl, source){
 function syncMedCardClassificationInputs(card, draftLeaflet){
   ensureClassificationSelectOptions();
   medicineCardRegistryLegalDraft = null;
+  medicineCardVmvtIdentityDraft = null;
   const pgEl = $("med-card-pharma-group"), rxEl = $("med-card-rx-status"), atcEl = $("med-card-atcvet"), hintEl = $("med-card-class-hint");
   const vetEl = $("med-card-flag-vet-only"), narcEl = $("med-card-flag-narcotic"), psyEl = $("med-card-flag-psychotropic");
   if($("med-card-catalog-class-box")) $("med-card-catalog-class-box").textContent = "";
@@ -828,6 +830,16 @@ function applyVmvtCatalogRowToClassification(row){
   const mappedGroup = typeof pharmaGroupFromAtcvet === "function" ? pharmaGroupFromAtcvet(atc) : "";
   const legalText = norm(row.legal || "");
   if(legalText) medicineCardRegistryLegalDraft = legalText;
+  medicineCardVmvtIdentityDraft = {
+    id: norm(row.id || ""),
+    code: norm(row.code || ""),
+    name: norm(row.name || ""),
+    form: norm(row.form || ""),
+    status: norm(row.status || ""),
+    legal: legalText,
+    atcvet: atc,
+    revision: norm(row.revision || "")
+  };
   const preview = typeof independentControlClassification === "function"
     ? independentControlClassification({registryLegal: legalText}, "", "") : null;
   if(atc) atcEl.value = atc;
@@ -1230,6 +1242,30 @@ $("med-card-save").onclick=async()=>{
     if(medicineCardRegistryLegalDraft){
       card.registryLegal = medicineCardRegistryLegalDraft;
     }
+    if(medicineCardVmvtIdentityDraft){
+      const d = medicineCardVmvtIdentityDraft;
+      if(d.id) card.registryId = d.id;
+      if(d.code) card.regNumber = d.code;
+      if(d.name) card.registryOfficialName = d.name;
+      if(d.form) card.registryForm = d.form;
+      if(d.status) card.registryStatus = d.status;
+      if(d.legal) card.registryLegal = d.legal;
+      card.registryCatalog = {
+        ...(card.registryCatalog || {}),
+        ...(d.revision ? { revision: d.revision, reviewedRevision: d.revision } : {}),
+        ...(d.legal ? { legal: d.legal } : {}),
+        ...(d.atcvet ? { atcvet: d.atcvet } : {})
+      };
+      if(card.preparationDescription?.record && d.id && String(card.preparationDescription.record.id) !== String(d.id)){
+        delete card.preparationDescription;
+      }
+      if(card.leafletData?.registration_number && d.code){
+        const normReg = window.vetEmaDocuments?.reg || ((v)=>String(v||"").trim().toUpperCase().match(/^(LT|EU)\/\d+\/\d+\/\d+/)?.[0]||"");
+        if(normReg(card.leafletData.registration_number) && normReg(d.code) && normReg(card.leafletData.registration_number) !== normReg(d.code)){
+          delete card.leafletData.registration_number;
+        }
+      }
+    }
     if((card.pharmaGroup || card.rxStatus || card.prescriptionStatus) && typeof syncLegacyKindFromClassification === "function"){
       const safeFallbackKind = (card.kind === "narkotinis" || card.kind === "psichotropinis") && card.rxStatus !== card.kind ? "" : card.kind;
       card.kind = syncLegacyKindFromClassification(card.pharmaGroup, card.rxStatus, safeFallbackKind);
@@ -1298,6 +1334,7 @@ $("med-card-save").onclick=async()=>{
   medicineCardPdfMetaDraft=null;
   medicineCardEmaFileDraft=null;
   medicineCardRegistryLegalDraft=null;
+  medicineCardVmvtIdentityDraft=null;
   medicineCardDirty=false;
   medicineCardRulesEditing=false;
   syncMedCardClassificationInputs(card, null);
