@@ -157,7 +157,7 @@ const s1 = loadStage1();
   assert.ok(html.includes('id="t-active-table"'));
   assert.ok(html.includes('id="t-continue-banner"'));
   assert.ok(html.includes('<select id="t-outcome">'));
-  assert.ok(html.includes('js/animals.js?v=20261228-v3e1'));
+  assert.ok(html.includes('js/animals.js?v=20261228-short1'));
   assert.ok(html.includes('js/treatments.js?v=20261228-v3e2'));
 }
 

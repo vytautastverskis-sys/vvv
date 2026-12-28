@@ -602,7 +602,8 @@ $("save").onclick = ()=>{
   const holding = current.header["valda"] || "";
   const fid = makeFarmId(holder, holding);
   const herd={farm_id:fid,holder,holding,herd:current.header["banda"]||"",holder_code:current.header["asmens/įmonės kodas"]||"",holder_address:current.header["laikytojo adresas"]||"",herd_address:current.header["bandos adresas"]||""};
-  db.farms[fid] = { id: fid, holder, holding, herd: herd.herd, holder_code: herd.holder_code, holder_address: herd.holder_address, herd_address: herd.herd_address };
+  const oldFarm = db.farms[fid];
+  db.farms[fid] = { id: fid, holder, holding, herd: herd.herd, holder_code: herd.holder_code, holder_address: herd.holder_address, herd_address: herd.herd_address, ...(oldFarm?.shortName ? { shortName: oldFarm.shortName } : {}) };
   const importedNums = new Set();
   for(const a of current.animals){
     if(!a.number) continue;

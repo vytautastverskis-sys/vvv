@@ -783,3 +783,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/clean-start.test.cjs (naujas): regresijos testai `buildCleanStartPayload` ir `vetas3.html` susiejimui.
 - Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, gyvas debesies valymas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – Trumpi ūkių pavadinimai ekrane (`farm.shortName`) (šaka work/ukiu-trumpi-pavadinimai-20261228, bazė main 8672663)
+- Pakeista:
+  - js/app-core.js: pridėta `farmDisplayName(f)` (`f.shortName || f.holder + (valda)`), atnaujinti `ownerLabel` ir visi ūkių pasirinkimai (`syncFarmSelectors`), o ūkių lentelėje (`renderFarmsTable`) pridėtas stulpelis „Trumpas pavadinimas (ekrane)“ su įvedimo laukeliu ir mygtuku „Išsaugoti“; oficialus `f.holder` (PDF žurnalams, sąskaitoms, VVAIS) neliečiamas.
+  - js/animals.js: pakartotinai įkeliant VIC Word gyvulių sąrašą išsaugomas esamas `farm.shortName`.
+  - vetas3.html: atnaujinti `?v=20261228-short1` failams `js/app-core.js` ir `js/animals.js`.
+  - tests/clean-start.test.cjs, tests/animal-card.test.cjs, tests/animal-condition.test.cjs, tests/treatment-stage1.test.cjs: pridėtas `farmDisplayName` regresijos testas ir atnaujintos `?v=` patikros.
+- Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.

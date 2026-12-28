@@ -572,20 +572,27 @@ function availableQty(batch, pending = loadN().pending){
   return Math.max(0, Math.round((batch.qty_left - reserved) * 1000) / 1000);
 }
 
+function farmDisplayName(f){
+  if(!f) return "";
+  const sn = norm(f.shortName || "");
+  if(sn) return sn;
+  return (f.holder || "") + (f.holding ? " (" + f.holding + ")" : "");
+}
+
 function ownerLabel(ownerId, farms){
   if(!ownerId || ownerId === VET_OWNER) return "Mano (veterinaro) sandėlis";
   const f = (farms || loadA().farms)[ownerId];
-  return f ? (f.holder + (f.holding ? " (" + f.holding + ")" : "")) : "Ūkio sandėlis";
+  return f ? farmDisplayName(f) : "Ūkio sandėlis";
 }
 
 function syncFarmSelectors(){
   const aDb = loadA();
-  const farms = Object.values(aDb.farms).sort((a,b)=>(a.holder||"").localeCompare(b.holder||""));
+  const farms = Object.values(aDb.farms).sort((a,b)=>farmDisplayName(a).localeCompare(farmDisplayName(b)));
   const topSel = $("active-farm"), prevTop = topSel.value || VET_OWNER;
   topSel.textContent = "";
   topSel.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
   for(const f of farms){
-    const o = el("option", "Ūkis: " + f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+    const o = el("option", "Ūkis: " + farmDisplayName(f));
     o.value = f.id;
     topSel.appendChild(o);
   }
@@ -595,7 +602,7 @@ function syncFarmSelectors(){
   af.textContent = "";
   af.appendChild(el("option", "Visi ūkiai")).value = "";
   for(const f of farms){
-    const o = el("option", f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+    const o = el("option", farmDisplayName(f));
     o.value = f.id;
     af.appendChild(o);
   }
@@ -609,7 +616,7 @@ function syncFarmSelectors(){
     s.appendChild(el("option", "Visi sandėliai (Mano + Ūkių)")).value = "";
     s.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
     for(const f of farms){
-      const o = el("option", "Ūkis: " + f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+      const o = el("option", "Ūkis: " + farmDisplayName(f));
       o.value = f.id;
       s.appendChild(o);
     }
@@ -622,7 +629,7 @@ function syncFarmSelectors(){
     if(id==="bio-log-owner") s.appendChild(el("option", "Visi sandėliai (Mano + Ūkių)")).value = "";
     s.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
     for(const f of farms){
-      const o = el("option", "Ūkis: " + f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+      const o = el("option", "Ūkis: " + farmDisplayName(f));
       o.value = f.id;
       s.appendChild(o);
     }
@@ -635,7 +642,7 @@ function syncFarmSelectors(){
     s.textContent = "";
     if(id==="tview-farm") s.appendChild(el("option", "Visi ūkiai")).value = "";
     for(const f of farms){
-      const o = el("option", f.holder + (f.holding ? " (" + f.holding + ")" : ""));
+      const o = el("option", farmDisplayName(f));
       o.value = f.id;
       s.appendChild(o);
     }
@@ -667,7 +674,7 @@ $("active-farm").onchange = () => {
 
 function renderFarmsTable(){
   const aDb = loadA();
-  const farms = Object.values(aDb.farms).sort((a,b)=>(a.holder||"").localeCompare(b.holder||""));
+  const farms = Object.values(aDb.farms).sort((a,b)=>farmDisplayName(a).localeCompare(farmDisplayName(b)));
   // Skaičiuojame vieną kartą, o ne perrenkame gyvulius kiekvienam ūkiui.
   const animalCounts = new Map();
   for(const animal of Object.values(aDb.animals)){
@@ -675,11 +682,12 @@ function renderFarmsTable(){
   }
   const tbl = $("farmtable"); tbl.textContent = "";
   const hr = el("tr");
-  ["Ūkis / Laikytojas","Valda","Adresas","Gyvulių sk.","Veiksmai"].forEach(h=>hr.appendChild(el("th",h)));
+  ["Oficialus laikytojas","Trumpas pavadinimas (ekrane)","Valda","Adresas","Gyvulių sk.","Veiksmai"].forEach(h=>hr.appendChild(el("th",h)));
   const th = el("thead"); th.appendChild(hr); tbl.appendChild(th);
   const tb = el("tbody");
   const vetTr = el("tr");
   vetTr.appendChild(el("td","Mano (veterinaro) sandėlis"));
+  vetTr.appendChild(el("td","–"));
   vetTr.appendChild(el("td","–"));
   vetTr.appendChild(el("td","Bendras veterinaro krepšys (galima nurašyti visiems ūkiams)"));
   vetTr.appendChild(el("td","–"));
@@ -690,6 +698,37 @@ function renderFarmsTable(){
     const tr = el("tr");
     const cnt = animalCounts.get(f.id) || 0;
     tr.appendChild(el("td", f.holder || "–"));
+
+    const tdShort = el("td");
+    const wrap = el("div");
+    wrap.style.cssText = "display:flex;gap:4px;align-items:center;";
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.value = f.shortName || "";
+    inp.placeholder = "pvz. Jono ūkis";
+    inp.style.cssText = "min-width:120px;max-width:180px;padding:3px 6px;font-size:.84rem;";
+    const bSave = el("button", "Išsaugoti", "sec");
+    bSave.type = "button";
+    bSave.style.cssText = "padding:3px 8px;font-size:.78rem;";
+    const saveShort = () => {
+      const d = loadA();
+      if(!d.farms[f.id]) return;
+      const val = norm(inp.value);
+      if(val) d.farms[f.id].shortName = val;
+      else delete d.farms[f.id].shortName;
+      persist(STORE_A, d);
+      syncFarmSelectors();
+      if(typeof renderM === "function") renderM();
+      if(typeof renderT === "function") renderT();
+      if(typeof renderBio === "function") renderBio();
+    };
+    bSave.onclick = saveShort;
+    inp.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); saveShort(); } };
+    wrap.appendChild(inp);
+    wrap.appendChild(bSave);
+    tdShort.appendChild(wrap);
+    tr.appendChild(tdShort);
+
     tr.appendChild(el("td", f.holding || "–"));
     tr.appendChild(el("td", f.herd_address || f.holder_address || "–"));
     tr.appendChild(el("td", String(cnt)));
@@ -717,7 +756,8 @@ $("addfarm").onclick = () => {
   if(!holder){ msg(fmsg, "err", "Įrašyk ūkio arba laikytojo pavadinimą."); return; }
   const db = loadA();
   const fid = makeFarmId(holder, holding);
-  db.farms[fid] = { id: fid, holder, holding, herd: "", holder_code: "", holder_address: addr, herd_address: addr };
+  const oldFarm = db.farms[fid];
+  db.farms[fid] = { id: fid, holder, holding, herd: "", holder_code: "", holder_address: addr, herd_address: addr, ...(oldFarm?.shortName ? { shortName: oldFarm.shortName } : {}) };
   persist(STORE_A, db);
   $("newfarm-name").value = ""; $("newfarm-holding").value = ""; $("newfarm-addr").value = "";
   msg(fmsg, "ok", `Ūkis „${holder}“ pridėtas.`);

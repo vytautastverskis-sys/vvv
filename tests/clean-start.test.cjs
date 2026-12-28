@@ -80,7 +80,20 @@ const api = loadCleanStart();
   assert.ok(!html.includes('id="wipeM"'));
   assert.ok(!html.includes('id="wipeT"'));
   assert.ok(!html.includes('id="wipe-test-accounting"'));
+  assert.ok(html.includes('js/app-core.js?v=20261228-short1'));
+  assert.ok(html.includes('js/animals.js?v=20261228-short1'));
   assert.ok(html.includes('js/settings-backup.js?v=20261228-clean2'));
+}
+
+// 3. farmDisplayName uses custom shortName when present, falls back to official holder + holding
+{
+  const coreCode = fs.readFileSync(path.join(ROOT, "js", "app-core.js"), "utf8");
+  const m = coreCode.match(/function farmDisplayName\(f\)\{[\s\S]*?\n\}/);
+  assert.ok(m, "farmDisplayName turi būti js/app-core.js");
+  const ctx = vm.createContext({ norm: (v) => String(v ?? "").trim() });
+  vm.runInContext(m[0], ctx);
+  assert.equal(ctx.farmDisplayName({ holder: "ŽŪB Labai Ilgas Oficialus Pavadinimas", holding: "LT123456", shortName: "Jono ūkis" }), "Jono ūkis");
+  assert.equal(ctx.farmDisplayName({ holder: "ŽŪB Labai Ilgas Oficialus Pavadinimas", holding: "LT123456" }), "ŽŪB Labai Ilgas Oficialus Pavadinimas (LT123456)");
 }
 
 console.log("OK clean-start");
