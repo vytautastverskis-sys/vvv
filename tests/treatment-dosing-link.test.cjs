@@ -86,4 +86,52 @@ const api = ctx.vetDosageCalculator;
   assert.equal(calc.perAnimalSingleDose, 100);
 }
 
+// 5. Rounding in calculateDosage (0.5 and 1)
+{
+  const exact = api.calculateDosage({ weightKg: 600, animalCount: 1, dosePerKg: 0.0667, doseUnit: "vnt/kg" });
+  assert.equal(exact.perAnimalSingleDose, 40.02);
+
+  const r1 = api.calculateDosage({ weightKg: 600, animalCount: 1, dosePerKg: 0.0667, doseUnit: "vnt/kg", roundStep: 1, courseDays: 3, intervalHours: 24 });
+  assert.equal(r1.perAnimalSingleDose, 40, "suapvalinta iki sveiko");
+  assert.equal(r1.perAnimalCourseTotal, 120);
+
+  const rHalf = api.calculateDosage({ weightKg: 215, animalCount: 1, dosePerKg: 0.0667, doseUnit: "vnt/kg", roundStep: 0.5 });
+  assert.equal(rHalf.perAnimalSingleDose, 14.5, "14.34 suapvalinta iki 0.5 -> 14.5");
+}
+
+// 6. formatTreatmentMeds: 'per kartą' and no 'kas ? val.'
+{
+  const tCode = fs.readFileSync(path.join(ROOT, "js", "treatments.js"), "utf8");
+  const mStrip = tCode.match(/function stripAnimalWeightForPrint\([\s\S]*?\n\}/);
+  const mFmt = tCode.match(/function formatTreatmentMeds\([\s\S]*?\n\}/);
+  assert.ok(mStrip && mFmt);
+  const tCtx = vm.createContext({ fmtQ: (v) => String(v) });
+  vm.runInContext(mStrip[0] + "\n" + mFmt[0], tCtx);
+
+  const s1 = tCtx.formatTreatmentMeds([{
+    name: "TRIMERAZIN, tabletės",
+    serial: "020224",
+    route: "Girdyti / sušerti",
+    dose: "42 vnt.",
+    courseDays: 3,
+    intervalHours: 24,
+    qty: 42,
+    unit: "vnt"
+  }], { omitWeight: true });
+  assert.ok(s1.includes("14 vnt per kartą, 3 d., kas 24 val. (iš viso 42 vnt)"), "gauta: " + s1);
+
+  const s2 = tCtx.formatTreatmentMeds([{
+    name: "NAXCEL",
+    serial: "7855PHQ",
+    route: "",
+    dose: "20 ml",
+    courseDays: 1,
+    intervalHours: "",
+    qty: 20,
+    unit: "ml"
+  }], { omitWeight: true });
+  assert.ok(!s2.includes("kas ? val."), "neturi būti kas ? val., gauta: " + s2);
+  assert.ok(s2.includes("1 d."), "turi būti 1 d., gauta: " + s2);
+}
+
 console.log("PASS treatment-dosing-link");

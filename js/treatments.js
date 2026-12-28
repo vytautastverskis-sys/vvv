@@ -1253,11 +1253,25 @@ function formatTreatmentMeds(meds, options = {}){
             ? " [narkotinio nurašymas atšauktas]"
             : "";
     const handoverTag = m.handoverToKeeper ? " [perduota tęstiniam gydymui]" : "";
-    const course=m.courseDays
-      ? `${m.courseDays} d., kas ${m.intervalHours||"?"} val.`
+    const cDays = Number(m.courseDays);
+    const cIv = Number(m.intervalHours);
+    const course = m.courseDays
+      ? (m.intervalHours ? `${m.courseDays} d., kas ${m.intervalHours} val.` : `${m.courseDays} d.`)
       : (m.course||"");
     const routePart = m.route ? `, ${m.route}` : "";
-    const dosePart = options && options.omitWeight ? stripAnimalWeightForPrint(m.dose) : m.dose;
+    let dosePart = options && options.omitWeight ? stripAnimalWeightForPrint(m.dose) : String(m.dose || "").trim();
+    const dosesCount = Number.isFinite(cDays) && cDays > 0 && Number.isFinite(cIv) && cIv > 0
+      ? Math.max(1, Math.ceil((cDays * 24) / cIv - 1e-9))
+      : 1;
+    const qtyNum = Number(m.qty);
+    if(dosesCount > 1 && Number.isFinite(qtyNum) && qtyNum > 0){
+      const perDose = Math.round((qtyNum / dosesCount) * 100) / 100;
+      const doseMatchesTotal = !dosePart || /^\d+(?:[.,]\d+)?(?:\s*(?:ml|vnt\.?|g|mg))?$/i.test(dosePart)
+        && Math.abs(Number(dosePart.replace(",", ".").match(/\d+(?:\.\d+)?/)?.[0]) - qtyNum) < 0.01;
+      if(doseMatchesTotal){
+        dosePart = `${fmtQ(perDose)} ${m.unit} per kartą`;
+      }
+    }
     const detailParts = [dosePart, course].filter(Boolean).join(", ");
     const totalPart = detailParts
       ? ` – ${detailParts} (iš viso ${fmtQ(m.qty)} ${m.unit})`
@@ -1410,7 +1424,7 @@ $("tprint").onclick = () => {
     <h1>Gydomų gyvūnų registracijos žurnalas (VMVT įsakymo B1-457 1 priedas)</h1>
     <div class="p-meta">${sub} &nbsp;|&nbsp; Laikotarpis: <b>${esc(periodLabel)}</b> &nbsp;|&nbsp; Įrašų: <b>${rows.length}</b></div>
     <table><colgroup>
-      <col style="width:3%"><col style="width:6%"><col style="width:11%"><col style="width:6%"><col style="width:5%"><col style="width:10%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:14%"><col style="width:10%"><col style="width:5%"><col style="width:5%">
+      <col style="width:3%"><col style="width:6%"><col style="width:10%"><col style="width:6%"><col style="width:5%"><col style="width:9%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:13%"><col style="width:10%"><col style="width:5%"><col style="width:8%">
     </colgroup><thead><tr>
       <th>1. Eil. Nr.</th>
       <th>2. Data</th>

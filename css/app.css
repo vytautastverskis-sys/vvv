@@ -43,7 +43,7 @@
 
   #print-sheet{display:none}
   @media print{
-    @page{size:A4 landscape;margin:8mm}
+    @page{size:A4 landscape;margin:6mm}
     body{background:#fff!important;color:#000!important;margin:0;padding:0}
     main{display:none!important}
     #print-sheet{display:block!important;font-family:system-ui,-apple-system,sans-serif;font-size:11px;color:#000}

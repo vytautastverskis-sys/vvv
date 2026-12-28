@@ -638,3 +638,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - css/app.css: @page { size: A4 landscape; margin: 8mm }, tr { break-inside: avoid }, kompaktiškas 14 stulpelių išdėstymas (.p-treat-journal), kad tilptų ant gulščio A4 lapo be nukirpimo ir eilučių lūžio.
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
 - Nepatikrinta: tikras spausdinimas naršyklėje, CI.
+
+## 2026-12-28 – Skaičiuoklės suapvalinimas + gydymo žurnalo „per kartą“ ir spausdinimo 14 stulpelio pataisymas (šaka work/skaiciuokle-apvalinimas-zurnalas-20261228, bazė main 6169c61)
+- Pakeista:
+  - js/dosage-calculator.js: pridėtas „Suapvalinimas“ pasirinkimas (Tiksliai / Iki 0,5 / Iki sveiko 1), apvalinantis vienkartinę dozę 1 gyvūnui ir perskaičiuojantis visą kursą; perkeliant į gydymą rašoma „per kartą“.
+  - js/treatments.js: formatTreatmentMeds neberašo „kas ? val.“ kai intervalas nenurodytas; kai nurodytas daugiadozis kursas ir bendras kiekis (arba dozė lygi bendram kiekiui), aiškiai rodo „X vnt per kartą, 3 d., kas 24 val. (iš viso Y vnt)“; paplatintas 14 stulpelis (Gydytojas, parašas) iki 8%.
+  - css/app.css: @page paraštė 6mm, kad tilptų visas 14 stulpelis.
+  - vetas3.html: atnaujinti ?v=20261228-islaukos2 versijų parametrai.
+  - tests/treatment-dosing-link.test.cjs: pridėti testai suapvalinimui (0,5 ir 1) ir žurnalo tekstui („per kartą“, be „kas ? val.“).
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
+- Nepatikrinta: naršyklės vaizdas, spausdinimas, CI. Į main nesujungta.

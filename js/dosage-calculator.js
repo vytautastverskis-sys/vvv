@@ -125,14 +125,18 @@
     const courseDays = parsePositive(params?.courseDays);
     const intervalHours = parsePositive(params?.intervalHours);
     const maxSite = parsePositive(params?.maxVolumePerSiteMl);
+    const roundStep = parsePositive(params?.roundStep);
 
     if (!animalCount || !dosePerKg) return null;
     if (!isPerAnimal && !weightKg) return null;
     if (isMgPerKg && !strengthMgPerMl) return null;
 
-    const perAnimalSingleDose = isPerAnimal
+    const rawSingle = isPerAnimal
       ? round2(dosePerKg)
       : round2(weightKg * (isMgPerKg ? (dosePerKg / strengthMgPerMl) : dosePerKg));
+    const perAnimalSingleDose = roundStep
+      ? round2(Math.max(roundStep, Math.round(rawSingle / roundStep) * roundStep))
+      : rawSingle;
     const dosesPerAnimal = courseDays && intervalHours
       ? Math.max(1, Math.ceil((courseDays * 24) / intervalHours - 1e-9))
       : 1;
@@ -143,11 +147,12 @@
       ? Math.ceil(perAnimalSingleDose / maxSite)
       : 1;
 
+    const roundNote = roundStep && perAnimalSingleDose !== rawSingle ? ` (suapvalinta nuo ${rawSingle})` : "";
     const doseExpr = isPerAnimal
-      ? `${perAnimalSingleDose} vnt./gyv.`
+      ? `${perAnimalSingleDose} vnt./gyv.${roundNote}`
       : isMgPerKg
-        ? `${weightKg} kg × ${dosePerKg} mg/kg ÷ ${strengthMgPerMl} mg/ml = ${perAnimalSingleDose} ml`
-        : `${weightKg} kg × ${dosePerKg} ${unitRaw} = ${perAnimalSingleDose} ${outputUnit}`;
+        ? `${weightKg} kg × ${dosePerKg} mg/kg ÷ ${strengthMgPerMl} mg/ml = ${perAnimalSingleDose} ml${roundNote}`
+        : `${weightKg} kg × ${dosePerKg} ${unitRaw} = ${perAnimalSingleDose} ${outputUnit}${roundNote}`;
     const courseExpr = dosesPerAnimal > 1
       ? ` × ${dosesPerAnimal} doz. (${courseDays} d., kas ${intervalHours} val.) = ${perAnimalCourseTotal} ${outputUnit}/gyv.`
       : "";
@@ -341,6 +346,22 @@
     const { inp: intervalInp } = mkNum("Tarpas (val.)", "pvz. 24");
     const { inp: maxSiteInp } = mkNum("Maks. į 1 vietą (ml)", "neprivaloma");
 
+    const roundLbl = doc.createElement("label");
+    roundLbl.style.margin = "0";
+    const rStepSp = doc.createElement("span");
+    rStepSp.textContent = "Suapvalinimas";
+    roundLbl.appendChild(rStepSp);
+    const roundSel = doc.createElement("select");
+    [
+      ["", "Tiksliai (neapvalinti)"],
+      ["0.5", "Iki 0,5"],
+      ["1", "Iki sveiko (1)"]
+    ].forEach(([v, t]) => {
+      const o = doc.createElement("option"); o.value = v; o.textContent = t; roundSel.appendChild(o);
+    });
+    roundLbl.appendChild(roundSel);
+    grid.appendChild(roundLbl);
+
     panel.appendChild(grid);
 
     if (suggestedWeight?.note) {
@@ -399,7 +420,8 @@
         strengthMgPerMl: strengthInp.value,
         courseDays: daysInp.value,
         intervalHours: intervalInp.value,
-        maxVolumePerSiteMl: maxSiteInp.value
+        maxVolumePerSiteMl: maxSiteInp.value,
+        roundStep: roundSel.value
       });
       resultBox.textContent = "";
       if (!lastCalc) {
@@ -427,7 +449,7 @@
       const l2 = doc.createElement("div");
       l2.style.marginTop = "4px";
       const b2 = doc.createElement("b");
-      b2.textContent = `1 gyvūnui: ${lastCalc.perAnimalSingleDose} ${outU}/dozė`;
+      b2.textContent = `1 gyvūnui: ${lastCalc.perAnimalSingleDose} ${outU} per kartą`;
       l2.appendChild(b2);
       if (lastCalc.dosesPerAnimal > 1) {
         l2.appendChild(doc.createTextNode(` · visam kursui: ${lastCalc.perAnimalCourseTotal} ${outU}/gyv.`));
@@ -463,6 +485,7 @@
     if (selRule) fillFromRule(selRule);
     [weightInp, countInp, doseInp, strengthInp, daysInp, intervalInp, maxSiteInp].forEach((el) => { el.oninput = recalc; });
     unitSel.onchange = recalc;
+    roundSel.onchange = recalc;
     recalc();
 
     const doApply = (onlySingle) => {
@@ -470,8 +493,8 @@
       const outU = lastCalc.outputUnit || "ml";
       const qty = onlySingle ? lastCalc.groupSingleDose : lastCalc.groupCourseTotal;
       const doseDesc = lastCalc.animalCount > 1
-        ? `${lastCalc.perAnimalSingleDose} ${outU}/gyv. (${lastCalc.animalCount} gyv.)`
-        : `${lastCalc.perAnimalSingleDose} ${outU}`;
+        ? `${lastCalc.perAnimalSingleDose} ${outU}/gyv. per kartą (${lastCalc.animalCount} gyv.)`
+        : `${lastCalc.perAnimalSingleDose} ${outU} per kartą`;
       onApply({
         qty: String(round3(qty)),
         dose: doseDesc,
