@@ -98,13 +98,45 @@ const api = loadConditionModule();
   assert.equal(api.composeTreatmentStateText("Kliniškai sveikas", "", null), "Kliniškai sveikas");
 }
 
-// 8. vetas3.html wiring check
+// 8. Performed tests auto-fill (9. Tyrimai ir rezultatai)
+{
+  assert.equal(api.QUICK_TEST_CHIPS.length, 8);
+  assert.equal(api.suggestPerformedTests({ diag: "Vakcinacija" }).text, "Klinikinė apžiūra prieš procedūrą");
+  assert.equal(api.suggestPerformedTests({ diag: "", medTexts: ["Butox pour-on"] }).text, "Klinikinė apžiūra prieš procedūrą");
+  assert.equal(api.suggestPerformedTests({ diag: "Kairiojo ketvirčio mastitas" }).text, "Bendras klinikinis tyrimas, tešmens palpacija, pieno apžiūra");
+  assert.equal(api.suggestPerformedTests({ diag: "Ūminis endometritas" }).text, "Bendras klinikinis tyrimas, rektinis tyrimas");
+  assert.equal(api.suggestPerformedTests({ diag: "Klinikinė ketozė" }).text, "Bendras klinikinis tyrimas, ekspres tyrimas");
+  assert.equal(api.suggestPerformedTests({ diag: "Veršelių bronchopneumonija" }).text, "Bendras klinikinis tyrimas, plaučių auskultacija");
+  assert.equal(api.suggestPerformedTests({ diag: "Nedidelė trauma" }).text, "Bendras klinikinis tyrimas");
+  // Niežai is NOT prophylaxis -> default clinical exam
+  assert.equal(api.suggestPerformedTests({ diag: "Niežai", medTexts: ["Ivermectin"] }).text, "Bendras klinikinis tyrimas");
+}
+
+// 9. Quick Chips append without duplicates & temperature formatting in 9. Tyrimai
+{
+  assert.equal(api.appendTestChipText("Bendras klinikinis tyrimas", "CMT testas"), "Bendras klinikinis tyrimas, CMT testas");
+  assert.equal(api.appendTestChipText("Bendras klinikinis tyrimas, CMT testas", "CMT testas"), "Bendras klinikinis tyrimas, CMT testas");
+  assert.equal(api.appendTestChipText("", "Kraujo tyrimas"), "Kraujo tyrimas");
+
+  assert.equal(
+    api.composePerformedTestsText("Bendras klinikinis tyrimas, tešmens palpacija", 40.1),
+    "Bendras klinikinis tyrimas, tešmens palpacija (t° 40,1 °C)"
+  );
+  assert.equal(
+    api.composePerformedTestsText("Bendras klinikinis tyrimas", null),
+    "Bendras klinikinis tyrimas",
+    "kai temp tuščia, skliausteliai nepridedami"
+  );
+}
+
+// 10. vetas3.html wiring check
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="t-condition"'));
   assert.ok(html.includes('id="t-temp"'));
   assert.ok(html.includes('id="t-temp-norm"'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-cond1'));
+  assert.ok(html.includes('id="t-tests-chips"'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-tests1'));
 }
 
 console.log("OK animal-condition");

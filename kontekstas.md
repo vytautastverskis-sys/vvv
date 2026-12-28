@@ -737,3 +737,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/animal-condition.test.cjs ir tests/animal-card.test.cjs: pridėti regresijos testai visoms 4 taisyklėms, išimtims, temperatūros skaitymui, normoms ir būklės tekstui.
 - Testai: `node --check js/*.js` OK; **46/46** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – Automatinis „9. Tyrimai ir rezultatai“ pildymas, Quick Chips ir bendras Temp. (°C) apjungimas (šaka work/tyrimai-ir-temp-apjungimas-20261228, bazė main 484a6e0)
+- Pakeista:
+  - vetas3.html: po 9 skiltimi „Tyrimai ir rezultatai“ pridėta 8 greito pridėjimo mygtukų (Quick Chips) eilutė (`#t-tests-chips`) ir peržiūros užuomina (`#t-tests-hint`); atnaujintas `js/treatments.js?v=20261228-tests1`.
+  - js/treatments.js: sujungta bendra profilaktikos taisyklė (`isProphylaxisContext`), pridėtas automatinis tyrimų parinkimas pagal diagnozę ir preparatą (`suggestPerformedTests`: profilaktika → `Klinikinė apžiūra prieš procedūrą`, mastitas → `Bendras klinikinis tyrimas, tešmens palpacija, pieno apžiūra`, reprodukcija/gimda → `... rektinis tyrimas`, medžiagų apykaita → `... ekspres tyrimas`, kvėpavimo ligos → `... plaučių auskultacija`, kiti → `Bendras klinikinis tyrimas`), Quick Chips pridėjimas be dubliavimo (`appendTestChipText`), ir temperatūros perkėlimas iš 8 į 9 skiltį formatu `(t° 39,8 °C)` (`composePerformedTestsText`, kad PDF žurnale nesidubliuotų). Ranka redaguojant ar spaudžiant Quick Chips diagnozės perrašymas sustabdomas, o temperatūra vis tiek pridedama gale.
+  - tests/animal-condition.test.cjs ir tests/animal-card.test.cjs: išplėsti testai 9 skilties taisyklėms, Quick Chips ir temperatūros formatavimui.
+- Testai: `node --check js/*.js` OK; **46/46** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.

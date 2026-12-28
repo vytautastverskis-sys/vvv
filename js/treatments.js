@@ -1191,9 +1191,12 @@ $("t-to-review").onclick = () => {
     state: composeTreatmentStateText(
       $("t-condition") ? $("t-condition").value : "Patenkinama",
       norm($("t-state").value),
+      null
+    ),
+    tests: composePerformedTestsText(
+      norm($("t-tests").value),
       parseBodyTemperature($("t-temp") ? $("t-temp").value : "", "")
     ),
-    tests: norm($("t-tests").value),
     diag,
     withhold: norm($("t-withhold").value),
     outcome: norm($("t-outcome").value),
@@ -1206,7 +1209,8 @@ $("t-to-review").onclick = () => {
   const p = el("div");
   p.innerHTML = `<b>Ūkio gydymų žurnalo Nr.:</b> ${tDraft.seq_no} (${year} m.) &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
     <b>Laikytojas:</b> ${esc(tDraft.holder_info)}<br>
-    <b>Būklė:</b> ${esc(tDraft.state || "–")} &nbsp;|&nbsp; <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}`;
+    <b>Būklė:</b> ${esc(tDraft.state || "–")} &nbsp;|&nbsp; <b>Tyrimai:</b> ${esc(tDraft.tests || "–")}<br>
+    <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}`;
   sumBox.appendChild(p);
 
   if(tDraft.meds.length){
@@ -1417,6 +1421,7 @@ $("t-commit").onclick = () => {
     if($("t-animal-category")) $("t-animal-category").value = "";
     $("t-age").value = "";
     tConditionManualOverride = false;
+    tTestsManualOverride = false;
     if($("t-condition")) $("t-condition").value = "Patenkinama";
     $("t-state").value = "";
     if($("t-temp")) $("t-temp").value = "";
@@ -1778,8 +1783,20 @@ $("tprint").onclick = () => {
   window.print();
 };
 
-// ===== Automatinis „8. Sveikatos būklė“ parinkimas ir temperatūros norma =====
+// ===== Automatinis „8. Sveikatos būklė“, „9. Tyrimai“ ir temperatūros normos valdymas =====
 let tConditionManualOverride = false;
+let tTestsManualOverride = false;
+
+const QUICK_TEST_CHIPS = [
+  "Bendras klinikinis tyrimas",
+  "CMT testas",
+  "Tešmens palpacija",
+  "Rektinis tyrimas",
+  "Ultragarsinis tyrimas (UG)",
+  "Ketoninių kūnų testas",
+  "Pieno bakteriologinis tyrimas",
+  "Kraujo tyrimas"
+];
 
 function parseBodyTemperature(tempInput, fallbackText = ""){
   const raw = String(tempInput ?? "").trim().replace(",", ".");
@@ -1828,12 +1845,18 @@ function getNormalTemperatureRange({ species = "", sex = "", breed = "", ageMont
   return { group: "Suaugusi karvė (pieninė)", min: 38.0, max: 39.3, note: "Norma pieninei karvei: 38,0–39,3 °C (≥ 39,5 °C – karščiavimas)" };
 }
 
-function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment = "", medTexts = [] } = {}){
-  const t = tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC)) ? Number(tempC) : null;
+function isProphylaxisContext(diag = "", medTexts = []){
   const diagLow = String(diag || "").toLowerCase();
-  const clinicalLow = `${diag || ""} ${tests || ""} ${comment || ""}`.toLowerCase();
+  const hasParasiticLesion = /(niež|niez|demodekoz|sarkoptoz|psoroptoz|grybel|trichofit)/i.test(diagLow);
+  if(hasParasiticLesion) return false;
   const medLow = (Array.isArray(medTexts) ? medTexts.join(" ") : String(medTexts || "")).toLowerCase();
   const allLow = `${diagLow} ${medLow}`;
+  return /(vakcin|dehelmint|dezinsekc|ektoparazit|nuo\s+erki|nuo\s+utėl|nuo\s+utel|nuo\s+musi|užtrūkin|uztrukin|užtruk|uztruk|ragų\s+šalin|ragu\s+salin|nuragin|kastrac|nagų\s+tvark|nagu\s+tvark|profilakt|ivermektin|ivermectin|doramektin|doramectin|eprinomektin|eprinomectin|deltametrin|deltamethrin|butox|pour[\s-]?on|orbeseal|bovaclox|\bdc\b)/i.test(allLow);
+}
+
+function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment = "", medTexts = [] } = {}){
+  const t = tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC)) ? Number(tempC) : null;
+  const clinicalLow = `${diag || ""} ${tests || ""} ${comment || ""}`.toLowerCase();
 
   // 1 (aukščiausias prioritetas): Kritiniai rodikliai -> Sunki
   if(t !== null && (t >= 40.5 || t <= 37.5)){
@@ -1852,13 +1875,53 @@ function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment =
   }
 
   // 3: Profilaktika ir parazitų kontrolė -> Kliniškai sveikas (išskyrus niežus, demodekozę ir pan.)
-  const hasParasiticLesion = /(niež|niez|demodekoz|sarkoptoz|psoroptoz|grybel|trichofit)/i.test(diagLow);
-  if(!hasParasiticLesion && /(vakcin|dehelmint|dezinsekc|ektoparazit|nuo\s+erki|nuo\s+utėl|nuo\s+utel|nuo\s+musi|užtrūkin|uztrukin|užtruk|uztruk|ragų\s+šalin|ragu\s+salin|nuragin|kastrac|nagų\s+tvark|nagu\s+tvark|profilakt|ivermektin|ivermectin|doramektin|doramectin|eprinomektin|eprinomectin|deltametrin|deltamethrin|butox|pour[\s-]?on|orbeseal|bovaclox|\bdc\b)/i.test(allLow)){
+  if(isProphylaxisContext(diag, medTexts)){
     return { condition: "Kliniškai sveikas", reason: "profilaktika / parazitų kontrolė" };
   }
 
   // 4: Pagal nutylėjimą -> Patenkinama
   return { condition: "Patenkinama", reason: "" };
+}
+
+function suggestPerformedTests({ diag = "", medTexts = [] } = {}){
+  const diagLow = String(diag || "").toLowerCase();
+  if(isProphylaxisContext(diag, medTexts)){
+    return { text: "Klinikinė apžiūra prieš procedūrą", reason: "profilaktika" };
+  }
+  if(/mastit/i.test(diagLow)){
+    return { text: "Bendras klinikinis tyrimas, tešmens palpacija, pieno apžiūra", reason: "mastitas" };
+  }
+  if(/(metrit|endometrit|placent|veršingum|versingum|kiaušid|kiausid)/i.test(diagLow)){
+    return { text: "Bendras klinikinis tyrimas, rektinis tyrimas", reason: "reprodukcija / gimda" };
+  }
+  if(/(ketoz|parez|acidoz)/i.test(diagLow)){
+    return { text: "Bendras klinikinis tyrimas, ekspres tyrimas", reason: "medžiagų apykaita" };
+  }
+  if(/(bronchopneumon|pneumon|kosul)/i.test(diagLow)){
+    return { text: "Bendras klinikinis tyrimas, plaučių auskultacija", reason: "kvėpavimo takai" };
+  }
+  return { text: "Bendras klinikinis tyrimas", reason: "" };
+}
+
+function appendTestChipText(currentText, chipText){
+  const chip = norm(chipText);
+  if(!chip) return norm(currentText);
+  const parts = String(currentText || "").split(",").map(s => s.trim()).filter(Boolean);
+  if(parts.some(p => p.toLowerCase() === chip.toLowerCase())){
+    return parts.join(", ");
+  }
+  parts.push(chip);
+  return parts.join(", ");
+}
+
+function composePerformedTestsText(testsText, tempC = null){
+  const base = norm(testsText);
+  const t = tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC)) ? Number(tempC) : null;
+  if(t === null) return base;
+  const tStr = String(t).replace(".", ",");
+  if(/\(t°\s*\d{2}[.,]\d+\s*°\s*c\)|°\s*c/i.test(base)) return base;
+  if(!base) return `t° ${tStr} °C`;
+  return `${base} (t° ${tStr} °C)`;
 }
 
 function composeTreatmentStateText(condition, comment = "", tempC = null){
@@ -1875,7 +1938,28 @@ function composeTreatmentStateText(condition, comment = "", tempC = null){
   return parts.join(", ");
 }
 
+function renderQuickTestChips(){
+  const box = $("t-tests-chips");
+  if(!box || box.childElementCount > 0) return;
+  for(const label of QUICK_TEST_CHIPS){
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sec";
+    btn.style.cssText = "padding:2px 7px;font-size:.76rem;border-radius:999px;";
+    btn.textContent = `+ ${label}`;
+    btn.onclick = () => {
+      const inp = $("t-tests");
+      if(!inp) return;
+      inp.value = appendTestChipText(inp.value, label);
+      tTestsManualOverride = true;
+      updateTreatmentConditionAuto();
+    };
+    box.appendChild(btn);
+  }
+}
+
 function updateTreatmentConditionAuto(){
+  renderQuickTestChips();
   const normBox = $("t-temp-norm");
   if(normBox){
     const aDb = loadA();
@@ -1893,15 +1977,6 @@ function updateTreatmentConditionAuto(){
     normBox.textContent = range ? range.note : "";
   }
 
-  const condEl = $("t-condition");
-  const hintEl = $("t-condition-hint");
-  if(!condEl) return;
-  if(tConditionManualOverride){
-    if(hintEl) hintEl.textContent = "Pasirinkta ranka (automatinis keitimas sustabdytas).";
-    return;
-  }
-
-  const tempC = parseBodyTemperature($("t-temp")?.value, `${$("t-tests")?.value || ""} ${$("t-state")?.value || ""}`);
   const mDb = loadM();
   const medTexts = [];
   for(const r of (Array.isArray(tMedRows) ? tMedRows : [])){
@@ -1916,15 +1991,48 @@ function updateTreatmentConditionAuto(){
       if(card.leafletData?.indications) medTexts.push(String(card.leafletData.indications));
     }
   }
-  const res = suggestAnimalCondition({
-    tempC,
-    diag: $("t-diag")?.value || "",
-    tests: $("t-tests")?.value || "",
-    comment: $("t-state")?.value || "",
-    medTexts
-  });
-  condEl.value = res.condition;
-  if(hintEl) hintEl.textContent = res.reason ? `Automatiškai: ${res.condition} (${res.reason})` : "";
+
+  const tempC = parseBodyTemperature($("t-temp")?.value, `${$("t-tests")?.value || ""} ${$("t-state")?.value || ""}`);
+  const diagVal = $("t-diag")?.value || "";
+
+  // 8. Sveikatos būklė
+  const condEl = $("t-condition");
+  const hintEl = $("t-condition-hint");
+  if(condEl){
+    if(tConditionManualOverride){
+      if(hintEl) hintEl.textContent = "Pasirinkta ranka (automatinis keitimas sustabdytas).";
+    } else {
+      const res = suggestAnimalCondition({
+        tempC,
+        diag: diagVal,
+        tests: $("t-tests")?.value || "",
+        comment: $("t-state")?.value || "",
+        medTexts
+      });
+      condEl.value = res.condition;
+      if(hintEl) hintEl.textContent = res.reason ? `Automatiškai: ${res.condition} (${res.reason})` : "";
+    }
+  }
+
+  // 9. Tyrimai ir rezultatai
+  const testsEl = $("t-tests");
+  const testsHint = $("t-tests-hint");
+  if(testsEl){
+    if(!tTestsManualOverride){
+      const tRes = suggestPerformedTests({ diag: diagVal, medTexts });
+      testsEl.value = tRes.text;
+    }
+    if(testsHint){
+      const explicitTemp = parseBodyTemperature($("t-temp")?.value, "");
+      if(explicitTemp !== null){
+        testsHint.textContent = `Į žurnalą: ${composePerformedTestsText(testsEl.value, explicitTemp)}`;
+      } else if(tTestsManualOverride){
+        testsHint.textContent = "Redaguota ranka (diagnozės keitimas nebeperrašys; temperatūra prisidės automatiškai).";
+      } else {
+        testsHint.textContent = "";
+      }
+    }
+  }
 }
 
 if($("t-condition")){
@@ -1934,17 +2042,29 @@ if($("t-condition")){
     if(hintEl) hintEl.textContent = "Pasirinkta ranka (automatinis keitimas sustabdytas).";
   };
 }
-["t-temp", "t-diag", "t-tests", "t-state", "t-animal-category", "t-withhold-species"].forEach(id => {
+if($("t-tests")){
+  $("t-tests").addEventListener("input", () => {
+    tTestsManualOverride = true;
+    updateTreatmentConditionAuto();
+  });
+}
+["t-temp", "t-diag", "t-state", "t-animal-category", "t-withhold-species"].forEach(id => {
   const elNode = $(id);
   if(!elNode) return;
   elNode.addEventListener("input", updateTreatmentConditionAuto);
   elNode.addEventListener("change", updateTreatmentConditionAuto);
 });
+if($("t-tests-chips")) renderQuickTestChips();
 
 window.vetAnimalCondition = Object.freeze({
+  QUICK_TEST_CHIPS,
   parseBodyTemperature,
   getNormalTemperatureRange,
+  isProphylaxisContext,
   suggestAnimalCondition,
+  suggestPerformedTests,
+  appendTestChipText,
+  composePerformedTestsText,
   composeTreatmentStateText
 });
 
