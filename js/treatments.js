@@ -1675,18 +1675,23 @@ function renderActiveWithholds(){
   const warning=$("t-withhold-warning"); warning.textContent="";
   if(unknownCount) msg(warning,"warn",`${unknownCount} vaisto eilutėse išlauka arba jos apskaičiavimo pabaiga nežinoma. Patikrink preparato kortelę ir kurso duomenis; nežinoma reikšmė nelaikoma nuliu.`);
   tableOf($("t-withhold-table"),
-    ["Būsena","Ūkis / laikytojas","Gyvūnas","Gydymo data","Vaistas","Išlauka ir skaičiavimo pagrindas"],
+    ["Būsena","Ūkis / laikytojas","Gyvūnas","Gydymo data","Vaistas","Išlauka"],
     entries.map(({treatment,med,unknown,details})=>({
       cells:[
         unknown?"Išlauka nežinoma":"Preliminari",
-        treatment.holder_info||ownerLabel(treatment.farm_id,farms),
+        (farms[treatment.farm_id]?.shortName) || ownerLabel(treatment.farm_id,farms) || treatment.holder_info || "",
         treatment.animal_num||"–",
         treatment.date||"",
         med.name||"Vaistas",
-        `${details}; išlauka skaičiuojama nuo paskutinio vaisto panaudojimo`
+        details
       ]
     }))
   );
+  const whRows = $("t-withhold-table").querySelectorAll("tbody tr");
+  entries.forEach(({treatment}, idx) => {
+    const td = whRows[idx]?.children?.[1];
+    if(td && treatment.holder_info) td.title = treatment.holder_info;
+  });
 }
 
 function getFilteredTreatments(){
@@ -1725,13 +1730,15 @@ function renderT(){
   $("tempty").classList.toggle("hidden", rows.length > 0);
   $("ttable").classList.toggle("hidden", !rows.length);
 
+  const aDb = loadA();
+  const farmsMap = aDb.farms || {};
   tableOf($("ttable"),
-    ["1. Eil. Nr.","2. Data","3. Laikytojo duomenys","4. Rūšis ir lytis","5. Amžius","6. Ženklinimo Nr.","7. Pirmų požymių data","8. Sveikatos būklė","9. Tyrimai","10. Diagnozė","11. Gydymas (vaistas, dozė, kursas)","12. Išlauka","13. Ligos baigtis","14. Gydytojas"],
+    ["1. Eil. Nr.","2. Data","3. Laikytojas","4. Rūšis ir lytis","5. Amžius","6. Ženklinimo Nr.","7. Požymių data","8. Būklė","9. Tyrimai","10. Diagnozė","11. Gydymas (vaistas, dozė, kursas)","12. Išlauka","13. Ligos baigtis","14. Gydytojas"],
     rows.map((t, i) => ({
       cells: [
         String(t.seq_no || (rows.length - i)),
         t.date || "",
-        t.holder_info || "",
+        (t.farm_id && farmsMap[t.farm_id]?.shortName) ? norm(farmsMap[t.farm_id].shortName) : (t.holder_info || ""),
         t.species_sex || "",
         t.age || "",
         t.animal_num || "",
@@ -1749,11 +1756,11 @@ function renderT(){
 
   // Greiti baigties mygtukai atviriems gydymams ir greitas perėjimas į gyvulio kortelę
   const trNodes = $("ttable").querySelectorAll("tbody tr");
-  const aDb = loadA();
   rows.forEach((t, idx) => {
     const tr = trNodes[idx];
     if(!tr) return;
     const tds = tr.children;
+    if(tds[2] && t.holder_info) tds[2].title = t.holder_info;
     if(tds[5] && t.farm_id && t.animal_num && typeof openAnimalCard === "function"){
       const nums = (typeof splitAnimalNumbers === "function"
         ? splitAnimalNumbers(t.animal_num)

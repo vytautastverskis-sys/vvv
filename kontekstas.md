@@ -801,3 +801,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - vetas3.html: atnaujinti `?v=20261228-breed1` failams `js/app-core.js`, `js/animals.js`, `js/treatments.js`.
   - tests/clean-start.test.cjs ir kiti testai: pridėti `abbreviateBreed` testai ir atnaujintos `?v=` patikros.
 - Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
+
+## 2026-12-28 – Kompaktiškesnis gydymo skilties vaizdas ir trumpi ūkių pavadinimai išlaukose bei žurnale ekrane (šaka work/kompaktiskesnis-gydymo-vaizdas-20261228, bazė main 6e0f8d4)
+- Pakeista:
+  - js/treatments.js: „Aktyvios ir preliminarios išlaukos“ (`renderActiveWithholds`) ir gydymų žurnalo lentelėje ekrane (`renderT`) rodomas trumpas ūkio pavadinimas (`farm.shortName` su pilnu oficialiu `holder_info` užvedus pelę); iš „Aktyvių išlaukų“ kiekvienos eilutės pašalinta pasikartojanti teksto uodega; oficialus PDF spausdinimas (`#tprint`) lieka su pilnais oficialiais duomenimis.
+  - vetas3.html: kortelės „Aktyvios ir preliminarios išlaukos“ ir „Aktyvūs gydymai“ padarytos suskleidžiamos (`<details open>`), atnaujintas `js/treatments.js?v=20261228-compact1`.
+  - Testai: atnaujintos `?v=` patikros; `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS. Į `main` nesujungta.

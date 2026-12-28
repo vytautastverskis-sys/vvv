@@ -467,17 +467,21 @@
       <div id="t-narc-edit-msg"></div>
     </section>
     <section class="card">
-      <h2>Aktyvios ir preliminarios išlaukos <span class="mut" id="t-withhold-count"></span></h2>
-      <p class="mut" style="margin-top:0">Išlauka pradedama skaičiuoti nuo paskutinio vaisto panaudojimo. Kol trukmė ar vartojimo sąlygos nežinomos, rodoma „Išlauka nežinoma“ – tai nėra nulinė išlauka.</p>
-      <div id="t-withhold-warning"></div>
-      <div class="tw"><table id="t-withhold-table"></table></div>
-      <p class="mut" id="t-withhold-empty">Aktyvių išlaukų įrašų nėra.</p>
+      <details open>
+        <summary style="cursor:pointer;font-size:1.05rem;font-weight:700;list-style:revert;">Aktyvios ir preliminarios išlaukos <span class="mut" id="t-withhold-count"></span></summary>
+        <p class="mut" style="margin:6px 0">Išlauka skaičiuojama nuo paskutinio vaisto panaudojimo. Nežinoma išlauka nėra nulinė.</p>
+        <div id="t-withhold-warning"></div>
+        <div class="tw"><table id="t-withhold-table"></table></div>
+        <p class="mut" id="t-withhold-empty">Aktyvių išlaukų įrašų nėra.</p>
+      </details>
     </section>
     <section class="card" id="t-active-card">
-      <h2>Aktyvūs gydymai <span class="mut" id="t-active-count"></span></h2>
-      <p class="mut" style="margin-top:0">Čia rodomi nebaigti gydymai („Gydoma“). Pasibaigus numatytam kursui rodoma žyma <b>⏳ Reikia įvertinti baigtį</b>. Galite užbaigti įrašą arba pradėti susietą tęsinį.</p>
-      <div class="tw"><table id="t-active-table"></table></div>
-      <p class="mut" id="t-active-empty">Aktyvių gydymų šiuo metu nėra.</p>
+      <details open>
+        <summary style="cursor:pointer;font-size:1.05rem;font-weight:700;list-style:revert;">Aktyvūs gydymai <span class="mut" id="t-active-count"></span></summary>
+        <p class="mut" style="margin:6px 0">Nebaigti gydymai („Gydoma“). Pasibaigus kursui rodoma <b>⏳ Reikia įvertinti baigtį</b>.</p>
+        <div class="tw"><table id="t-active-table"></table></div>
+        <p class="mut" id="t-active-empty">Aktyvių gydymų šiuo metu nėra.</p>
+      </details>
     </section>
     <section class="card" id="t-new-card">
       <h2>1. Naujas gydymo įrašas (VMVT B1-457 1 priedas)</h2>
@@ -919,7 +923,7 @@
 <script src="js/registry-reconcile.js?v=20261227-save1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
-<script src="js/treatments.js?v=20261228-breed1"></script>
+<script src="js/treatments.js?v=20261228-compact1"></script>
 <script src="js/settings-backup.js?v=20261228-clean2"></script>
 <script src="js/narcotics.js?v=20261227-v1099-1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
