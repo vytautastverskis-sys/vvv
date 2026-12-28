@@ -601,7 +601,19 @@
           <div id="t-tests-chips" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
           <div id="t-tests-hint" class="mut" style="font-size:.78rem;"></div>
         </div>
-        <label><span>10. Diagnozė *</span><input type="text" id="t-diag" placeholder="pvz. Kairiojo užpakalinio ketvirčio mastitas"></label>
+        <div style="grid-column:1 / -1;display:flex;flex-direction:column;gap:5px;">
+          <label style="margin:0;"><span>10. Diagnozė *</span><input type="text" id="t-diag" autocomplete="off" placeholder="pvz. Klinikinis mastitas"></label>
+          <div id="t-diag-catalog-wrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="mut" style="font-size:.78rem;">Grupė:</span>
+              <div id="t-diag-group-pills" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+              <button type="button" id="t-diag-more-btn" class="sec" style="padding:2px 8px;font-size:.78rem;margin-left:auto;">+ Kitos diagnozės…</button>
+            </div>
+            <div id="t-diag-top-chips" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+            <div id="t-diag-catalog-panel" class="hidden" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);max-height:260px;overflow-y:auto;"></div>
+          </div>
+          <div id="t-udder-wrap" class="hidden" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);"></div>
+        </div>
         <label><span>12. Išlauka / papildoma pastaba</span><input type="text" id="t-withhold" placeholder="Papildoma pastaba (išlauka apskaičiuojama iš kortelės)"></label>
         <label><span>13. Ligos baigtis (pradinė būsena)</span>
           <select id="t-outcome">
@@ -942,7 +954,8 @@
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
-<script src="js/treatments.js?v=20261228-compact1"></script>
+<script src="js/diagnoses-udder.js?v=20261228-stage3-1"></script>
+<script src="js/treatments.js?v=20261228-stage3-1"></script>
 <script src="js/settings-backup.js?v=20261228-clean2"></script>
 <script src="js/narcotics.js?v=20261227-v1099-1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>

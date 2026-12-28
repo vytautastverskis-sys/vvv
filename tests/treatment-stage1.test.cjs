@@ -158,7 +158,7 @@ const s1 = loadStage1();
   assert.ok(html.includes('id="t-continue-banner"'));
   assert.ok(html.includes('<select id="t-outcome">'));
   assert.ok(html.includes('js/animals.js?v=20261228-cost1'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-compact1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-stage3-1'));
 }
 
 console.log("OK treatment-stage1");

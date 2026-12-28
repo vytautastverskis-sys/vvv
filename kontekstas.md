@@ -839,3 +839,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - css/app.css: sumažinti kortelių ir antraščių tarpai, pridėtas švelnus lentelių eilučių paryškinimas užvedus pelę (`tbody tr:hover td`), `.info-tip` spalvos perkeltos į CSS kintamuosius (veikia ir tamsioje temoje).
 - Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – v3.0 III etapas: Adaptyvus galvijų diagnozių katalogas ir 4 dalių tešmens ketvirčių SVG valdiklis (šaka work/v3-etapas3-diagnozes-tesmuo-20261228, bazė main bc39041)
+- Pakeista:
+  - js/diagnoses-udder.js: sukurtas adaptyvus galvijų diagnozių katalogas (`cow`, `calf`, `heifer`, `bull`; kitoms rūšims nei galvijai slepiamas), TOP dažniausių ir kategorizuoto pilno katalogo / autocomplete filtravimas (fiziologiškai netinkančios, pvz., mastitas buliui ar veršeliui, paslepiamos), 4 dalių tešmens ketvirčių SVG generatorius (96×96 px interaktyvus su `KP`/`DP`/`KU`/`DU` ir 22×22 px miniatiūra be raidžių), diagnozės teksto prierašo formatavimas (`(kairysis užpakalinis ketvirtis)` / `(… ketvirčiai)` neliečiant nesusijusių skliaustelių), intramaminių vaistų atpažinimas (`QJ51`/`QJ54`, `švirkšt.`, intramaminis būdas) ir proporcingas švirkštukų paskirstymas kelioms karvėms (`splitQtyByWeights`).
+  - vetas3.html: po `10. Diagnozė *` pridėti `#t-diag-catalog-wrap` (grupės filtrai, TOP greitieji mygtukai, `+ Kitos diagnozės…`, kategorizuotas katalogas / autocomplete) ir `#t-udder-wrap`; prijungtas `js/diagnoses-udder.js?v=20261228-stage3-1` ir atnaujintas `js/treatments.js?v=20261228-stage3-1`.
+  - js/treatments.js: integruotas katalogas (su II etapo būklės ir rekomenduojamų tyrimų paryškinimu), interaktyvi tešmens ketvirčių schema (1 karvei ir kelioms karvėms su `[Visi 4]` mygtuku prie kiekvienos karvės įsago), automatinis intramaminių švirkštukų dozavimas su rankinio perrašymo apsauga, proporcingas nurašymas ir per-karvę `udder_quarters` / diagnozės saugojimas skaidant į atskirus įrašus, bei 22×22 px miniatiūrinė ketvirčių ikona „Aktyviuose gydymuose“ ir „Recidyvų istorijoje“.
+  - tests/diagnoses-udder-stage3.test.cjs ir esami `?v=` testai: pridėti išsamūs III etapo vienetiniai testai.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.

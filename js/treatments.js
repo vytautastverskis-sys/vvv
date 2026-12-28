@@ -197,7 +197,12 @@ function applySelectedAnimalsToForm(){
   $("t-withhold-species").value = spList[0] || "";
   const ages = chosen.map(a => Number(ageMonths(a.birth_date))).filter(n => Number.isFinite(n) && n >= 0);
   $("t-age").value = formatSelectedAnimalsAge(ages);
+  if(typeof tDiagGroupOverride !== "undefined") tDiagGroupOverride = "";
+  if(chosen.length > 1 && $("t-diag") && window.vetDiagnosesUdder){
+    $("t-diag").value = window.vetDiagnosesUdder.stripUdderQuartersFromDiagnosis($("t-diag").value);
+  }
   renderTreatMedRows();
+  if(typeof syncIntramammaryDosesFromUdder === "function") syncIntramammaryDosesFromUdder();
 }
 
 function formatSelectedAnimalsAge(ages){
@@ -580,7 +585,7 @@ function renderTreatMedRows(){
     }
     if(row.batchId && ![...s.options].some(o=>o.value===row.batchId)){const o=el("option","Anksčiau pasirinkta partija nebetinkama — pasirink iš naujo");o.value=row.batchId;s.appendChild(o);}
     s.value = row.batchId || "";
-    s.onchange = () => { row.batchId = s.value; row.route=""; row.dose=""; row.courseDays=""; row.intervalHours=""; row._dosingAppliedCtx=""; row.vialChoice="auto"; row.vialOpenedAt=""; row.withdrawalRulesDraft=null; renderTreatMedRows(); };
+    s.onchange = () => { row.batchId = s.value; row.route=""; row.dose=""; row.courseDays=""; row.intervalHours=""; row._dosingAppliedCtx=""; row._manualDoseOverride=false; row.vialChoice="auto"; row.vialOpenedAt=""; row.withdrawalRulesDraft=null; renderTreatMedRows(); if(typeof syncIntramammaryDosesFromUdder==="function") syncIntramammaryDosesFromUdder(); };
     l1.appendChild(s); wrap.appendChild(l1);
 
     const l2 = el("label"); l2.appendChild(el("span", "Sunaudotas kiekis"));
@@ -588,7 +593,7 @@ function renderTreatMedRows(){
     const iq = el("input"); iq.type = "number"; iq.step = "0.001"; iq.min = "0"; iq.placeholder = "pvz. 15"; iq.value = row.qty || "";
     iq.style.flex = "1";
     let syncFromQty = () => {};
-    iq.oninput = () => { row.qty = iq.value; syncFromQty(); updateVialPreview(); refreshCost(); };
+    iq.oninput = () => { row.qty = iq.value; row._manualDoseOverride = true; syncFromQty(); updateVialPreview(); refreshCost(); };
     qWrap.appendChild(iq);
     const calcBox = el("div"); calcBox.style.gridColumn = "1 / -1";
     if(window.vetDosageCalculator && row.batchId){
@@ -794,6 +799,7 @@ function renderTreatMedRows(){
     };
     idose.oninput = () => {
       row.dose = idose.value;
+      row._manualDoseOverride = true;
       if(syncTreatmentDoseAndQty(row, "dose", rowAnimalCount(), rowUnit())){
         iq.value = row.qty || "";
         updateVialPreview();
@@ -1181,13 +1187,30 @@ $("t-to-review").onclick = () => {
   const splitMode = tSelectedAnimals.length > 1 && Boolean($("t-group-mode-split")?.checked);
   const aDbForSplit = splitMode ? loadA() : null;
   const splitTargets = splitMode
-    ? tSelectedAnimals.map(k => aDbForSplit.animals[k]).filter(Boolean).map(a => ({
+    ? tSelectedAnimals.map(k => ({ key: k, animal: aDbForSplit.animals[k] })).filter(x => x.animal).map(({ key: k, animal: a }) => ({
+        animalKey: k,
         number: a.number,
         species: a.species || "",
         sex: a.sex || "",
         birth_date: a.birth_date || ""
       }))
     : null;
+
+  const duApi = window.vetDiagnosesUdder;
+  const udderActive = Boolean(duApi && duApi.isUdderDiagnosis(diag));
+  let singleUdderQuarters = [];
+  let udderByAnimalDraft = null;
+  if(udderActive && duApi){
+    if(splitTargets && splitTargets.length > 1){
+      udderByAnimalDraft = {};
+      for(const st of splitTargets){
+        udderByAnimalDraft[st.animalKey] = duApi.normalizeUdderQuarters(tUdderQuartersByAnimal[st.animalKey]);
+      }
+    } else {
+      const k = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
+      singleUdderQuarters = duApi.normalizeUdderQuarters(tUdderQuartersByAnimal[k] || duApi.parseUdderQuartersFromDiagnosis(diag));
+    }
+  }
 
   tDraft = {
     seq_no: nextSeq,
@@ -1211,6 +1234,8 @@ $("t-to-review").onclick = () => {
       tSelectedAnimals.length > 1 ? null : parseBodyTemperature($("t-temp") ? $("t-temp").value : "", "")
     ),
     diag,
+    ...(singleUdderQuarters.length ? { udder_quarters: singleUdderQuarters } : {}),
+    ...(udderByAnimalDraft ? { udder_quarters_by_animal: udderByAnimalDraft } : {}),
     withhold: norm($("t-withhold").value),
     outcome: norm($("t-outcome").value) || "Gydoma",
     outcome_date: (norm($("t-outcome").value) && norm($("t-outcome").value) !== "Gydoma") ? date : null,
@@ -1359,9 +1384,19 @@ $("t-commit").onclick = () => {
     }
 
     /* Paprastus vaistus nurašome iškart, o narkotinius rezervuojame patvirtinimo eilei */
+    const duApi = window.vetDiagnosesUdder;
     const splitList = Array.isArray(tDraft.splitTargets) && tDraft.splitTargets.length > 1 ? tDraft.splitTargets : null;
     const targetCount = splitList ? splitList.length : 1;
-    const qtyShares = tDraft.meds.map(m => splitList ? splitQtyAcrossAnimals(m.qty, targetCount) : [m.qty]);
+    const qtyShares = tDraft.meds.map(m => {
+      if(!splitList) return [m.qty];
+      const b = mDb.batches[m.batchId];
+      const card = b ? mDb.catalog[b.med_key] : null;
+      if(duApi && tDraft.udder_quarters_by_animal && duApi.isIntramammaryMedicine(card, b, m.route)){
+        const weights = splitList.map(st => Math.max(1, (tDraft.udder_quarters_by_animal[st.animalKey] || []).length));
+        return duApi.splitQtyByWeights(m.qty, weights);
+      }
+      return splitQtyAcrossAnimals(m.qty, targetCount);
+    });
     const createdRecords = [];
     let markedOngoing = 0;
 
@@ -1373,6 +1408,12 @@ $("t-commit").onclick = () => {
       const recSpeciesSex = target ? ([norm(target.species), norm(target.sex)].filter(Boolean).join(", ") || tDraft.species_sex) : tDraft.species_sex;
       const targetAgeM = target ? ageMonths(target.birth_date) : "";
       const recAge = target ? (targetAgeM ? `${targetAgeM} mėn.` : "") : tDraft.age;
+      const recUdderQuarters = splitList
+        ? (duApi ? duApi.normalizeUdderQuarters(tDraft.udder_quarters_by_animal?.[target?.animalKey]) : [])
+        : (duApi ? duApi.normalizeUdderQuarters(tDraft.udder_quarters) : (Array.isArray(tDraft.udder_quarters) ? tDraft.udder_quarters : []));
+      const recDiag = (splitList && duApi && recUdderQuarters.length)
+        ? duApi.applyUdderQuartersToDiagnosis(tDraft.diag, recUdderQuarters)
+        : tDraft.diag;
       const recMeds = [];
 
       for(let i = 0; i < tDraft.meds.length; i++){
@@ -1457,11 +1498,14 @@ $("t-commit").onclick = () => {
         animal_num: recAnimalNum,
         species_sex: recSpeciesSex,
         age: recAge,
+        diag: recDiag,
+        ...(recUdderQuarters.length ? { udder_quarters: recUdderQuarters } : {}),
         meds: recMeds,
         idempotency_key: k === 0 ? tDraft.idempotency_key : `${tDraft.idempotency_key}_${k}`
       };
       delete rec.splitTargets;
       delete rec.continueTargetAnimalNum;
+      delete rec.udder_quarters_by_animal;
       tDb.treatments.push(rec);
       createdRecords.push(rec);
     }
@@ -1498,6 +1542,9 @@ $("t-commit").onclick = () => {
     tContinueParentId = null;
     tContinueTargetAnimalNum = null;
     tOutcomeManualOverride = false;
+    tUdderQuartersByAnimal = {};
+    tDiagGroupOverride = "";
+    tDiagCatalogOpen = false;
     updateContinueBannerUI();
     $("t-review-card").classList.add("hidden");
     $("t-animal-num").value = "";
@@ -2009,6 +2056,10 @@ function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment =
     if(/(ūmin|umin|bronchopneumon|pneumon|metrit|endometrit|karščiav|karsciav)/i.test(clinicalLow)){
       return { condition: "Vidutinė", reason: "ūmi eiga / karščiavimas" };
     }
+    const catDiag = window.vetDiagnosesUdder?.findCatalogDiagnosisByText?.(diag);
+    if(catDiag && catDiag.condition === "Vidutinė"){
+      return { condition: "Vidutinė", reason: "pagal diagnozių katalogą" };
+    }
   }
 
   // 3: Antibiotikų saugiklis — niekada automatiškai neparenka Kliniškai sveikas/sveiki
@@ -2283,6 +2334,9 @@ function updateTreatmentConditionAuto(){
 
   // Recidyvų istorija ir 60 d. įspėjimas (tik pasirinkus 1 gyvulį)
   if(typeof renderRelapsePanel === "function") renderRelapsePanel();
+  // III etapas: adaptyvus diagnozių katalogas ir 4 dalių tešmens ketvirčių schema
+  if(typeof renderDiagnosisCatalogUi === "function") renderDiagnosisCatalogUi();
+  if(typeof renderUdderWidgetUi === "function") renderUdderWidgetUi();
 }
 
 if($("t-group-mode-single")) $("t-group-mode-single").onchange = () => { tGroupModeManualOverride = true; };
@@ -2666,7 +2720,13 @@ function renderActiveTreatments(){
     const stageTag = t.parent_treatment_id ? " (tęsinys)" : "";
     tr.appendChild(el("td", `${t.date || ""} • Nr. ${t.seq_no || "?"}${stageTag}`));
     tr.appendChild(el("td", t.animal_num || "–"));
-    tr.appendChild(el("td", t.diag || "–"));
+    const tdDiag = el("td");
+    const duMini = window.vetDiagnosesUdder;
+    const activeQs = duMini ? duMini.normalizeUdderQuarters(t.udder_quarters || duMini.parseUdderQuartersFromDiagnosis(t.diag)) : [];
+    const miniSvg = duMini && activeQs.length ? duMini.createUdderMiniSvg(activeQs) : null;
+    if(miniSvg) tdDiag.appendChild(miniSvg);
+    tdDiag.appendChild(document.createTextNode(t.diag || "–"));
+    tr.appendChild(tdDiag);
     tr.appendChild(el("td", formatTreatmentMeds(t.meds, { omitWeight: true })));
 
     const chainAgg = aggregateChainWithdrawals([t]);
@@ -2900,12 +2960,20 @@ function renderRelapsePanel(){
     const title = el("div", `Paskutinių 90 d. gydymo atvejai (${chains.length}):`);
     title.style.cssText = "font-weight:600;color:#334155;margin-bottom:4px;";
     histBox.appendChild(title);
+    const duMini = window.vetDiagnosesUdder;
     for(const c of chains.slice(0, 6)){
       const line = el("div");
-      line.style.cssText = "padding:3px 0;border-top:1px solid #f1f5f9;";
+      line.style.cssText = "padding:3px 0;border-top:1px solid #f1f5f9;display:flex;align-items:center;gap:4px;flex-wrap:wrap;";
       const stagesTxt = c.stages.length > 1 ? ` (${c.stages.length} etapai)` : "";
       const medsTxt = c.allMeds.length ? ` • Vaistai: ${c.allMeds.join(", ")}` : "";
-      line.textContent = `${c.startDate}${stagesTxt} — ${c.diag || "–"}${medsTxt} • Baigtis: ${c.latestOutcome}`;
+      const chainQs = duMini
+        ? duMini.normalizeUdderQuarters(
+            (c.stages || []).flatMap(s => Array.isArray(s.udder_quarters) && s.udder_quarters.length ? s.udder_quarters : duMini.parseUdderQuartersFromDiagnosis(s.diag))
+          )
+        : [];
+      const miniSvg = duMini && chainQs.length ? duMini.createUdderMiniSvg(chainQs) : null;
+      if(miniSvg) line.appendChild(miniSvg);
+      line.appendChild(document.createTextNode(`${c.startDate}${stagesTxt} — ${c.diag || "–"}${medsTxt} • Baigtis: ${c.latestOutcome}`));
       histBox.appendChild(line);
     }
   }
@@ -2919,6 +2987,347 @@ window.vetTreatmentStage2 = Object.freeze({
   detectRelapseWarning,
   renderRelapsePanel
 });
+
+// ===== v3.0 III ETAPAS: Adaptyvus diagnozių katalogas, 4 ketvirčių SVG valdiklis ir intramaminių švirkštukų dozavimas =====
+let tDiagGroupOverride = "";
+let tDiagCatalogOpen = false;
+let tUdderQuartersByAnimal = {};
+
+function getActiveCattleGroupForForm(){
+  const du = window.vetDiagnosesUdder;
+  if(!du) return null;
+  const aDb = loadA();
+  const firstAnimal = Array.isArray(tSelectedAnimals) && tSelectedAnimals.length
+    ? aDb.animals[tSelectedAnimals[0]] || null
+    : null;
+  const species = firstAnimal?.species || norm($("t-withhold-species")?.value);
+  const speciesSexText = norm($("t-species-sex")?.value);
+  const categoryVal = norm($("t-animal-category")?.value);
+  if(!du.isCattleSpecies(species, speciesSexText, categoryVal)) return null;
+  if(tDiagGroupOverride) return tDiagGroupOverride;
+  const ageM = firstAnimal?.birth_date ? ageMonths(firstAnimal.birth_date) : null;
+  return du.detectCattleGroup({
+    species,
+    sex: firstAnimal?.sex || "",
+    speciesSexText,
+    categoryVal,
+    ageMonths: ageM,
+    ageText: norm($("t-age")?.value),
+    calvings: firstAnimal?.calvings || firstAnimal?.cardMeta?.calvings || 0
+  });
+}
+
+function selectCatalogDiagnosis(item){
+  const du = window.vetDiagnosesUdder;
+  const diagEl = $("t-diag");
+  if(!diagEl || !item) return;
+  const isMulti = Array.isArray(tSelectedAnimals) && tSelectedAnimals.length > 1;
+  if(du && item.udder && !isMulti){
+    const key = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
+    const qs = du.normalizeUdderQuarters(tUdderQuartersByAnimal[key]);
+    diagEl.value = du.applyUdderQuartersToDiagnosis(item.label, qs);
+  } else {
+    diagEl.value = item.label;
+  }
+  tDiagCatalogOpen = false;
+  updateTreatmentConditionAuto();
+  if(item.udder) syncIntramammaryDosesFromUdder();
+}
+
+function renderDiagnosisCatalogUi(){
+  const du = window.vetDiagnosesUdder;
+  const wrap = $("t-diag-catalog-wrap");
+  const pillsBox = $("t-diag-group-pills");
+  const topBox = $("t-diag-top-chips");
+  const panel = $("t-diag-catalog-panel");
+  const moreBtn = $("t-diag-more-btn");
+  if(!du || !wrap || !pillsBox || !topBox || !panel) return;
+
+  const groupId = getActiveCattleGroupForForm();
+  if(!groupId){
+    wrap.classList.add("hidden");
+    return;
+  }
+  wrap.classList.remove("hidden");
+
+  pillsBox.textContent = "";
+  for(const g of du.CATTLE_GROUPS){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = g.id === groupId ? "" : "sec";
+    b.style.cssText = "padding:2px 7px;font-size:.75rem;border-radius:999px;";
+    b.textContent = g.label;
+    b.onclick = () => {
+      tDiagGroupOverride = g.id;
+      renderDiagnosisCatalogUi();
+    };
+    pillsBox.appendChild(b);
+  }
+
+  const currentBase = du.stripUdderQuartersFromDiagnosis($("t-diag")?.value || "").toLowerCase();
+  const topItems = du.getTopDiagnosesForGroup(groupId);
+  topBox.textContent = "";
+  for(const item of topItems){
+    const active = currentBase === item.label.toLowerCase();
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = active ? "" : "sec";
+    b.style.cssText = "padding:3px 8px;font-size:.78rem;border-radius:999px;";
+    b.textContent = item.label;
+    b.onclick = () => selectCatalogDiagnosis(item);
+    topBox.appendChild(b);
+  }
+
+  if(moreBtn){
+    moreBtn.textContent = tDiagCatalogOpen ? "− Slėpti katalogą" : "+ Kitos diagnozės…";
+  }
+
+  const rawTyped = du.stripUdderQuartersFromDiagnosis($("t-diag")?.value || "");
+  const isExactMatch = Boolean(rawTyped && du.DIAGNOSES_CATALOG.some(d => d.label.toLowerCase() === rawTyped.toLowerCase()));
+  const showAutocomplete = Boolean(rawTyped.length >= 2 && !isExactMatch);
+  const showPanel = tDiagCatalogOpen || showAutocomplete;
+  panel.classList.toggle("hidden", !showPanel);
+  if(!showPanel){
+    panel.textContent = "";
+    return;
+  }
+
+  const { suitable, other } = du.getCatalogForGroup(groupId, showAutocomplete ? rawTyped : "");
+  panel.textContent = "";
+  if(!suitable.length && !other.length){
+    panel.appendChild(el("div", "Kataloge atitikmenų nerasta — galima įvesti laisvą diagnozę.", "mut"));
+    return;
+  }
+
+  const byCat = new Map();
+  for(const d of suitable){
+    if(!byCat.has(d.category)) byCat.set(d.category, []);
+    byCat.get(d.category).push(d);
+  }
+  for(const [cat, items] of byCat.entries()){
+    const sec = el("div");
+    sec.style.marginBottom = "6px";
+    const h = el("div", cat);
+    h.style.cssText = "font-size:.76rem;font-weight:700;color:var(--mut);margin-bottom:3px;";
+    sec.appendChild(h);
+    const row = el("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;";
+    for(const item of items){
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = currentBase === item.label.toLowerCase() ? "" : "sec";
+      b.style.cssText = "padding:2px 7px;font-size:.77rem;border-radius:6px;";
+      b.textContent = item.label;
+      b.onclick = () => selectCatalogDiagnosis(item);
+      row.appendChild(b);
+    }
+    sec.appendChild(row);
+    panel.appendChild(sec);
+  }
+
+  if(other.length){
+    const det = document.createElement("details");
+    det.style.marginTop = "6px";
+    const sum = document.createElement("summary");
+    sum.className = "mut";
+    sum.style.cssText = "cursor:pointer;font-size:.76rem;";
+    sum.textContent = `Kitos galvijų diagnozės (${other.length})`;
+    det.appendChild(sum);
+    const row = el("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;";
+    for(const item of other){
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "sec";
+      b.style.cssText = "padding:2px 7px;font-size:.76rem;border-radius:6px;";
+      b.textContent = item.label;
+      b.onclick = () => selectCatalogDiagnosis(item);
+      row.appendChild(b);
+    }
+    det.appendChild(row);
+    panel.appendChild(det);
+  }
+}
+
+function toggleAnimalUdderQuarter(animalKey, quarter){
+  const du = window.vetDiagnosesUdder;
+  if(!du) return;
+  const cur = new Set(du.normalizeUdderQuarters(tUdderQuartersByAnimal[animalKey]));
+  if(cur.has(quarter)) cur.delete(quarter);
+  else cur.add(quarter);
+  const next = du.normalizeUdderQuarters([...cur]);
+  tUdderQuartersByAnimal[animalKey] = next;
+
+  const isMulti = Array.isArray(tSelectedAnimals) && tSelectedAnimals.length > 1;
+  if(!isMulti && $("t-diag")){
+    $("t-diag").value = du.applyUdderQuartersToDiagnosis($("t-diag").value, next);
+  }
+  renderUdderWidgetUi();
+  syncIntramammaryDosesFromUdder();
+}
+
+function setAllFourUdderQuarters(animalKey){
+  const du = window.vetDiagnosesUdder;
+  if(!du) return;
+  const cur = du.normalizeUdderQuarters(tUdderQuartersByAnimal[animalKey]);
+  const next = cur.length === 4 ? [] : [...du.QUARTERS_ORDER];
+  tUdderQuartersByAnimal[animalKey] = next;
+  const isMulti = Array.isArray(tSelectedAnimals) && tSelectedAnimals.length > 1;
+  if(!isMulti && $("t-diag")){
+    $("t-diag").value = du.applyUdderQuartersToDiagnosis($("t-diag").value, next);
+  }
+  renderUdderWidgetUi();
+  syncIntramammaryDosesFromUdder();
+}
+
+function renderUdderWidgetUi(){
+  const du = window.vetDiagnosesUdder;
+  const wrap = $("t-udder-wrap");
+  if(!du || !wrap) return;
+  const diagVal = $("t-diag")?.value || "";
+  if(!du.isUdderDiagnosis(diagVal)){
+    wrap.classList.add("hidden");
+    wrap.textContent = "";
+    return;
+  }
+  wrap.classList.remove("hidden");
+  wrap.textContent = "";
+
+  const isMulti = Array.isArray(tSelectedAnimals) && tSelectedAnimals.length > 1;
+  if(!isMulti){
+    const key = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
+    const parsedFromText = du.parseUdderQuartersFromDiagnosis(diagVal);
+    if(!tUdderQuartersByAnimal[key] && parsedFromText.length){
+      tUdderQuartersByAnimal[key] = parsedFromText;
+    }
+    const qs = du.normalizeUdderQuarters(tUdderQuartersByAnimal[key]);
+    const row = el("div");
+    row.style.cssText = "display:flex;align-items:center;gap:12px;flex-wrap:wrap;";
+    row.appendChild(du.createUdderQuarterSvg(qs, q => toggleAnimalUdderQuarter(key, q), { size: 96, showLabels: true }));
+
+    const info = el("div");
+    info.style.cssText = "display:flex;flex-direction:column;gap:4px;";
+    const title = el("div", "Pažeisti tešmens ketvirčiai (paspausk ant sektoriaus)");
+    title.style.cssText = "font-weight:600;font-size:.86rem;";
+    info.appendChild(title);
+    const selTxt = el("div", qs.length ? `Pažymėta (${qs.length}): ${du.formatUdderQuartersText(qs)}` : "Nepažymėta nė vieno ketvirčio.", "mut");
+    selTxt.style.fontSize = ".82rem";
+    info.appendChild(selTxt);
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "sec";
+    allBtn.style.cssText = "padding:3px 9px;font-size:.78rem;align-self:flex-start;";
+    allBtn.textContent = qs.length === 4 ? "Išvalyti ketvirčius" : "Visi 4";
+    allBtn.onclick = () => setAllFourUdderQuarters(key);
+    info.appendChild(allBtn);
+    row.appendChild(info);
+    wrap.appendChild(row);
+    return;
+  }
+
+  // Kelių karvių pasirinkimas (selected_animals.length >= 2)
+  const aDb = loadA();
+  const head = el("div", `Tešmens ketvirčiai kiekvienai karvei (${tSelectedAnimals.length} karvės) — intramaminių švirkštukų suma skaičiuojama automatiškai:`);
+  head.style.cssText = "font-weight:600;font-size:.85rem;margin-bottom:8px;";
+  wrap.appendChild(head);
+
+  const list = el("div");
+  list.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+  let totalQuarters = 0;
+  for(const aKey of tSelectedAnimals){
+    const animal = aDb.animals[aKey];
+    if(!animal) continue;
+    const qs = du.normalizeUdderQuarters(tUdderQuartersByAnimal[aKey]);
+    totalQuarters += Math.max(1, qs.length);
+
+    const card = el("div");
+    card.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);";
+    card.appendChild(du.createUdderQuarterSvg(qs, q => toggleAnimalUdderQuarter(aKey, q), { size: 78, showLabels: true }));
+
+    const meta = el("div");
+    meta.style.cssText = "flex:1;min-width:150px;";
+    const numEl = el("div", `${animal.number}${animal.name ? " (" + animal.name + ")" : ""}`);
+    numEl.style.cssText = "font-weight:700;font-size:.86rem;";
+    meta.appendChild(numEl);
+    const qDesc = el("div", qs.length ? `${qs.join(", ")} — ${du.formatUdderQuartersText(qs)}` : "Nepažymėta (skaičiuojama po 1 vnt.)", "mut");
+    qDesc.style.fontSize = ".78rem";
+    meta.appendChild(qDesc);
+    card.appendChild(meta);
+
+    const all4 = document.createElement("button");
+    all4.type = "button";
+    all4.className = qs.length === 4 ? "" : "sec";
+    all4.style.cssText = "padding:4px 9px;font-size:.78rem;";
+    all4.textContent = "Visi 4";
+    all4.onclick = () => setAllFourUdderQuarters(aKey);
+    card.appendChild(all4);
+    list.appendChild(card);
+  }
+  wrap.appendChild(list);
+
+  const foot = el("div", `Iš viso pažymėta švirkštukų vienam kartui: ${totalQuarters} vnt.`, "mut");
+  foot.style.cssText = "margin-top:6px;font-weight:600;font-size:.82rem;";
+  wrap.appendChild(foot);
+}
+
+function computeRowDosesCount(row){
+  const raw = Number(String(row?.courseDays ?? "").replace(",", "."));
+  if(!Number.isFinite(raw) || raw <= 1) return 1;
+  if(row?.courseMode === "doses") return Math.max(1, Math.round(raw));
+  const iv = Number(String(row?.intervalHours ?? "").replace(",", "."));
+  if(Number.isFinite(iv) && iv > 0) return Math.max(1, Math.round((raw * 24) / iv));
+  return Math.max(1, Math.round(raw));
+}
+
+function syncIntramammaryDosesFromUdder(){
+  const du = window.vetDiagnosesUdder;
+  if(!du || !Array.isArray(tMedRows) || !tMedRows.length) return false;
+  const diagVal = $("t-diag")?.value || "";
+  if(!du.isUdderDiagnosis(diagVal)) return false;
+
+  const mDb = loadM();
+  const perDoseTotal = du.computeIntramammarySyringesPerDose(tUdderQuartersByAnimal, tSelectedAnimals);
+  const isMulti = Array.isArray(tSelectedAnimals) && tSelectedAnimals.length > 1;
+  let changed = false;
+
+  for(const row of tMedRows){
+    if(!row || !row.batchId || row._manualDoseOverride) continue;
+    const b = mDb.batches?.[row.batchId];
+    const card = b ? mDb.catalog?.[b.med_key] : null;
+    if(!du.isIntramammaryMedicine(card, b, row.route)) continue;
+    const dosesPerAnimal = computeRowDosesCount(row);
+    const nextQty = String(perDoseTotal * dosesPerAnimal);
+    const unitLbl = b?.unit || "vnt.";
+    const nextDose = isMulti
+      ? `po 1 ${unitLbl} į pažeistą ketvirtį (iš viso ${perDoseTotal} ${unitLbl}/kartą)`
+      : `${perDoseTotal} ${unitLbl}/kartą`;
+    if(row.qty !== nextQty || row.dose !== nextDose){
+      row.qty = nextQty;
+      row.dose = nextDose;
+      changed = true;
+    }
+  }
+  if(changed) renderTreatMedRows();
+  return changed;
+}
+
+if($("t-diag-more-btn")){
+  $("t-diag-more-btn").onclick = () => {
+    tDiagCatalogOpen = !tDiagCatalogOpen;
+    renderDiagnosisCatalogUi();
+  };
+}
+
+window.vetTreatmentStage3 = Object.freeze({
+  getActiveCattleGroupForForm,
+  selectCatalogDiagnosis,
+  renderDiagnosisCatalogUi,
+  renderUdderWidgetUi,
+  toggleAnimalUdderQuarter,
+  setAllFourUdderQuarters,
+  syncIntramammaryDosesFromUdder
+});
+
 
 
 
