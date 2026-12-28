@@ -1375,7 +1375,7 @@ function renderM(){
   const q=norm($("sq").value).toLowerCase(), kd=$("skind").value, zero=$("szero").checked, today=todayStr();
   const sOwn=$("sowner").value, jOwn=$("jowner").value, jdOwn=$("jdowner").value;
 
-  const allBatches = Object.values(db.batches).filter(b => !sOwn || (b.owner||VET_OWNER) === sOwn);
+  const allBatches = Object.values(db.batches).filter(b => !isBiocideKind(b.kind) && (!sOwn || (b.owner||VET_OWNER) === sOwn));
   renderPills("stabs", sTab, allBatches.filter(b=>zero||b.qty_left>0), id=>{ sTab=id; renderM(); });
 
   const ov = window.vetOpenedVials;
@@ -1585,7 +1585,7 @@ function renderM(){
   });
   renderStockVialsPanel();
 
-  const jMovs = db.movements.filter(m => m.type==="užpajamavimas" && (!jOwn || (m.owner||VET_OWNER) === jOwn));
+  const jMovs = db.movements.filter(m => m.type==="užpajamavimas" && !isBiocideKind(m.kind) && (!jOwn || (m.owner||VET_OWNER) === jOwn));
   renderPills("jtabs", jTab, jMovs, id=>{ jTab=id; renderM(); });
   const receiptRows = jMovs.filter(m => matchGroup(m.kind, jTab)).sort((a,b)=>(b.received_at||"").localeCompare(a.received_at||"")||b.at.localeCompare(a.at));
   const linksByInvoice = new Map();
@@ -1621,7 +1621,7 @@ function renderM(){
     }));
 
   /* žurnalas pagal vaistą (2 priedo forma) */
-  const jdInMovs = db.movements.filter(m => m.type==="užpajamavimas" && (!jdOwn || (m.owner||VET_OWNER) === jdOwn));
+  const jdInMovs = db.movements.filter(m => m.type==="užpajamavimas" && !isBiocideKind(m.kind) && (!jdOwn || (m.owner||VET_OWNER) === jdOwn));
   const drugs={};
   for(const m of jdInMovs){
     const ow = m.owner||VET_OWNER;
@@ -2033,6 +2033,40 @@ function updateBioSave(){
 function renderBio(){
   $("bio-log-msg").textContent="";
   const db=loadM(), farms=loadA().farms;
+  const bioStockTbl=$("bio-stock-table");
+  if(bioStockTbl){
+    const showZero=Boolean($("bio-stock-zero")?.checked);
+    const today=todayStr();
+    const bioBatches=Object.values(db.batches || {})
+      .filter(b=>b && isBiocideKind(b.kind) && (showZero || b.qty_left > 0))
+      .sort((a,b)=>(a.expiry||"9999").localeCompare(b.expiry||"9999")||a.name.localeCompare(b.name));
+    if($("bio-stock-count")) $("bio-stock-count").textContent=bioBatches.length?`(${bioBatches.length} part.)`:"";
+    if($("bio-stock-empty")) $("bio-stock-empty").classList.toggle("hidden",bioBatches.length>0);
+    bioStockTbl.classList.toggle("hidden",bioBatches.length===0);
+    tableOf(bioStockTbl,["Sandėlis","Laisva","Biocidas","Rūšis","Serija","Pagaminimo data","Galioja iki","Pakuotė"],
+      bioBatches.map(b=>{
+        const freeVal = fmtQ(availableQty(b)) + (b.unit ? " " + b.unit : "");
+        return {
+          cells:[
+            ownerLabel(b.owner,farms),
+            freeVal,
+            b.name,
+            b.kind || "–",
+            b.serial || "–",
+            b.manufacture_date || "–",
+            b.expiry || "be galiojimo",
+            b.pack_size ? `${b.pack_size} ${b.pack_unit || ""}`.trim() : "–"
+          ],
+          exp: b.expiry
+        };
+      }),
+      r=>({cls:(r.exp && r.exp < today) ? "bad" : ""}));
+    const bioHeadFree = bioStockTbl.querySelector("thead th:nth-child(2)");
+    if(bioHeadFree) bioHeadFree.style.cssText = "white-space:nowrap;width:1%;text-align:right;";
+    bioStockTbl.querySelectorAll("tbody tr").forEach(row=>{
+      if(row.cells[1]) row.cells[1].style.cssText = "white-space:nowrap;width:1%;text-align:right;font-weight:700;";
+    });
+  }
   const owner=$("bio-owner").value||$("active-farm").value||VET_OWNER;
   const batchSel=$("bio-batch"), oldBatch=batchSel.value;
   batchSel.textContent="";
@@ -2065,6 +2099,7 @@ function renderBio(){
   tableOf($("bio-table"),["1. Gavimo data","2. Dokumentas","3. Gautas kiekis","4. Pagaminimo data","5. Tinkamumo laikas","6. Serija","7. Panaudojimo data","8. Paskirtis ir vieta","9. Darbų apimtis","10. Sunaudotas kiekis","11. Likutis po panaudojimo","12. Panaudojęs asmuo / parašas"],rows);
   updateBioSave();
 }
+if($("bio-stock-zero")) $("bio-stock-zero").onchange=renderBio;
 $("bio-date").value=todayStr();
 $("bio-time").value=new Date().toTimeString().slice(0,5);
 $("bio-user").value=localStorage.getItem(VETSTORE)||"";

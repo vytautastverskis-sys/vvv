@@ -894,3 +894,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/app-core.js: pridėta `migrateStockSuppliesToExpenses(mDb)` (saugi migracija: perkelia nenurašytas ūkio/darbo priemonių partijas ir jų užpajamavimus į `mDb.supplyExpenses` su pirkimo sumomis be PVM, pašalina jas iš `batches`/`movements`, o vaistus, biocidus ir jau nurašytas partijas palieka nepaliestas); `renderFarmsTable()` rodo mygtuką `#farms-migrate-supplies` tik kai likučiuose yra bent viena sena ūkio priemonė.
   - vetas3.html, tests/clean-start.test.cjs, tests/animal-card.test.cjs: pridėtas mygtukas `#farms-migrate-supplies`, atnaujintas `js/app-core.js?v=20261228-supplies2` ir pridėtas migracijos vienetinis testas.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.
+
+## 2026-12-28 – Biocidų atskyrimas nuo vaistų likučių ir žurnalų + „Biocidų likučiai“ virš Biocidų žurnalo (šaka work/biocidu-atskyrimas-nuo-vaistu-20261228, bazė main 71142ba)
+- Pakeista:
+  - js/medicine-ledgers.js: `renderM()` išfiltruoja biocidus (`!isBiocideKind(...)`) iš vaistų likučių (`allBatches`), užpajamavimo žurnalo (`jMovs`) ir žurnalo pagal vaistą (`jdInMovs`), nieko neištrinant iš bendros duomenų saugyklos (`STORE_M`); `renderBio()` užpildo naują „Biocidų likučiai“ lentelę (`#bio-stock-table`) su kompaktišku „Laisva“ stulpeliu ir varnele „rodyti ir tuščias partijas“ (`#bio-stock-zero`).
+  - js/app-core.js: `renderPills()` neberodo `Biocidai` filtro mygtuko vaistų skiltyje, paliekant `GROUPS` ir `matchGroup(..., "biocides")` klasifikacijai ir testams.
+  - vetas3.html, tests/clean-start.test.cjs, tests/animal-card.test.cjs: pridėta kortelė `#bio-stock-card` virš biocidų panaudojimo formos `#tab-biocides` skiltyje, atnaujinti `?v=20261228-biosep1` ir pridėtos sąsajos patikros.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.

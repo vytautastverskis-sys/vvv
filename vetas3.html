@@ -427,6 +427,15 @@
 
   <!-- ================= BIOCIDŲ APSKAITOS ŽURNALAS ================= -->
   <div id="tab-biocides" class="hidden">
+    <section class="card" id="bio-stock-card">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <h2 style="margin:0;">Biocidų likučiai <span class="mut" id="bio-stock-count"></span></h2>
+        <label class="mut" style="margin:0;font-size:.86rem;"><input type="checkbox" id="bio-stock-zero" style="width:auto;"> rodyti ir tuščias partijas</label>
+      </div>
+      <div class="tw" style="max-height:360px"><table id="bio-stock-table"></table></div>
+      <p class="mut" id="bio-stock-empty">Biocidų likučių šiuo metu nėra.</p>
+    </section>
+
     <section class="card">
       <h2>Biocidinio produkto panaudojimo įrašas</h2>
       <p class="mut" style="margin-top:0">Pasirink produktą ir įrašyk kiekvieną panaudojimą. Panaudojus kiekis bus atimtas iš pasirinktos partijos likučio tik patvirtinus įrašą. Darbų apimtį galima palikti tuščią, jei jos neįmanoma įvertinti. Spausdinamame žurnale parašo vieta paliekama pasirašyti ranka.</p>
@@ -945,7 +954,7 @@
 
 <div id="print-sheet"></div>
 
-<script src="js/app-core.js?v=20261228-supplies2"></script>
+<script src="js/app-core.js?v=20261228-biosep1"></script>
 <script src="js/animals.js?v=20261228-shortnum1"></script>
 <script src="js/paraiskos.js?v=20261227-autofill1"></script>
 <script src="js/invoices.js?v=20261228-supplies1"></script>
@@ -956,7 +965,7 @@
 <script src="js/upd-api-documents.js?v=20261228-islaukos7"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
-<script src="js/medicine-ledgers.js?v=20261228-ui2"></script>
+<script src="js/medicine-ledgers.js?v=20261228-biosep1"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
