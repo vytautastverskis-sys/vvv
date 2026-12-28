@@ -159,7 +159,7 @@ const api = loadConditionModule();
   assert.ok(html.includes('id="t-temp-norm"'));
   assert.ok(html.includes('id="t-tests-chips"'));
   assert.ok(html.includes('js/animals.js?v=20261228-shortnum1'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-shortnum1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-active1'));
 }
 
 console.log("OK animal-condition");

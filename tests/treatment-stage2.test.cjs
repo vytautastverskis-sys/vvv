@@ -134,7 +134,7 @@ const { cond, s2 } = loadStage2();
   assert.ok(html.includes('id="t-relapse-box"'));
   assert.ok(html.includes('id="t-relapse-warning"'));
   assert.ok(html.includes('id="t-relapse-history"'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-shortnum1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-active1'));
 }
 
 console.log("OK treatment-stage2");

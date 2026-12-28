@@ -2759,18 +2759,66 @@ function renderActiveTreatments(){
   const nowMs = Date.now();
   tbl.textContent = "";
   const thead = el("thead"), hr = el("tr");
-  ["Data / Nr.", "Gyvulys", "Diagnozė", "Vaistai", "Išlaukos (pienas / mėsa)", "Būsena", "Veiksmai"].forEach(h => hr.appendChild(el("th", h)));
+  ["Data / Nr.", "Veiksmai", "Gyvulys", "Diagnozė", "Vaistai", "Išlaukos (pienas / mėsa)"].forEach(h => hr.appendChild(el("th", h)));
   thead.appendChild(hr); tbl.appendChild(thead);
   const tb = el("tbody");
 
   for(const t of active){
     const tr = el("tr");
-    const stageTag = t.parent_treatment_id ? " (tęsinys)" : "";
-    tr.appendChild(el("td", `${t.date || ""} • Nr. ${t.seq_no || "?"}${stageTag}`));
-    const tdNum = el("td", typeof shortAnimalNumber === "function" ? (shortAnimalNumber(t.animal_num) || "–") : (t.animal_num || "–"));
+    const stageTag = t.parent_treatment_id ? " ↻" : "";
+    const tdDate = el("td");
+    tdDate.style.cssText = "padding:3px 6px;line-height:1.15;white-space:nowrap;";
+    const dLine = el("div", t.date || "");
+    dLine.style.cssText = "font-size:.76rem;font-weight:600;";
+    const nLine = el("div", `Nr. ${t.seq_no || "?"}${stageTag}`);
+    nLine.style.cssText = "font-size:.69rem;color:var(--mut);";
+    if(t.parent_treatment_id) nLine.title = "Gydymo tęsinys";
+    tdDate.appendChild(dLine);
+    tdDate.appendChild(nLine);
+    tr.appendChild(tdDate);
+
+    const tdAct = el("td");
+    tdAct.style.cssText = "padding:3px 6px;white-space:nowrap;";
+    const bar = el("div");
+    bar.style.cssText = "display:flex;gap:4px;flex-wrap:nowrap;align-items:center;";
+    const medNames = (t.meds || []).map(m => m.name || "");
+    const hasAbx = isAntimicrobialTextOrCard(null, medNames.join(" "));
+    const isProc = !hasAbx && isProphylaxisContext(t.diag, medNames);
+    const doneLabel = isProc ? "Atlikta" : "Pasveiko";
+    const btnDone = document.createElement("button");
+    btnDone.type = "button";
+    btnDone.style.cssText = "padding:2px 6px;font-size:.74rem;line-height:1.2;";
+    btnDone.textContent = `✓ ${doneLabel}`;
+    btnDone.onclick = () => {
+      if(typeof setTreatmentOutcomeById === "function") setTreatmentOutcomeById(t.id, doneLabel);
+    };
+    const btnCont = document.createElement("button");
+    btnCont.type = "button";
+    btnCont.className = "sec";
+    btnCont.style.cssText = "padding:2px 6px;font-size:.74rem;line-height:1.2;";
+    btnCont.textContent = "↻ Tęsti";
+    btnCont.title = "Tęsti gydymą";
+    btnCont.onclick = () => startTreatmentContinuation(t.id);
+    bar.appendChild(btnDone);
+    bar.appendChild(btnCont);
+    tdAct.appendChild(bar);
+    tr.appendChild(tdAct);
+
+    const tdNum = el("td");
+    tdNum.style.cssText = "padding:3px 6px;line-height:1.15;";
+    const numDiv = el("div", typeof shortAnimalNumber === "function" ? (shortAnimalNumber(t.animal_num) || "–") : (t.animal_num || "–"));
+    numDiv.style.cssText = "font-weight:600;font-size:.86rem;";
     if(t.animal_num) tdNum.title = t.animal_num;
+    tdNum.appendChild(numDiv);
+    if(needsOutcomeEvaluation(t, nowMs)){
+      const badge = el("div", "⏳ Reikia įvertinti baigtį");
+      badge.style.cssText = "display:inline-block;margin-top:2px;padding:0 5px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.68rem;font-weight:600;line-height:1.25;";
+      tdNum.appendChild(badge);
+    }
     tr.appendChild(tdNum);
+
     const tdDiag = el("td");
+    tdDiag.style.cssText = "padding:3px 6px;";
     const duMini = window.vetDiagnosesUdder;
     const activeQs = duMini ? duMini.normalizeUdderQuarters(t.udder_quarters || duMini.parseUdderQuartersFromDiagnosis(t.diag)) : [];
     const baseDiag = duMini && activeQs.length ? (duMini.stripUdderQuartersFromDiagnosis(t.diag) || t.diag || "–") : (t.diag || "–");
@@ -2781,44 +2829,15 @@ function renderActiveTreatments(){
       tdDiag.title = `${baseDiag} (${duMini.formatUdderQuartersText(activeQs)})`;
     }
     tr.appendChild(tdDiag);
-    tr.appendChild(el("td", formatTreatmentMeds(t.meds, { omitWeight: true })));
+
+    const tdMeds = el("td", formatTreatmentMeds(t.meds, { omitWeight: true }));
+    tdMeds.style.cssText = "padding:3px 6px;";
+    tr.appendChild(tdMeds);
 
     const chainAgg = aggregateChainWithdrawals([t]);
-    tr.appendChild(el("td", formatChainWithdrawalSummary(chainAgg, nowMs)));
-
-    const tdStatus = el("td");
-    tdStatus.appendChild(el("div", t.outcome || "Gydoma"));
-    if(needsOutcomeEvaluation(t, nowMs)){
-      const badge = el("div", "⏳ Reikia įvertinti baigtį");
-      badge.style.cssText = "display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.74rem;font-weight:600;";
-      tdStatus.appendChild(badge);
-    }
-    tr.appendChild(tdStatus);
-
-    const tdAct = el("td");
-    const bar = el("div");
-    bar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;";
-    const medNames = (t.meds || []).map(m => m.name || "");
-    const hasAbx = isAntimicrobialTextOrCard(null, medNames.join(" "));
-    const isProc = !hasAbx && isProphylaxisContext(t.diag, medNames);
-    const doneLabel = isProc ? "Atlikta" : "Pasveiko";
-    const btnDone = document.createElement("button");
-    btnDone.type = "button";
-    btnDone.style.cssText = "padding:3px 8px;font-size:.78rem;";
-    btnDone.textContent = `✓ ${doneLabel}`;
-    btnDone.onclick = () => {
-      if(typeof setTreatmentOutcomeById === "function") setTreatmentOutcomeById(t.id, doneLabel);
-    };
-    const btnCont = document.createElement("button");
-    btnCont.type = "button";
-    btnCont.className = "sec";
-    btnCont.style.cssText = "padding:3px 8px;font-size:.78rem;";
-    btnCont.textContent = "↻ Tęsti gydymą";
-    btnCont.onclick = () => startTreatmentContinuation(t.id);
-    bar.appendChild(btnDone);
-    bar.appendChild(btnCont);
-    tdAct.appendChild(bar);
-    tr.appendChild(tdAct);
+    const tdWh = el("td", formatChainWithdrawalSummary(chainAgg, nowMs));
+    tdWh.style.cssText = "padding:3px 6px;";
+    tr.appendChild(tdWh);
     tb.appendChild(tr);
   }
   tbl.appendChild(tb);

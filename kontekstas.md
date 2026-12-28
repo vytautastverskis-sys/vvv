@@ -869,3 +869,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/animals.js, js/treatments.js, js/narcotics.js: visose ekrano lentelėse, gyvulių pasirinkime, kortelės antraštėje, aktyviose išlaukose, aktyviuose gydymuose, tęsinio juostoje, kelių karvių tešmens kortelėse, po-importo peržiūroje ir narkotinių nurašymų lentelėje numeriai rodomi be `LT0000` (su pilnu oficialiu numeriu užvedus pelę `title`); duomenų bazėje ir visose spausdinamose PDF / VMVT / SAM ataskaitose išlieka pilni oficialūs numeriai.
   - vetas3.html, tests/clean-start.test.cjs ir kiti testai: pridėti `shortAnimalNumber` vienetiniai testai ir atnaujinti `?v=20261228-shortnum1`.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
+
+## 2026-12-28 – Kompaktiškas „Aktyvūs gydymai“ lentelės išdėstymas (šaka work/aktyviu-gydymu-isdestymas-20261228, bazė main 81b4bc3)
+- Pakeista:
+  - js/treatments.js: `renderActiveTreatments` stulpeliai pertvarkyti į `Data / Nr.` (sumažinta data ir po ja mažesnis `Nr.`) → `Veiksmai` (`✓ Pasveiko`/`✓ Atlikta`, `↻ Tęsti`) → `Gyvulys` (trumpas numeris ir po juo kompaktiškas geltonas ženkliukas `⏳ Reikia įvertinti baigtį`, pašalinant perteklinį `Būsena` stulpelį) → `Diagnozė` → `Vaistai` → `Išlaukos`; sumažinti tarpai ir šriftai, kad eilutės neišsiplėstų.
+  - vetas3.html, tests/*.test.cjs: atnaujintas `js/treatments.js?v=20261228-active1`.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
