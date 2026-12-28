@@ -382,6 +382,7 @@ function wirePrivateCostToggle(id,refresh){
     // Refresh both private views immediately, without changing any persisted data.
     if(id!=="stock-cost-toggle"&&typeof renderM==="function")renderM();
     if(id!=="t-cost-toggle"&&typeof renderTreatMedRows==="function")renderTreatMedRows();
+    if(id!=="animal-card-cost-toggle"&&typeof renderAnimalCard==="function"&&typeof activeAnimalCardKey==="string"&&activeAnimalCardKey)renderAnimalCard(activeAnimalCardKey);
   };
 }
 const todayStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());};

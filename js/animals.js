@@ -308,6 +308,44 @@ function openAnimalCard(animalKey){
   $("animal-card-section")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 }
 
+function calculateAnimalMedicineSpend(history, mDb){
+  let totalRaw = 0;
+  let unknown = false;
+  let countWithMeds = 0;
+  const perTreatment = new Map();
+  for(const t of (Array.isArray(history) ? history : [])){
+    const meds = Array.isArray(t?.meds) ? t.meds : [];
+    const animalCount = Math.max(1, splitAnimalNumbers(t?.animal_num).length);
+    let rawPt = 0;
+    const pt = { total: 0, unknown: false, selected: 0 };
+    for(const m of meds){
+      if(!m || (!m.batchId && !m.qty)) continue;
+      pt.selected++;
+      const q = Number(m.qty);
+      const batch = mDb && mDb.batches ? mDb.batches[m.batchId] : null;
+      const unitCost = typeof privateBatchUnitCost === "function" ? privateBatchUnitCost(mDb, batch) : null;
+      if(!(q > 0) || unitCost === null){
+        pt.unknown = true;
+      } else {
+        rawPt += (q * unitCost) / animalCount;
+      }
+    }
+    pt.total = Math.round(rawPt * 100) / 100;
+    perTreatment.set(t?.id, pt);
+    if(pt.selected > 0){
+      countWithMeds++;
+      if(pt.unknown) unknown = true;
+      totalRaw += rawPt;
+    }
+  }
+  return {
+    total: Math.round(totalRaw * 100) / 100,
+    unknown,
+    countWithMeds,
+    perTreatment
+  };
+}
+
 function renderAnimalCard(animalKey){
   const sec = $("animal-card-section");
   if(!sec) return;
@@ -351,6 +389,27 @@ function renderAnimalCard(animalKey){
   const history = treatmentsForAnimal(allTreats, animal);
   $("animal-card-treat-count").textContent = history.length ? `(${history.length})` : "";
 
+  // Privati informacinė vaistų savikaina (be PVM) šiam gyvuliui — tik ekrane, niekada spausdinime
+  if(typeof wirePrivateCostToggle === "function"){
+    wirePrivateCostToggle("animal-card-cost-toggle", () => renderAnimalCard(activeAnimalCardKey));
+  }
+  const costBox = $("animal-card-cost-summary");
+  let spendInfo = null;
+  if(costBox){
+    costBox.textContent = "";
+    if(typeof privateCostsVisible !== "undefined" && privateCostsVisible && typeof loadM === "function"){
+      spendInfo = calculateAnimalMedicineSpend(history, loadM());
+      if(spendInfo.countWithMeds > 0){
+        const fmt = typeof privateCostFmt === "function" ? privateCostFmt : (n => `${Number(n).toFixed(2)} €`);
+        costBox.textContent = spendInfo.unknown
+          ? `Išleista vaistams (savikaina be PVM): žinoma dalis ${fmt(spendInfo.total)} (ne visų partijų kainos žinomos)`
+          : `Išleista vaistams (savikaina be PVM): ${fmt(spendInfo.total)}`;
+      } else {
+        costBox.textContent = "Išleista vaistams (savikaina be PVM): 0,00 € (vaistų nenurašyta)";
+      }
+    }
+  }
+
   // Active withdrawals banner (pienui ir mėsai atskirai: MAX data + neišspręstos būsenos)
   const wBox = $("animal-card-active-withhold");
   wBox.textContent = "";
@@ -376,8 +435,11 @@ function renderAnimalCard(animalKey){
   tbl.classList.toggle("hidden", !history.length);
   if(!history.length) return;
 
+  const showCosts = Boolean(typeof privateCostsVisible !== "undefined" && privateCostsVisible && spendInfo);
   const thead = el("thead"), hr = el("tr");
-  ["Data","Nr.","Diagnozė / būklė","Vaistai ir dozavimas","Išlauka","Ligos baigtis","Gydytojas"].forEach(h => hr.appendChild(el("th", h)));
+  const heads = ["Data","Nr.","Diagnozė / būklė","Vaistai ir dozavimas","Išlauka","Ligos baigtis","Gydytojas"];
+  heads.forEach(h => hr.appendChild(el("th", h)));
+  if(showCosts) hr.appendChild(el("th", "Savikaina (be PVM)", "private-cost"));
   thead.appendChild(hr); tbl.appendChild(thead);
   const tb = el("tbody");
   for(const t of history){
@@ -418,6 +480,12 @@ function renderAnimalCard(animalKey){
     }
     tr.appendChild(tdOut);
     tr.appendChild(el("td", t.vet || "–"));
+    if(showCosts){
+      const pt = spendInfo.perTreatment.get(t.id);
+      const fmt = typeof privateCostFmt === "function" ? privateCostFmt : (n => `${Number(n).toFixed(2)} €`);
+      const txt = !pt || !pt.selected ? "–" : (pt.unknown ? (pt.total > 0 ? `≥ ${fmt(pt.total)}` : "Nežinoma") : fmt(pt.total));
+      tr.appendChild(el("td", txt, "private-cost"));
+    }
     tb.appendChild(tr);
   }
   tbl.appendChild(tb);
@@ -662,6 +730,7 @@ window.vetAnimalCards = Object.freeze({
   treatmentsForAnimal,
   isTreatmentWithdrawalFinished,
   evaluateFarmTreatmentOutcomesAfterImport,
+  calculateAnimalMedicineSpend,
   openAnimalCard
 });
 

@@ -807,3 +807,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/treatments.js: „Aktyvios ir preliminarios išlaukos“ (`renderActiveWithholds`) ir gydymų žurnalo lentelėje ekrane (`renderT`) rodomas trumpas ūkio pavadinimas (`farm.shortName` su pilnu oficialiu `holder_info` užvedus pelę); iš „Aktyvių išlaukų“ kiekvienos eilutės pašalinta pasikartojanti teksto uodega; oficialus PDF spausdinimas (`#tprint`) lieka su pilnais oficialiais duomenimis.
   - vetas3.html: kortelės „Aktyvios ir preliminarios išlaukos“ ir „Aktyvūs gydymai“ padarytos suskleidžiamos (`<details open>`), atnaujintas `js/treatments.js?v=20261228-compact1`.
   - Testai: atnaujintos `?v=` patikros; `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
+
+## 2026-12-28 – Gyvulio kortelėje privati informacinė vaistų savikaina (šaka work/korteles-vaistu-savikaina-20261228, bazė main 0fe33fb)
+- Pakeista:
+  - js/animals.js: pridėta ir eksportuota `calculateAnimalMedicineSpend(history, mDb)`, kuri suskaičiuoja bendrą gyvuliui sunaudotų vaistų savikainą (be PVM) ir kiekvieno gydymo savikainą (grupinių gydymų vaistų savikainą padalija iš gydytų gyvulių skaičiaus; nežinomos partijų kainos pažymimos atskirai); `renderAnimalCard` sujungtas su `#animal-card-cost-toggle` (`◉ Rodyti kainas`) ir `#animal-card-cost-summary` bei prideda `private-cost` stulpelį „Savikaina (be PVM)“ tik ekrane, niekada `#animal-card-print` spausdinime.
+  - js/app-core.js: `wirePrivateCostToggle` perjungus kainų matomumą atnaujina ir atidarytą gyvulio kortelę (`renderAnimalCard(activeAnimalCardKey)`).
+  - vetas3.html: gyvulio kortelėje pridėti `#animal-card-cost-toggle` ir `#animal-card-cost-summary`, atnaujinti `?v=20261228-cost1` failams `js/app-core.js` ir `js/animals.js`.
+  - tests/animal-card.test.cjs ir kiti testai: pridėti `calculateAnimalMedicineSpend` vienetiniai testai (vienas gyvulys, grupinio gydymo padalinimas, nežinoma partijos kaina) ir atnaujintos `?v=` patikros.
+- Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.

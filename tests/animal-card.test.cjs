@@ -62,6 +62,7 @@ function loadContext() {
     loadT: () => ({ treatments: [] }),
     loadM: () => ({ catalog: {}, batches: {}, movements: [] }),
     loadN: () => ({ pending: [], withdrawals: [], corrections: [] }),
+    privateBatchUnitCost: (_mDb, batch) => (batch && batch.unitCost != null && Number.isFinite(Number(batch.unitCost)) ? Number(batch.unitCost) : null),
     persist: () => {},
     persistMany: () => {},
     syncFarmSelectors: () => {},
@@ -223,12 +224,48 @@ const outcomes = ctx.window.vetTreatmentOutcomes;
   assert.equal(grp.outcome, "Pasveiko (LT0004: Išvežtas į skerdyklą)");
 }
 
-// 7. vetas3.html wiring & cache-busting check
+// 7. calculateAnimalMedicineSpend: single-animal, group-split, and unknown batch cost
+{
+  const mDb = {
+    batches: {
+      B1: { unitCost: 2.0 },
+      B2: { unitCost: 1.0 },
+      B_UNK: { unitCost: null }
+    }
+  };
+  const hist = [
+    { id: "t1", animal_num: "LT0001", meds: [{ batchId: "B1", qty: 10 }] },
+    { id: "t2", animal_num: "LT0001, LT0002, LT0003, LT0004", meds: [{ batchId: "B2", qty: 40 }] }
+  ];
+  const res = cards.calculateAnimalMedicineSpend(hist, mDb);
+  assert.equal(res.total, 30, "10*2 + (40*1)/4 = 30.00 EUR");
+  assert.equal(res.unknown, false);
+  assert.equal(res.countWithMeds, 2);
+  assert.equal(res.perTreatment.get("t1").total, 20);
+  assert.equal(res.perTreatment.get("t2").total, 10);
+
+  const histWithUnk = [
+    ...hist,
+    { id: "t3", animal_num: "LT0001", meds: [{ batchId: "B_UNK", qty: 5 }] },
+    { id: "t4", animal_num: "LT0001", meds: [] }
+  ];
+  const res2 = cards.calculateAnimalMedicineSpend(histWithUnk, mDb);
+  assert.equal(res2.total, 30, "žinoma dalis išlieka 30 EUR");
+  assert.equal(res2.unknown, true, "nežinoma partijos kaina pažymima unknown=true");
+  assert.equal(res2.countWithMeds, 3);
+  assert.equal(res2.perTreatment.get("t3").unknown, true);
+  assert.equal(res2.perTreatment.get("t4").selected, 0);
+}
+
+// 8. vetas3.html wiring & cache-busting check
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="animal-card-section"'));
   assert.ok(html.includes('id="animal-outcome-review"'));
-  assert.ok(html.includes('js/animals.js?v=20261228-breed1'));
+  assert.ok(html.includes('id="animal-card-cost-toggle"'));
+  assert.ok(html.includes('id="animal-card-cost-summary"'));
+  assert.ok(html.includes('js/app-core.js?v=20261228-cost1'));
+  assert.ok(html.includes('js/animals.js?v=20261228-cost1'));
   assert.ok(html.includes('js/treatments.js?v=20261228-compact1'));
 }
 
