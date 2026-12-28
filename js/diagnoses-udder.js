@@ -289,8 +289,22 @@
     const title = document.createElementNS(SVG_NS, "title");
     title.textContent = `Pažeisti ketvirčiai: ${normList.join(", ")} (${formatUdderQuartersText(normList)})`;
     svg.appendChild(title);
-    svg.style.marginRight = "5px";
+    svg.style.marginLeft = "5px";
     return svg;
+  }
+
+  function createUdderMiniSvgHtml(selectedQuarters, size){
+    const normList = normalizeUdderQuarters(selectedQuarters);
+    if(!normList.length) return "";
+    const px = Number(size || 18);
+    const active = new Set(normList);
+    const paths = QUARTERS_ORDER.map(q => {
+      const cfg = SECTOR_PATHS[q];
+      const fill = active.has(q) ? "#111827" : "#ffffff";
+      return `<path d="${cfg.d}" fill="${fill}" stroke="#1e293b" stroke-width="4"/>`;
+    }).join("");
+    const lbl = `${normList.join(", ")} (${formatUdderQuartersText(normList)})`;
+    return `<svg viewBox="0 0 96 96" width="${px}" height="${px}" role="img" aria-label="${lbl}" style="display:inline-block;vertical-align:middle;margin-left:4px;"><title>${lbl}</title>${paths}</svg>`;
   }
 
   // ===== Intramaminių vaistų atpažinimas ir proporcingas paskirstymas =====
@@ -373,6 +387,7 @@
     parseUdderQuartersFromDiagnosis,
     createUdderQuarterSvg,
     createUdderMiniSvg,
+    createUdderMiniSvgHtml,
     isIntramammaryMedicine,
     computeIntramammarySyringesPerDose,
     splitQtyByWeights

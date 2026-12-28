@@ -1836,6 +1836,18 @@ function renderT(){
         }
       }
     }
+    if(tds[9]){
+      const duMini = window.vetDiagnosesUdder;
+      const qs = duMini ? duMini.normalizeUdderQuarters(t.udder_quarters || duMini.parseUdderQuartersFromDiagnosis(t.diag)) : [];
+      if(duMini && qs.length){
+        const baseDiag = duMini.stripUdderQuartersFromDiagnosis(t.diag) || t.diag || "";
+        tds[9].textContent = "";
+        tds[9].appendChild(document.createTextNode(baseDiag));
+        const icon = duMini.createUdderMiniSvg(qs);
+        if(icon) tds[9].appendChild(icon);
+        tds[9].title = `${baseDiag} (${duMini.formatUdderQuartersText(qs)})`;
+      }
+    }
     const outTd = tds[12];
     if(outTd && typeof setTreatmentOutcomeById === "function"){
       const cur = norm(t.outcome);
@@ -1912,7 +1924,12 @@ $("tprint").onclick = () => {
       <th>14. Gydytojas, parašas</th>
     </tr></thead><tbody>`;
 
+  const duPrint = window.vetDiagnosesUdder;
   for(const t of rows){
+    const pQs = duPrint ? duPrint.normalizeUdderQuarters(t.udder_quarters || duPrint.parseUdderQuartersFromDiagnosis(t.diag)) : [];
+    const diagHtml = (duPrint && pQs.length)
+      ? `${esc(duPrint.stripUdderQuartersFromDiagnosis(t.diag) || t.diag || "")}${duPrint.createUdderMiniSvgHtml(pQs, 18)}`
+      : esc(t.diag || "");
     html += `<tr>
       <td>${esc(t.seq_no || "")}</td>
       <td>${esc(t.date || "")}</td>
@@ -1923,7 +1940,7 @@ $("tprint").onclick = () => {
       <td>${esc(t.onset || "")}</td>
       <td>${esc(t.state || "")}</td>
       <td>${esc(t.tests || "")}</td>
-      <td>${esc(t.diag || "")}</td>
+      <td>${diagHtml}</td>
       <td>${esc(formatTreatmentMeds(t.meds, { omitWeight: true }))}</td>
       <td>${esc(formatTreatmentWithhold(t))}</td>
       <td>${esc(t.outcome || "")}</td>
@@ -2750,9 +2767,13 @@ function renderActiveTreatments(){
     const tdDiag = el("td");
     const duMini = window.vetDiagnosesUdder;
     const activeQs = duMini ? duMini.normalizeUdderQuarters(t.udder_quarters || duMini.parseUdderQuartersFromDiagnosis(t.diag)) : [];
+    const baseDiag = duMini && activeQs.length ? (duMini.stripUdderQuartersFromDiagnosis(t.diag) || t.diag || "–") : (t.diag || "–");
+    tdDiag.appendChild(document.createTextNode(baseDiag));
     const miniSvg = duMini && activeQs.length ? duMini.createUdderMiniSvg(activeQs) : null;
-    if(miniSvg) tdDiag.appendChild(miniSvg);
-    tdDiag.appendChild(document.createTextNode(t.diag || "–"));
+    if(miniSvg){
+      tdDiag.appendChild(miniSvg);
+      tdDiag.title = `${baseDiag} (${duMini.formatUdderQuartersText(activeQs)})`;
+    }
     tr.appendChild(tdDiag);
     tr.appendChild(el("td", formatTreatmentMeds(t.meds, { omitWeight: true })));
 
@@ -3001,8 +3022,10 @@ function renderRelapsePanel(){
           )
         : [];
       const miniSvg = duMini && chainQs.length ? duMini.createUdderMiniSvg(chainQs) : null;
+      const cleanDiag = duMini && chainQs.length ? (duMini.stripUdderQuartersFromDiagnosis(c.diag) || c.diag || "–") : (c.diag || "–");
+      line.appendChild(document.createTextNode(`${c.startDate}${stagesTxt} — ${cleanDiag}`));
       if(miniSvg) line.appendChild(miniSvg);
-      line.appendChild(document.createTextNode(`${c.startDate}${stagesTxt} — ${c.diag || "–"}${medsTxt} • Baigtis: ${c.latestOutcome}`));
+      line.appendChild(document.createTextNode(`${medsTxt} • Baigtis: ${c.latestOutcome}`));
       histBox.appendChild(line);
     }
   }

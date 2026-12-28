@@ -134,6 +134,12 @@ assert.ok(du, "vetDiagnosesUdder turi būti eksportuotas");
   assert.equal(groups.length, 4);
   assert.ok(groups.every(g => g.children.length === 1 && g.children[0].tag === "path"));
   assert.equal(du.createUdderMiniSvg([]), null);
+  // Miniatiūra PDF spausdinimui (HTML SVG)
+  const miniHtml = du.createUdderMiniSvgHtml(["KP", "DU"], 18);
+  assert.ok(miniHtml.includes('<svg viewBox="0 0 96 96" width="18" height="18"'));
+  assert.equal((miniHtml.match(/fill="#111827"/g) || []).length, 2, "2 pažymėti ketvirčiai juodi");
+  assert.equal((miniHtml.match(/fill="#ffffff"/g) || []).length, 2, "2 nepažymėti ketvirčiai balti");
+  assert.equal(du.createUdderMiniSvgHtml([]), "");
 }
 
 // 5. Intramaminių vaistų atpažinimas ir švirkštukų dozavimas (1 karvė ir kelios karvės)
@@ -166,8 +172,8 @@ assert.ok(du, "vetDiagnosesUdder turi būti eksportuotas");
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="t-diag-catalog-wrap"'));
   assert.ok(html.includes('id="t-udder-wrap"'));
-  assert.ok(html.includes('js/diagnoses-udder.js?v=20261228-stage3-1'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-stage3-1'));
+  assert.ok(html.includes('js/diagnoses-udder.js?v=20261228-stage3-2'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-stage3-2'));
 }
 
 console.log("OK diagnoses-udder-stage3");

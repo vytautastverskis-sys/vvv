@@ -446,7 +446,17 @@ function renderAnimalCard(animalKey){
     const tr = el("tr");
     tr.appendChild(el("td", t.date || ""));
     tr.appendChild(el("td", (t.seq_no ? String(t.seq_no) : "–") + (t.parent_treatment_id ? " ↻" : "")));
-    tr.appendChild(el("td", [t.diag, t.state].filter(Boolean).join(" • ") || "–"));
+    const tdDiag = el("td");
+    const duCard = window.vetDiagnosesUdder;
+    const cardQs = duCard ? duCard.normalizeUdderQuarters(t.udder_quarters || duCard.parseUdderQuartersFromDiagnosis(t.diag)) : [];
+    const baseDiag = duCard && cardQs.length ? (duCard.stripUdderQuartersFromDiagnosis(t.diag) || t.diag) : t.diag;
+    tdDiag.appendChild(document.createTextNode([baseDiag, t.state].filter(Boolean).join(" • ") || "–"));
+    if(duCard && cardQs.length){
+      const icon = duCard.createUdderMiniSvg(cardQs);
+      if(icon) tdDiag.appendChild(icon);
+      tdDiag.title = `${baseDiag} (${duCard.formatUdderQuartersText(cardQs)})`;
+    }
+    tr.appendChild(tdDiag);
     const medsTxt = typeof formatTreatmentMeds === "function" ? formatTreatmentMeds(t.meds, { omitWeight: true }) : "–";
     tr.appendChild(el("td", medsTxt));
     const whTxt = typeof formatTreatmentWithhold === "function" ? formatTreatmentWithhold(t) : (t.withhold || "–");
@@ -651,10 +661,14 @@ if($("animal-card-print")){
     if(!history.length){
       html += `<tr><td colspan="7">Gydymų įrašų nėra.</td></tr>`;
     } else {
+      const duPrint = window.vetDiagnosesUdder;
       for(const t of history){
         const medsTxt = typeof formatTreatmentMeds === "function" ? formatTreatmentMeds(t.meds, { omitWeight: true }) : "–";
         const whTxt = typeof formatTreatmentWithhold === "function" ? formatTreatmentWithhold(t) : (t.withhold || "–");
-        html += `<tr><td>${esc(t.date || "")}</td><td>${esc(t.seq_no || "–")}</td><td>${esc([t.diag, t.state].filter(Boolean).join(" • ") || "–")}</td><td>${esc(medsTxt)}</td><td>${esc(whTxt)}</td><td>${esc(t.outcome || "–")}</td><td>${esc(t.vet || "–")}</td></tr>`;
+        const pQs = duPrint ? duPrint.normalizeUdderQuarters(t.udder_quarters || duPrint.parseUdderQuartersFromDiagnosis(t.diag)) : [];
+        const baseDiag = duPrint && pQs.length ? (duPrint.stripUdderQuartersFromDiagnosis(t.diag) || t.diag) : t.diag;
+        const diagHtml = `${esc([baseDiag, t.state].filter(Boolean).join(" • ") || "–")}${duPrint && pQs.length ? duPrint.createUdderMiniSvgHtml(pQs, 18) : ""}`;
+        html += `<tr><td>${esc(t.date || "")}</td><td>${esc(t.seq_no || "–")}</td><td>${diagHtml}</td><td>${esc(medsTxt)}</td><td>${esc(whTxt)}</td><td>${esc(t.outcome || "–")}</td><td>${esc(t.vet || "–")}</td></tr>`;
       }
     }
     html += `</tbody></table></div>`;

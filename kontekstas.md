@@ -854,3 +854,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/treatments.js: `suggestInitialOutcome` ir `renderActiveTreatments` papildyti antibiotikų saugikliu — intramaminiai antibiotikai (pvz., užtrūkinimui) visada traktuojami kaip gydymas (`Gydoma` / `✓ Pasveiko`), o neantibiotiniai intramaminiai kamščiai lieka profilaktika (`Atlikta`); pataisytas `onCourseChange`, kad keičiant kurso trukmę intramaminiams švirkštukams perskaičiuotų pagal pažymėtų ketvirčių sumą; `startTreatmentContinuation` ir `cancelTreatmentContinuation` išvalo senus ir perima tęsiamo įrašo `udder_quarters`; kelioms karvėms su skirtingais ketvirčiais automatiškai parenkamas skaidymas į atskirus įrašus.
   - tests/treatment-stage1.test.cjs: pridėti užtrūkinimo su kamščiu (`Atlikta`) vs intramaminiu antibiotiku (`Gydoma`) testai.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
+
+## 2026-12-28 – Grafinė tešmens ketvirčių ikona vietoj ilgo ketvirčių teksto gydymo žurnale, kortelėje ir PDF (šaka work/zurnalo-tesmens-ikona-20261228, bazė main 83222c2)
+- Pakeista:
+  - js/diagnoses-udder.js: pridėta `createUdderMiniSvgHtml(selectedQuarters, size)` PDF spausdinimui; `createUdderMiniSvg` perkelta su `marginLeft: 5px`, kad būtų rodoma iškart po diagnozės teksto.
+  - js/treatments.js: gydymo žurnale ekrane (`renderT`), oficialiame PDF spausdinime (`#tprint`), „Aktyviuose gydymuose“ ir „Recidyvų istorijoje“ vietoj ilgo prierašo `(kairysis … ketvirtis/ketvirčiai)` iškart po diagnozės rodoma grafinė 4 ketvirčių SVG ikona (užvedus pelę rodomas pilnas tekstinis paaiškinimas).
+  - js/animals.js: tas pats pritaikyta gyvulio kortelės gydymų istorijoje ir jos spausdinime.
+  - vetas3.html, tests/*.test.cjs: atnaujinti `?v=20261228-stage3-2` ir pridėtas `createUdderMiniSvgHtml` testas.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
