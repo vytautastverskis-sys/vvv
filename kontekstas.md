@@ -620,3 +620,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/medicine-ledgers.js: applyCatalogWithdrawalDraft su replaceManualDraft pašalina senas ne-oficialias (rankines/senas DI/vietinio skaitytuvo) eilutes ir parodo tik naujai DI nuskaitytas eilutes (oficialios registro eilutės lieka); jei naujas skaičius skiriasi nuo buvusio, parodomas pranešimas „buvo X → nauja Y“; kol nepaspausta „Išsaugoti preparato kortelę“, DB nekeičiama; jei DI nepavyksta, lentelė neliečiama.
   - tests/ai-replaces-local-draft.test.cjs: pridėtas testas (4 dalis).
 - Testai: node --check js/*.js OK; 43/43 vietiniai .cjs testai PASS.
+
+## 2026-12-27 – 3 punktas: dozavimo taisyklių susiejimas su gydymo juodraščiu + vnt./kg ir vnt./gyv. skaičiuoklėje (šaka work/dozavimas-gydymo-juodrastyje-20261227, bazė main efa6609)
+- Pakeista:
+  - js/dosage-calculator.js: pridėtas getMatchingDosingRules (rodomos tik pasirinktai gyvūno rūšiai tinkamos dozavimo taisyklės, pirmenybė atitinkančiam leidimo būdui); pridėtas inferDoseUnit ir palaikymas vnt/kg (tabletėms, pvz. Trimerazin), vnt/gyv (švirkštams/boliusams be svorio, pvz. 1 arba 4 speniams), g/kg (milteliams); rezultatai rodo tikslų vienetą (ml / vnt. / g); onApply grąžina ir pasirinktos taisyklės leidimo būdą (route).
+  - js/treatments.js: pasirinkus vaistą ir rūšį, jei yra viena aiški rūšies dozavimo taisyklė – automatiškai užpildomas juodraštis (būdas, dozė, dažnis, kurso trukmė); jei keli variantai – rodomi tik tai rūšiai tinkami pasirinkimo mygtukai; į leidimo būdų sąrašą įtraukti ir dozavimo taisyklių būdai; į skaičiuoklę perduodamas partijos vienetas (batchUnit); išlaukų peržiūroje gydyme rodomas raudonas perspėjimas ir užrakintas laukas DRAUDŽIAMA maistiniams gyvūnams taisyklėms, geltonas perspėjimas nepatvirtintoms sąlygoms; sandėlis keičiamas tik gydymą patvirtinus.
+  - tests/treatment-dosing-link.test.cjs: pridėti testai rūšies/būdo filtravimui ir vnt/kg, vnt/gyv, g/kg skaičiavimams.
+- Ateities darbas (dar nepradėta): pasirinkus diagnozę „Mastitas“ – pridėti spenių pasirinkimą (1–4) intramaniniams švirkštams.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS (be *live* ir *browser*).
+- Nepatikrinta: naršyklės vaizdas su tikru vaistu/kortele, CI.
+- Į main nesujungta.

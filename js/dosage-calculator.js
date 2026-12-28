@@ -31,6 +31,24 @@
     return null;
   }
 
+  function normSpecies(s) {
+    if (typeof root.normalizeWithdrawalSpecies === "function") return root.normalizeWithdrawalSpecies(s);
+    const v = String(s || "").trim().toLowerCase();
+    if (!v) return "";
+    if (/galvij|karv|ver[šs]|buli|cattle|bovine/.test(v)) return "galvijas";
+    if (/kiaul|par[šs]|swine|pig/.test(v)) return "kiaulė";
+    if (/^av|av[iy]|ėr|sheep|ovine/.test(v)) return "avis";
+    if (/o[žz]k|goat|caprine/.test(v)) return "ožka";
+    if (/arkl|kumel|horse|equine/.test(v)) return "arklys";
+    if (/[šs]u[on]|dog|canine/.test(v)) return "šuo";
+    if (/kat[ėe]|cat|feline/.test(v)) return "katė";
+    return v;
+  }
+
+  function normRoute(s) {
+    return String(s || "").trim().toLowerCase();
+  }
+
   function getCardDosingRules(card) {
     const out = [];
     if (Array.isArray(card?.dosingRules)) {
@@ -44,6 +62,37 @@
       }
     }
     return out;
+  }
+
+  function getMatchingDosingRules(card, species, route) {
+    const all = getCardDosingRules(card);
+    const spKey = normSpecies(species);
+    const filtered = spKey
+      ? all.filter((r) => !normSpecies(r.species) || normSpecies(r.species) === spKey)
+      : all;
+    const rtKey = normRoute(route);
+    if (!rtKey) return filtered;
+    return filtered.slice().sort((a, b) => {
+      const am = normRoute(a.route) === rtKey ? 0 : 1;
+      const bm = normRoute(b.route) === rtKey ? 0 : 1;
+      return am - bm;
+    });
+  }
+
+  function inferDoseUnit(rule, batchUnit) {
+    const u = String(rule?.dose_unit || "").trim().toLowerCase();
+    const txt = String(rule?.dose_text || "").trim().toLowerCase();
+    const bu = String(batchUnit || "").trim().toLowerCase();
+    if (/vnt\s*\/\s*gyv|tabl\w*\s*\/\s*gyv|[šs]virk[šs]t|bolius|spen/.test(u)) return "vnt/gyv";
+    if (/vnt|tabl|kaps/.test(u)) return "vnt/kg";
+    if (/^g\s*\/\s*kg/.test(u)) return "g/kg";
+    if (/^mg\s*\/\s*kg/.test(u)) return "mg/kg";
+    if (/^ml\s*\/\s*kg/.test(u)) return "ml/kg";
+    if (/[šs]virk[šs]t|spen|bolius/.test(txt) && !/kg/.test(txt)) return "vnt/gyv";
+    if (/tabl|vnt/.test(txt)) return /kg/.test(txt) ? "vnt/kg" : "vnt/gyv";
+    if (/vnt|tabl|[šs]virk[šs]t|bolius/.test(bu)) return /kg/.test(txt) ? "vnt/kg" : "vnt/gyv";
+    if (/^g\.?$/.test(bu)) return "g/kg";
+    return "ml/kg";
   }
 
   function parseFrequencyHours(freqText) {
@@ -68,41 +117,50 @@
     const dosePerKg = parsePositive(params?.dosePerKg);
     const unitRaw = String(params?.doseUnit || "ml/kg").trim().toLowerCase();
     const isMgPerKg = unitRaw === "mg/kg";
+    const isPerAnimal = unitRaw === "vnt/gyv";
+    const isUnitPerKg = unitRaw === "vnt/kg";
+    const isGramPerKg = unitRaw === "g/kg";
+    const outputUnit = (isPerAnimal || isUnitPerKg) ? "vnt." : isGramPerKg ? "g" : "ml";
     const strengthMgPerMl = parsePositive(params?.strengthMgPerMl);
     const courseDays = parsePositive(params?.courseDays);
     const intervalHours = parsePositive(params?.intervalHours);
     const maxSite = parsePositive(params?.maxVolumePerSiteMl);
 
-    if (!weightKg || !animalCount || !dosePerKg) return null;
+    if (!animalCount || !dosePerKg) return null;
+    if (!isPerAnimal && !weightKg) return null;
     if (isMgPerKg && !strengthMgPerMl) return null;
 
-    const mlPerKg = isMgPerKg ? (dosePerKg / strengthMgPerMl) : dosePerKg;
-    const perAnimalSingleDose = round2(weightKg * mlPerKg);
+    const perAnimalSingleDose = isPerAnimal
+      ? round2(dosePerKg)
+      : round2(weightKg * (isMgPerKg ? (dosePerKg / strengthMgPerMl) : dosePerKg));
     const dosesPerAnimal = courseDays && intervalHours
       ? Math.max(1, Math.ceil((courseDays * 24) / intervalHours - 1e-9))
       : 1;
     const perAnimalCourseTotal = round2(perAnimalSingleDose * dosesPerAnimal);
     const groupSingleDose = round2(perAnimalSingleDose * animalCount);
     const groupCourseTotal = round2(perAnimalCourseTotal * animalCount);
-    const sitesPerAnimal = maxSite && perAnimalSingleDose > maxSite
+    const sitesPerAnimal = outputUnit === "ml" && maxSite && perAnimalSingleDose > maxSite
       ? Math.ceil(perAnimalSingleDose / maxSite)
       : 1;
 
-    const doseExpr = isMgPerKg
-      ? `${weightKg} kg × ${dosePerKg} mg/kg ÷ ${strengthMgPerMl} mg/ml = ${perAnimalSingleDose} ml`
-      : `${weightKg} kg × ${dosePerKg} ${unitRaw} = ${perAnimalSingleDose} ml`;
+    const doseExpr = isPerAnimal
+      ? `${perAnimalSingleDose} vnt./gyv.`
+      : isMgPerKg
+        ? `${weightKg} kg × ${dosePerKg} mg/kg ÷ ${strengthMgPerMl} mg/ml = ${perAnimalSingleDose} ml`
+        : `${weightKg} kg × ${dosePerKg} ${unitRaw} = ${perAnimalSingleDose} ${outputUnit}`;
     const courseExpr = dosesPerAnimal > 1
-      ? ` × ${dosesPerAnimal} doz. (${courseDays} d., kas ${intervalHours} val.) = ${perAnimalCourseTotal} ml/gyv.`
+      ? ` × ${dosesPerAnimal} doz. (${courseDays} d., kas ${intervalHours} val.) = ${perAnimalCourseTotal} ${outputUnit}/gyv.`
       : "";
     const groupExpr = animalCount > 1
-      ? ` × ${animalCount} gyv. = ${groupCourseTotal} ml visai grupei`
+      ? ` × ${animalCount} gyv. = ${groupCourseTotal} ${outputUnit} visai grupei`
       : "";
 
     return {
       weightKg,
       animalCount,
       dosePerKg,
-      doseUnit: isMgPerKg ? "mg/kg" : (unitRaw || "ml/kg"),
+      doseUnit: unitRaw || "ml/kg",
+      outputUnit,
       strengthMgPerMl,
       perAnimalSingleDose,
       dosesPerAnimal,
@@ -170,7 +228,7 @@
     };
   }
 
-  function renderDosageCalculatorPanel(container, { card, species, route, suggestedWeight, defaultAnimalCount, onApply, onClose }) {
+  function renderDosageCalculatorPanel(container, { card, species, route, batchUnit, suggestedWeight, defaultAnimalCount, onApply, onClose }) {
     const doc = root.document;
     if (!doc || !container) return;
     container.textContent = "";
@@ -181,7 +239,7 @@
     const head = doc.createElement("div");
     head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;";
     const title = doc.createElement("b");
-    title.textContent = `Dozavimo skaičiuoklė — ${card?.name || "Vaistas"}`;
+    title.textContent = `Dozavimo skaičiuoklė — ${card?.name || "Vaistas"}${species ? " (" + species + ")" : ""}`;
     head.appendChild(title);
     const closeBtn = doc.createElement("button");
     closeBtn.type = "button";
@@ -192,7 +250,7 @@
     head.appendChild(closeBtn);
     panel.appendChild(head);
 
-    const rules = getCardDosingRules(card);
+    const rules = getMatchingDosingRules(card, species, route);
     const defaultStrength = parseStrengthMgPerMl(card);
 
     let selRule = rules[0] || null;
@@ -200,7 +258,7 @@
       const rWrap = doc.createElement("label");
       rWrap.style.cssText = "display:block;margin-bottom:8px;";
       const rSp = doc.createElement("span");
-      rSp.textContent = "Taisyklė iš preparato kortelės:";
+      rSp.textContent = species ? `Taisyklė rūšiai „${species}“ iš preparato kortelės:` : "Taisyklė iš preparato kortelės:";
       rWrap.appendChild(rSp);
       const rSel = doc.createElement("select");
       rSel.style.width = "100%";
@@ -227,7 +285,9 @@
       const note = doc.createElement("p");
       note.className = "mut";
       note.style.margin = "0 0 8px";
-      note.textContent = "Kortelėje patikrintos dozavimo taisyklės dar nėra — įvesk normą pagal vaisto lapelį (gali ją išsisaugoti ir pačioje vaisto kortelėje).";
+      note.textContent = species
+        ? `Kortelėje rūšiai „${species}“ patikrintos dozavimo taisyklės dar nėra — įvesk normą ranka pagal vaisto lapelį.`
+        : "Kortelėje patikrintos dozavimo taisyklės dar nėra — įvesk normą pagal vaisto lapelį (gali ją išsisaugoti ir pačioje vaisto kortelėje).";
       panel.appendChild(note);
     }
 
@@ -246,15 +306,15 @@
       inp.value = val ?? "";
       l.appendChild(inp);
       grid.appendChild(l);
-      return inp;
+      return { inp, sp };
     };
 
     const initWeight = suggestedWeight?.weightKg ? String(suggestedWeight.weightKg) : "";
     const initCount = Number.isInteger(defaultAnimalCount) && defaultAnimalCount > 1 ? String(defaultAnimalCount) : "1";
-    const weightInp = mkNum("Gyvūno svoris (kg)", "pvz. 600", initWeight);
-    const countInp = mkNum("Gyvulių skaičius", "1", initCount);
+    const { inp: weightInp } = mkNum("Gyvūno svoris (kg)", "pvz. 600", initWeight);
+    const { inp: countInp } = mkNum("Gyvulių skaičius", "1", initCount);
     countInp.step = "1"; countInp.min = "1";
-    const doseInp = mkNum("Dozė 1 kg svorio", "pvz. 0.05");
+    const { inp: doseInp, sp: doseLblSp } = mkNum("Dozė 1 kg svorio", "pvz. 0.05");
 
     const unitLbl = doc.createElement("label");
     unitLbl.style.margin = "0";
@@ -262,17 +322,24 @@
     uSp.textContent = "Dozės vnt.";
     unitLbl.appendChild(uSp);
     const unitSel = doc.createElement("select");
-    [["ml/kg", "ml/kg"], ["mg/kg", "mg/kg"]].forEach(([v, t]) => {
+    [
+      ["ml/kg", "ml/kg"],
+      ["mg/kg", "mg/kg"],
+      ["vnt/kg", "vnt./kg (tabletės)"],
+      ["vnt/gyv", "vnt./gyv. (švirkštai / boliusai)"],
+      ["g/kg", "g/kg (milteliai)"]
+    ].forEach(([v, t]) => {
       const o = doc.createElement("option"); o.value = v; o.textContent = t; unitSel.appendChild(o);
     });
+    unitSel.value = inferDoseUnit(selRule, batchUnit);
     unitLbl.appendChild(unitSel);
     grid.appendChild(unitLbl);
 
-    const strengthInp = mkNum("Stiprumas (mg/ml, tik mg/kg)", "pvz. 100", defaultStrength || "");
-    const daysInp = mkNum("Kurso trukmė (d.)", "pvz. 3");
+    const { inp: strengthInp } = mkNum("Stiprumas (mg/ml, tik mg/kg)", "pvz. 100", defaultStrength || "");
+    const { inp: daysInp } = mkNum("Kurso trukmė (d.)", "pvz. 3");
     daysInp.step = "1";
-    const intervalInp = mkNum("Tarpas (val.)", "pvz. 24");
-    const maxSiteInp = mkNum("Maks. į 1 vietą (ml)", "neprivaloma");
+    const { inp: intervalInp } = mkNum("Tarpas (val.)", "pvz. 24");
+    const { inp: maxSiteInp } = mkNum("Maks. į 1 vietą (ml)", "neprivaloma");
 
     panel.appendChild(grid);
 
@@ -308,7 +375,7 @@
     const fillFromRule = (r) => {
       if (!r) return;
       doseInp.value = r.dose_per_kg ?? "";
-      unitSel.value = String(r.dose_unit || "").toLowerCase() === "mg/kg" ? "mg/kg" : "ml/kg";
+      unitSel.value = inferDoseUnit(r, batchUnit);
       if (r.strength_mg_per_ml) strengthInp.value = r.strength_mg_per_ml;
       const d = parseCourseDaysNum(r.duration_days);
       daysInp.value = d || "";
@@ -319,7 +386,11 @@
 
     let lastCalc = null;
     const recalc = () => {
+      const isPerAnimal = unitSel.value === "vnt/gyv";
       strengthInp.disabled = unitSel.value !== "mg/kg";
+      weightInp.placeholder = isPerAnimal ? "nebūtina" : "pvz. 600";
+      doseLblSp.textContent = isPerAnimal ? "Kiekis 1 gyvūnui (vnt.)" : "Dozė 1 kg svorio";
+      doseInp.placeholder = isPerAnimal ? "pvz. 1 arba 4" : "pvz. 0.05";
       lastCalc = calculateDosage({
         weightKg: weightInp.value,
         animalCount: countInp.value,
@@ -334,15 +405,18 @@
       if (!lastCalc) {
         const p = doc.createElement("span");
         p.className = "mut";
-        p.textContent = unitSel.value === "mg/kg" && !parsePositive(strengthInp.value)
-          ? "Įvesk svorį, dozę (mg/kg) ir vaisto stiprumą (mg/ml)."
-          : "Įvesk gyvūno svorį (kg) ir dozės normą (pvz., 0.05 ml/kg), kad suskaičiuotų.";
+        p.textContent = isPerAnimal
+          ? "Įvesk kiekį 1 gyvūnui (pvz., 1 arba 4 vnt.), kad suskaičiuotų."
+          : unitSel.value === "mg/kg" && !parsePositive(strengthInp.value)
+            ? "Įvesk svorį, dozę (mg/kg) ir vaisto stiprumą (mg/ml)."
+            : "Įvesk gyvūno svorį (kg) ir dozės normą, kad suskaičiuotų.";
         resultBox.appendChild(p);
         applyBtn.disabled = true;
         applySingleBtn.style.display = "none";
         return;
       }
 
+      const outU = lastCalc.outputUnit || "ml";
       const l1 = doc.createElement("div");
       const b1 = doc.createElement("b");
       b1.textContent = "Formulė: ";
@@ -353,13 +427,13 @@
       const l2 = doc.createElement("div");
       l2.style.marginTop = "4px";
       const b2 = doc.createElement("b");
-      b2.textContent = `1 gyvūnui: ${lastCalc.perAnimalSingleDose} ml/dozė`;
+      b2.textContent = `1 gyvūnui: ${lastCalc.perAnimalSingleDose} ${outU}/dozė`;
       l2.appendChild(b2);
       if (lastCalc.dosesPerAnimal > 1) {
-        l2.appendChild(doc.createTextNode(` · visam kursui: ${lastCalc.perAnimalCourseTotal} ml/gyv.`));
+        l2.appendChild(doc.createTextNode(` · visam kursui: ${lastCalc.perAnimalCourseTotal} ${outU}/gyv.`));
       }
       if (lastCalc.animalCount > 1) {
-        l2.appendChild(doc.createTextNode(` · VISAI GRUPEI (${lastCalc.animalCount} gyv.): ${lastCalc.groupCourseTotal} ml`));
+        l2.appendChild(doc.createTextNode(` · VISAI GRUPEI (${lastCalc.animalCount} gyv.): ${lastCalc.groupCourseTotal} ${outU}`));
       }
       resultBox.appendChild(l2);
 
@@ -380,10 +454,10 @@
 
       applyBtn.disabled = false;
       applyBtn.textContent = lastCalc.dosesPerAnimal > 1 || lastCalc.animalCount > 1
-        ? `Perkelti visą kiekį (${lastCalc.groupCourseTotal} ml)`
-        : `Perkelti kiekį (${lastCalc.perAnimalSingleDose} ml)`;
+        ? `Perkelti visą kiekį (${lastCalc.groupCourseTotal} ${outU})`
+        : `Perkelti kiekį (${lastCalc.perAnimalSingleDose} ${outU})`;
       applySingleBtn.style.display = lastCalc.dosesPerAnimal > 1 ? "" : "none";
-      applySingleBtn.textContent = `Perkelti tik 1 suleidimą (${lastCalc.groupSingleDose} ml)`;
+      applySingleBtn.textContent = `Perkelti tik 1 suleidimą (${lastCalc.groupSingleDose} ${outU})`;
     };
 
     if (selRule) fillFromRule(selRule);
@@ -393,13 +467,16 @@
 
     const doApply = (onlySingle) => {
       if (!lastCalc || typeof onApply !== "function") return;
+      const outU = lastCalc.outputUnit || "ml";
       const qty = onlySingle ? lastCalc.groupSingleDose : lastCalc.groupCourseTotal;
+      const weightTxt = lastCalc.weightKg ? `, ~${lastCalc.weightKg} kg` : "";
       const doseDesc = lastCalc.animalCount > 1
-        ? `${lastCalc.perAnimalSingleDose} ml/gyv. (${lastCalc.animalCount} gyv., ~${lastCalc.weightKg} kg)`
-        : `${lastCalc.perAnimalSingleDose} ml (${lastCalc.weightKg} kg)`;
+        ? `${lastCalc.perAnimalSingleDose} ${outU}/gyv. (${lastCalc.animalCount} gyv.${weightTxt})`
+        : `${lastCalc.perAnimalSingleDose} ${outU}${lastCalc.weightKg ? ` (${lastCalc.weightKg} kg)` : ""}`;
       onApply({
         qty: String(round3(qty)),
         dose: doseDesc,
+        route: selRule?.route || "",
         courseDays: daysInp.value ? String(daysInp.value) : "",
         intervalHours: intervalInp.value ? String(intervalInp.value) : ""
       });
@@ -416,6 +493,10 @@
     classifyCattleBreed,
     estimateAnimalWeight,
     getCardDosingRules,
+    getMatchingDosingRules,
+    inferDoseUnit,
+    parseCourseDaysNum,
+    parseFrequencyHours,
     parseStrengthMgPerMl,
     renderDosageCalculatorPanel
   });
