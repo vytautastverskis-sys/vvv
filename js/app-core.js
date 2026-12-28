@@ -592,8 +592,17 @@ function abbreviateBreed(breed){
   return words.map(w => w[0].toLocaleUpperCase("lt")).join("");
 }
 
+const VET_SHORT_NAME_STORE = "vet_warehouse_short_name_v1";
+function vetWarehouseDisplayName(){
+  try{
+    const sn = norm(localStorage.getItem(VET_SHORT_NAME_STORE) || "");
+    if(sn) return sn;
+  }catch(_){}
+  return "Mano (veterinaro) sandėlis";
+}
+
 function ownerLabel(ownerId, farms){
-  if(!ownerId || ownerId === VET_OWNER) return "Mano (veterinaro) sandėlis";
+  if(!ownerId || ownerId === VET_OWNER) return vetWarehouseDisplayName();
   const f = (farms || loadA().farms)[ownerId];
   return f ? farmDisplayName(f) : "Ūkio sandėlis";
 }
@@ -601,9 +610,10 @@ function ownerLabel(ownerId, farms){
 function syncFarmSelectors(){
   const aDb = loadA();
   const farms = Object.values(aDb.farms).sort((a,b)=>farmDisplayName(a).localeCompare(farmDisplayName(b)));
+  const vetLbl = vetWarehouseDisplayName();
   const topSel = $("active-farm"), prevTop = topSel.value || VET_OWNER;
   topSel.textContent = "";
-  topSel.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
+  topSel.appendChild(el("option", vetLbl)).value = VET_OWNER;
   for(const f of farms){
     const o = el("option", "Ūkis: " + farmDisplayName(f));
     o.value = f.id;
@@ -627,7 +637,7 @@ function syncFarmSelectors(){
     const prev = s.value;
     s.textContent = "";
     s.appendChild(el("option", "Visi sandėliai (Mano + Ūkių)")).value = "";
-    s.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
+    s.appendChild(el("option", vetLbl)).value = VET_OWNER;
     for(const f of farms){
       const o = el("option", "Ūkis: " + farmDisplayName(f));
       o.value = f.id;
@@ -640,7 +650,7 @@ function syncFarmSelectors(){
     const s = $(id), prev = s.value || (id==="bio-owner" ? prevTop : "");
     s.textContent = "";
     if(id==="bio-log-owner") s.appendChild(el("option", "Visi sandėliai (Mano + Ūkių)")).value = "";
-    s.appendChild(el("option", "Mano (veterinaro) sandėlis")).value = VET_OWNER;
+    s.appendChild(el("option", vetLbl)).value = VET_OWNER;
     for(const f of farms){
       const o = el("option", "Ūkis: " + farmDisplayName(f));
       o.value = f.id;
@@ -700,7 +710,34 @@ function renderFarmsTable(){
   const tb = el("tbody");
   const vetTr = el("tr");
   vetTr.appendChild(el("td","Mano (veterinaro) sandėlis"));
-  vetTr.appendChild(el("td","–"));
+  const tdVetShort = el("td");
+  const vetWrap = el("div");
+  vetWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
+  const vetInp = document.createElement("input");
+  vetInp.type = "text";
+  try{ vetInp.value = norm(localStorage.getItem(VET_SHORT_NAME_STORE) || ""); }catch(_){ vetInp.value = ""; }
+  vetInp.placeholder = "pvz. Mano sandėlis";
+  vetInp.style.cssText = "min-width:120px;max-width:180px;padding:3px 6px;font-size:.84rem;";
+  const bVetSave = el("button", "Išsaugoti", "sec");
+  bVetSave.type = "button";
+  bVetSave.style.cssText = "padding:3px 8px;font-size:.78rem;";
+  const saveVetShort = () => {
+    const val = norm(vetInp.value);
+    try{
+      if(val) localStorage.setItem(VET_SHORT_NAME_STORE, val);
+      else localStorage.removeItem(VET_SHORT_NAME_STORE);
+    }catch(_){}
+    syncFarmSelectors();
+    if(typeof renderM === "function") renderM();
+    if(typeof renderT === "function") renderT();
+    if(typeof renderBio === "function") renderBio();
+  };
+  bVetSave.onclick = saveVetShort;
+  vetInp.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); saveVetShort(); } };
+  vetWrap.appendChild(vetInp);
+  vetWrap.appendChild(bVetSave);
+  tdVetShort.appendChild(vetWrap);
+  vetTr.appendChild(tdVetShort);
   vetTr.appendChild(el("td","–"));
   vetTr.appendChild(el("td","Bendras veterinaro krepšys (galima nurašyti visiems ūkiams)"));
   vetTr.appendChild(el("td","–"));
