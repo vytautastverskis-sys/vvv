@@ -824,3 +824,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/medicine-ledgers.js, js/invoices.js, js/registry-reconcile.js: paspaudus „Aprašas“, „Papildyti EMA PDF“, „Papildyti trūkstamus vaistų aprašus“ ar atidarant kortelę iš VMVT sutikrinimo, `#medicine-card-details` automatiškai išsiskleidžia.
 - Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – „Likučių“ lentelėje siauras „Laisva“ stulpelis su vienetais prieš „Vaistas“ (šaka work/likuciu-laisvas-stulpelis-20261228, bazė main 84132d9)
+- Pakeista:
+  - js/medicine-ledgers.js: `#stock` lentelėje stulpelis „Laisva“ (laisvas naudoti kiekis su matavimo vienetu iškart šalia skaičiaus, pvz. `100 ml`, siauras, `nowrap`, paryškintas) perkeltas iškart po „Sandėlis“ ir prieš pat „Vaistas“; pašalintas perteklinis atskiras „Vnt.“ stulpelis; atitinkamai pakoreguoti mygtukų („Aprašas“, „Sąskaita“, „Flakonai“) ir galiojimo įspėjimo stulpelių indeksai.
+  - vetas3.html: atnaujintas `js/medicine-ledgers.js?v=20261228-stockcol1`.
+- Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
