@@ -881,3 +881,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/treatments.js: `renderActiveTreatments` padidinti tekstų ir mygtukų šriftai (data `.86rem`, Nr. `.78rem`, veiksmai `.84rem`, gyvulio numeris `.96rem`, geltonas ženkliukas `.75rem`, diagnozė/vaistai/išlaukos `.94rem`), kartu sumažinant vertikalų `padding` (`2px`) ir `line-height` (`1.08–1.15`), kad eilutės liktų tokios pat siauros.
   - vetas3.html, tests/*.test.cjs: atnaujintas `js/treatments.js?v=20261228-active2`.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.
+
+## 2026-12-28 – Ūkio ir darbo priemonių nepajamavimas į likučius + privačių išlaidų kaupimas prie ūkio (šaka work/ukio-priemoniu-islaidos-20261228, bazė main 896a930)
+- Pakeista:
+  - js/app-core.js: pridėti `isSupplyKind(kind, pharmaGroup)` ir `summarizeSupplyExpensesByOwner(mDb)`; `wirePrivateCostToggle` atnaujina ir `renderFarmsTable()`; ūkių lentelėje (`#farmtable`) įjungus „◉ Rodyti kainas“ atsiranda privatus stulpelis „Ūkio priemonės (be PVM)“ (su išskleidžiama išlaidų lentele `#farms-supply-expenses-panel` ir galimybe pašalinti klaidingą įrašą; niekada nespausdinama oficialiose ataskaitose).
+  - js/invoices.js: sąskaitos peržiūroje pridėtas redaguojamas laukelis „Nepajamuoti (tik į išlaidas)“ (automatiškai pažymimas ūkio/darbo priemonėms); tokios eilutės nepatenka į `batches`/`movements`, bet jų suma vis tiek tikrinama su sąskaitos suma ir išsaugoma `db.supplyExpenses` prie pasirinkto ūkio (taip pat saugoma dublikatų patikra).
+  - vetas3.html, tests/clean-start.test.cjs, tests/animal-card.test.cjs: pridėti `#farms-cost-toggle`, `#farms-supply-expenses-panel`, atnaujinti `?v=20261228-supplies1` ir pridėti vienetiniai testai.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.

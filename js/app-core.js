@@ -379,11 +379,44 @@ function wirePrivateCostToggle(id,refresh){
   button.onclick=()=>{
     privateCostsVisible=!privateCostsVisible;
     refresh();
-    // Refresh both private views immediately, without changing any persisted data.
+    // Refresh all private views immediately, without changing any persisted data.
     if(id!=="stock-cost-toggle"&&typeof renderM==="function")renderM();
     if(id!=="t-cost-toggle"&&typeof renderTreatMedRows==="function")renderTreatMedRows();
     if(id!=="animal-card-cost-toggle"&&typeof renderAnimalCard==="function"&&typeof activeAnimalCardKey==="string"&&activeAnimalCardKey)renderAnimalCard(activeAnimalCardKey);
+    if(id!=="farms-cost-toggle"&&typeof renderFarmsTable==="function")renderFarmsTable();
   };
+}
+const SUPPLY_EXPENSE_KINDS = new Set([
+  "nagų priežiūra",
+  "reprodukcija / sėklinimas",
+  "diagnostika / testai",
+  "ženklinimas",
+  "priemonė",
+  "įranga / instrumentas"
+]);
+function isSupplyKind(kind, pharmaGroup){
+  if(pharmaGroup === "priemone") return true;
+  return SUPPLY_EXPENSE_KINDS.has(norm(kind || "").toLowerCase());
+}
+function summarizeSupplyExpensesByOwner(mDb){
+  const byOwner = new Map();
+  const list = Array.isArray(mDb?.supplyExpenses) ? mDb.supplyExpenses : [];
+  for(const item of list){
+    if(!item) continue;
+    const ow = item.owner || VET_OWNER;
+    if(!byOwner.has(ow)) byOwner.set(ow, { total: 0, count: 0, unknown: false, items: [] });
+    const entry = byOwner.get(ow);
+    entry.count++;
+    entry.items.push(item);
+    const val = item.total_net !== null && item.total_net !== undefined && item.total_net !== "" ? Number(item.total_net) : NaN;
+    if(Number.isFinite(val) && val >= 0) entry.total += val;
+    else entry.unknown = true;
+  }
+  for(const entry of byOwner.values()){
+    entry.total = Math.round(entry.total * 100) / 100;
+    entry.items.sort((a, b) => String(b.date || b.at || "").localeCompare(String(a.date || a.at || "")));
+  }
+  return byOwner;
 }
 const todayStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());};
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -702,9 +735,71 @@ $("active-farm").onchange = () => {
   if(typeof renderParaiskos === "function") renderParaiskos();
 };
 
+let activeSupplyExpenseOwner = "";
+
+function renderSupplyExpensesPanel(ownerId, ownerName, entry){
+  const panel = $("farms-supply-expenses-panel");
+  if(!panel) return;
+  if(!privateCostsVisible || !ownerId || !entry || !entry.items.length){
+    panel.classList.add("hidden");
+    panel.textContent = "";
+    return;
+  }
+  panel.classList.remove("hidden");
+  panel.textContent = "";
+  const box = el("div");
+  box.style.cssText = "border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);";
+  const head = el("div");
+  head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;";
+  const title = el("b", `Ūkio priemonių išlaidos — ${ownerName}: ${entry.unknown ? "≥ " : ""}${privateCostFmt(entry.total)} (${entry.count} įr., be PVM)`);
+  const bClose = el("button", "Uždaryti", "sec");
+  bClose.type = "button";
+  bClose.style.cssText = "padding:2px 8px;font-size:.78rem;";
+  bClose.onclick = () => { activeSupplyExpenseOwner = ""; renderSupplyExpensesPanel("", "", null); };
+  head.appendChild(title);
+  head.appendChild(bClose);
+  box.appendChild(head);
+
+  const tw = el("div", null, "tw");
+  tw.style.maxHeight = "260px";
+  const tbl = el("table");
+  const thead = el("thead"), hr = el("tr");
+  ["Data","Tiekėjas / Sąskaita","Priemonė","Kiekis","Suma (be PVM)",""].forEach(h => hr.appendChild(el("th", h)));
+  thead.appendChild(hr); tbl.appendChild(thead);
+  const tb = el("tbody");
+  for(const item of entry.items){
+    const tr = el("tr");
+    tr.appendChild(el("td", item.date || item.received_at || "–"));
+    tr.appendChild(el("td", [item.supplier, item.invoice_number ? `Nr. ${item.invoice_number}` : ""].filter(Boolean).join(" • ") || "–"));
+    tr.appendChild(el("td", item.name || "–"));
+    tr.appendChild(el("td", item.qty != null ? `${fmtQ(item.qty)} ${item.unit || ""}`.trim() : "–"));
+    tr.appendChild(el("td", item.total_net != null ? privateCostFmt(item.total_net) : "Nežinoma"));
+    const tdDel = el("td");
+    const bDel = el("button", "Pašalinti", "sec");
+    bDel.type = "button";
+    bDel.style.cssText = "padding:2px 6px;font-size:.74rem;";
+    bDel.onclick = () => {
+      if(!confirm(`Pašalinti ūkio priemonės išlaidų įrašą „${item.name || ""}“?`)) return;
+      const mDb = loadM();
+      mDb.supplyExpenses = (Array.isArray(mDb.supplyExpenses) ? mDb.supplyExpenses : []).filter(x => x && x.id !== item.id);
+      persist(STORE_M, mDb);
+      renderFarmsTable();
+    };
+    tdDel.appendChild(bDel);
+    tr.appendChild(tdDel);
+    tb.appendChild(tr);
+  }
+  tbl.appendChild(tb);
+  tw.appendChild(tbl);
+  box.appendChild(tw);
+  panel.appendChild(box);
+}
+
 function renderFarmsTable(){
+  wirePrivateCostToggle("farms-cost-toggle", renderFarmsTable);
   const aDb = loadA();
   const farms = Object.values(aDb.farms).sort((a,b)=>farmDisplayName(a).localeCompare(farmDisplayName(b)));
+  const supplyByOwner = (privateCostsVisible && typeof loadM === "function") ? summarizeSupplyExpensesByOwner(loadM()) : new Map();
   // Skaičiuojame vieną kartą, o ne perrenkame gyvulius kiekvienam ūkiui.
   const animalCounts = new Map();
   for(const animal of Object.values(aDb.animals)){
@@ -712,9 +807,32 @@ function renderFarmsTable(){
   }
   const tbl = $("farmtable"); tbl.textContent = "";
   const hr = el("tr");
-  ["Oficialus laikytojas","Trumpas pavadinimas (ekrane)","Valda","Adresas","Gyvulių sk.","Veiksmai"].forEach(h=>hr.appendChild(el("th",h)));
+  ["Oficialus laikytojas","Trumpas pavadinimas (ekrane)","Valda","Adresas","Gyvulių sk."].forEach(h=>hr.appendChild(el("th",h)));
+  if(privateCostsVisible) hr.appendChild(el("th","Ūkio priemonės (be PVM)","private-cost"));
+  hr.appendChild(el("th","Veiksmai"));
   const th = el("thead"); th.appendChild(hr); tbl.appendChild(th);
   const tb = el("tbody");
+
+  const makeSupplyCell = (ownerId, ownerName) => {
+    const td = el("td", null, "private-cost");
+    const entry = supplyByOwner.get(ownerId);
+    if(!entry || !entry.count){
+      td.textContent = "0,00 €";
+      return td;
+    }
+    const lbl = `${entry.unknown ? "≥ " : ""}${privateCostFmt(entry.total)} (${entry.count})`;
+    const btn = el("button", lbl, activeSupplyExpenseOwner === ownerId ? "" : "sec");
+    btn.type = "button";
+    btn.style.cssText = "padding:2px 7px;font-size:.8rem;";
+    btn.title = "Peržiūrėti ūkio priemonių sąrašą";
+    btn.onclick = () => {
+      activeSupplyExpenseOwner = activeSupplyExpenseOwner === ownerId ? "" : ownerId;
+      renderFarmsTable();
+    };
+    td.appendChild(btn);
+    return td;
+  };
+
   const vetTr = el("tr");
   vetTr.appendChild(el("td","Mano (veterinaro) sandėlis"));
   const tdVetShort = el("td");
@@ -748,6 +866,7 @@ function renderFarmsTable(){
   vetTr.appendChild(el("td","–"));
   vetTr.appendChild(el("td","Bendras veterinaro krepšys (galima nurašyti visiems ūkiams)"));
   vetTr.appendChild(el("td","–"));
+  if(privateCostsVisible) vetTr.appendChild(makeSupplyCell(VET_OWNER, ownerLabel(VET_OWNER, aDb.farms)));
   vetTr.appendChild(el("td","Pagrindinis"));
   tb.appendChild(vetTr);
 
@@ -790,6 +909,7 @@ function renderFarmsTable(){
     tr.appendChild(el("td", f.holding || "–"));
     tr.appendChild(el("td", f.herd_address || f.holder_address || "–"));
     tr.appendChild(el("td", String(cnt)));
+    if(privateCostsVisible) tr.appendChild(makeSupplyCell(f.id, farmDisplayName(f) || f.holder || "Ūkis"));
     const tdAct = el("td");
     const bDel = el("button", "Pašalinti ūkį", "danger");
     bDel.type = "button";
@@ -804,6 +924,15 @@ function renderFarmsTable(){
     tb.appendChild(tr);
   }
   tbl.appendChild(tb);
+
+  if(privateCostsVisible && activeSupplyExpenseOwner){
+    const ownerName = activeSupplyExpenseOwner === VET_OWNER
+      ? ownerLabel(VET_OWNER, aDb.farms)
+      : (farmDisplayName(aDb.farms[activeSupplyExpenseOwner]) || aDb.farms[activeSupplyExpenseOwner]?.holder || "Ūkis");
+    renderSupplyExpensesPanel(activeSupplyExpenseOwner, ownerName, supplyByOwner.get(activeSupplyExpenseOwner));
+  } else {
+    renderSupplyExpensesPanel("", "", null);
+  }
 }
 
 $("addfarm").onclick = () => {

@@ -740,10 +740,28 @@ function renderReview(){
      L._stockResult=el("td","","hint");tr.appendChild(L._stockResult);invoiceNormalizePackage(L);
     const regTd=el("td");L._regBox=regTd;tr.appendChild(regTd);invoiceRegistryDraw(L);
     const tdh=el("td","", "hint"); tr.appendChild(tdh); L._hint=tdh;
-    const tdRemove=el("td"),remove=el("button","Pašalinti","sec");remove.type="button";remove.onclick=()=>{draft.lines.splice(idx,1);renderReview();};tdRemove.appendChild(remove);tr.appendChild(tdRemove);
+    const tdRemove=el("td");
+    const skipLbl=el("label");
+    skipLbl.style.cssText="display:flex;align-items:center;gap:4px;font-size:.76rem;white-space:nowrap;margin:0 0 4px;cursor:pointer;";
+    const skipCb=el("input");
+    skipCb.type="checkbox";
+    skipCb.style.width="auto";
+    skipCb.checked=isInvoiceLineSupplyExpense(L);
+    skipCb.onchange=()=>{ L.skipStock=skipCb.checked; checks(); };
+    L._skipCb=skipCb;
+    skipLbl.appendChild(skipCb);
+    skipLbl.appendChild(el("span","Nepajamuoti (tik į išlaidas)"));
+    tdRemove.appendChild(skipLbl);
+    const remove=el("button","Pašalinti","sec");remove.type="button";remove.onclick=()=>{draft.lines.splice(idx,1);renderReview();};tdRemove.appendChild(remove);tr.appendChild(tdRemove);
     tb.appendChild(tr);
   });
   checks();
+}
+function isInvoiceLineSupplyExpense(L){
+  if(!L) return false;
+  if(L.skipStock === true) return true;
+  if(L.skipStock === false) return false;
+  return typeof isSupplyKind === "function" && isSupplyKind(L.kind, L._manualFields?.pharmaGroup);
 }
 function invoiceAlreadyRecorded(db, supplierId, supplierName, number){
   const invoiceNumber=key(number);
@@ -751,22 +769,38 @@ function invoiceAlreadyRecorded(db, supplierId, supplierName, number){
   const selected=loadSuppliers().find(s=>s.id===supplierId);
   const invoiceSupplier=key(supplierName);
   const invoiceCode=selected?supplierCodeKey(selected.company_code):"";
-  return db.movements.some(m=>{
-    if(!m.invoice||key(m.invoice.number)!==invoiceNumber) return false;
-    if(supplierId&&m.invoice.supplier_id) return supplierId===m.invoice.supplier_id;
-    const recordedCode=supplierCodeKey(m.invoice.supplier_code||"");
+  const matchesInv = (invObj) => {
+    if(!invObj||key(invObj.number)!==invoiceNumber) return false;
+    if(supplierId&&invObj.supplier_id) return supplierId===invObj.supplier_id;
+    const recordedCode=supplierCodeKey(invObj.supplier_code||"");
     if(invoiceCode&&recordedCode) return invoiceCode===recordedCode;
-    const recordedSupplier=key(m.invoice.supplier);
+    const recordedSupplier=key(invObj.supplier);
     return !invoiceSupplier||!recordedSupplier||invoiceSupplier===recordedSupplier;
-  });
+  };
+  if((db.movements||[]).some(m=>matchesInv(m.invoice))) return true;
+  return (db.supplyExpenses||[]).some(s=>matchesInv({number:s.invoice_number,supplier_id:s.supplier_id,supplier:s.supplier,supplier_code:s.supplier_code}));
 }
 function checks(){
   const box=$("invchecks"); box.textContent=""; let blockers=0;
-  let sum=0, mismatch=[], hasNarc=false; const reviewDb=loadM();
+  let sum=0, mismatch=[], hasNarc=false, supplySkipCount=0; const reviewDb=loadM();
   if(!draft.lines.length){msg(box,"err","Pridėk bent vieną sąskaitos eilutę.");blockers++;}
   draft.lines.forEach((L,i)=>{
+    const skipAsSupply = isInvoiceLineSupplyExpense(L);
+    if(L._skipCb) L._skipCb.checked = skipAsSupply;
+    const p=num(L.invoice_unit_price), iq=num(L.invoice_qty), n=num(L.line_net); let cls="", hint=[];
+    if(skipAsSupply){
+      supplySkipCount++;
+      if(!norm(L.name)){hint.push("pavadinimas");cls="bad";blockers++;}
+      if((norm(String(L.invoice_unit_price??""))&&(!Number.isFinite(p)||p<0))||(norm(String(L.line_net??""))&&(!Number.isFinite(n)||n<0))){hint.push("neteisinga kaina arba suma");cls="bad";blockers++;}
+      if(Number.isFinite(iq)&&Number.isFinite(p)&&Number.isFinite(n)&&Math.abs(iq*p-n)>0.020000001){mismatch.push(`${i+1}. ${L.name}`);cls="bad";blockers++;hint.push("sąskaitos kiekis × sąskaitos kaina ≠ suma");}
+      if(!cls) hint.push("nepajamuojama — įrašoma tik į ūkio priemonių išlaidas");
+      if(L._stockResult) L._stockResult.textContent = "Tik į išlaidas";
+      if(!isNaN(n)) sum+=n;
+      L._tr.className=cls; L._hint.textContent=hint.join("; ");
+      return;
+    }
     invoiceNormalizePackage(L);
-     const q=num(L.qty), p=num(L.invoice_unit_price), iq=num(L.invoice_qty), n=num(L.line_net); let cls="", hint=[];
+     const q=num(L.qty);
      if(!norm(L.invoice_unit)||!["ml","g","vnt"].includes(L.unit)||!(num(L.pack_size)>0)||!(q>0)|| (L.unit==="vnt"&&(!Number.isInteger(q)||!Number.isInteger(num(L.pack_size))))){hint.push("patikslink sąskaitos ir sandėlio vienetus bei pakuotę");cls="bad";blockers++;}
     const unitIssue=invoiceStockUnitIssue(L);if(unitIssue){hint.push(unitIssue);cls="bad";blockers++;}
     const regIssue=invoiceRegIssue(L,reviewDb);if(regIssue){hint.push(regIssue);cls="bad";blockers++;}
@@ -787,6 +821,7 @@ function checks(){
     if(Math.abs(sum-net)<=0.02) msg(box,"ok",`Eilučių suma be PVM (${sum.toFixed(2)}) sutampa su sąskaitos pabaiga (${(+net).toFixed(2)}).`);
     else { msg(box,"err",`Eilučių suma be PVM yra ${sum.toFixed(2)}, o sąskaitos pabaigoje ${(+net).toFixed(2)}. Greičiausiai kažkas perskaityta neteisingai, ištaisyk eilutes. Jei sąskaita tikrai tokia (pvz., yra nuolaida), ištaisyk sumą viršuje.`); blockers++; }
   } else msg(box,"warn","Sąskaitos pabaigos sumos nepavyko perskaityti, bendros sumos palyginti negaliu.");
+  if(supplySkipCount) msg(box,"ok",`Ūkio priemonių eilutės (${supplySkipCount}) į sandėlio likučius nebus pajamuojamos — jų suma bus sukaupta prie pasirinkto ūkio išlaidų („Ūkiai ir nustatymai“).`);
   if(mismatch.length) msg(box,"err","Neatitinka kiekis × kaina = suma: "+mismatch.join("; "));
   if(hasNarc) msg(box,"warn","Dėmesio: sąskaitoje yra narkotinis preparatas. Jam privaloma vesti visiškai atskirą Narkotinių vaistinių preparatų apskaitos žurnalą (sunumeruotą, antspauduotą ir patvirtintą parašu).");
   const d=loadM();
@@ -827,7 +862,7 @@ $("commit").onclick = async ()=>{
     try{const stored=await invoiceImageForStorage(inv.file);const cloud=await invoiceCloudPut(stored);await invoiceFilePut({id:invoiceFileId,name:stored.name,mime:stored.type,blob:stored,hash:cloud.hash,storedAt:new Date().toISOString()});storedInvoiceFile={id:invoiceFileId,name:stored.name,mime:stored.type,hash:cloud.hash};}
     catch(e){msg($("invchecks"),"err","Sąskaitos originalo nepavyko išsaugoti; sąskaita neužpajamuota.");return;}
   }
-  const db=loadM(), now=new Date().toISOString(); let nb=0,mb=0; const touched=new Set();
+  const db=loadM(), now=new Date().toISOString(); let nb=0,mb=0,ns=0,supplySum=0; const touched=new Set();
   const owner = draft.owner || VET_OWNER;
   if(!norm(draft.number)){
     msg($("invchecks"),"err","Įrašyk sąskaitos numerį – be jo sąskaitos patvirtinti negalima.");
@@ -837,7 +872,36 @@ $("commit").onclick = async ()=>{
     msg($("invchecks"),"err","Ši sąskaita (tas pats tiekėjas ir numeris) jau įrašyta. Dublikato patvirtinti negalima.");
     return;
   }
-  for(const L of draft.lines){
+  if(!Array.isArray(db.supplyExpenses)) db.supplyExpenses = [];
+  const movementByLineIdx = new Map();
+  for(let lineIdx=0; lineIdx<draft.lines.length; lineIdx++){
+    const L = draft.lines[lineIdx];
+    if(isInvoiceLineSupplyExpense(L)){
+      const iq = num(L.invoice_qty), ip = num(L.invoice_unit_price), ln = num(L.line_net);
+      const totalNet = Number.isFinite(ln) ? Math.round(ln * 100) / 100
+        : (Number.isFinite(iq) && Number.isFinite(ip) ? Math.round(iq * ip * 100) / 100 : null);
+      db.supplyExpenses.push({
+        id: uid(),
+        at: now,
+        date: draft.invoice_date || draft.received_at || todayStr(),
+        received_at: draft.received_at || "",
+        owner,
+        supplier: draft.supplier || "",
+        supplier_id: draft.supplier_id || "",
+        supplier_code: draft.supplier_code || "",
+        invoice_number: draft.number || "",
+        name: norm(L.name),
+        kind: L.kind || "priemonė",
+        qty: Number.isFinite(iq) ? iq : (Number.isFinite(num(L.qty)) ? num(L.qty) : null),
+        unit: norm(L.invoice_unit || L.unit || "vnt."),
+        unit_price_net: Number.isFinite(ip) ? ip : null,
+        total_net: totalNet,
+        source: "sąskaita: " + (draft.fileName || "")
+      });
+      ns++;
+      if(Number.isFinite(totalNet)) supplySum += totalNet;
+      continue;
+    }
     const target=L._registry?invoiceRegTarget(db,L._registry.row,L):{key:nk(L.name)};
     if(target.error){msg($("invchecks"),"err",target.error);return;}
     const mk=target.key,q=num(L.qty),pkSignature=[String(L.pack_size||""),norm(L.pack_unit).toLowerCase(),norm(L.unit).toLowerCase()].join("|"),baseBk=[owner,mk,key(L.serial),L.expiry||""].join("|");
@@ -876,9 +940,11 @@ $("commit").onclick = async ()=>{
     };
     if(b){ if(!b.manufacture_date&&L.manufacture_date)b.manufacture_date=L.manufacture_date; b.qty_left=Math.round((b.qty_left+q)*1000)/1000; b.qty_received=Math.round((b.qty_received+q)*1000)/1000; mb++; }
     else{ db.batches[bk]=b={id:bk,owner,med_key:mk,...(accountingProduct?{accountingProduct}:{}),name:db.catalog[mk].name,code:L.code,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",unit:L.unit,pack_size:L.pack_size,pack_unit:L.pack_unit,stock_pack_mode:individual?"individual":"measured",container_size:L.container_size||null,container_unit:L.container_unit||"",qty_received:q,qty_left:q,created_at:now}; nb++; }
-    db.movements.push({id:uid(),at:now,type:"užpajamavimas",owner,received_at:draft.received_at,batch:bk,med_key:mk,...(accountingProduct?{accountingProduct}:{}),name:db.catalog[mk].name,invoice_name:L.name,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",qty:q,unit:L.unit,
+    const mvObj = {id:uid(),at:now,type:"užpajamavimas",owner,received_at:draft.received_at,batch:bk,med_key:mk,...(accountingProduct?{accountingProduct}:{}),name:db.catalog[mk].name,invoice_name:L.name,kind:L.kind,serial:norm(L.serial),manufacture_date:L.manufacture_date||"",expiry:L.expiry||"",qty:q,unit:L.unit,
       unit_price:Number.isFinite(num(L.unit_price))?num(L.unit_price):null,line_net:Number.isFinite(num(L.line_net))?num(L.line_net):null,
-       invoice_original:L.invoice_original,invoice_qty:num(L.invoice_qty),invoice_unit:L.invoice_unit,invoice_unit_price:Number.isFinite(num(L.invoice_unit_price))?num(L.invoice_unit_price):null,stock_factor:num(L.stock_factor),container_size:L.container_size||null,container_unit:L.container_unit||"",invoice:{supplier:draft.supplier,supplier_id:draft.supplier_id,supplier_code:draft.supplier_code,number:draft.number,date:draft.invoice_date,file:storedInvoiceFile},source:"sąskaita: "+draft.fileName});
+       invoice_original:L.invoice_original,invoice_qty:num(L.invoice_qty),invoice_unit:L.invoice_unit,invoice_unit_price:Number.isFinite(num(L.invoice_unit_price))?num(L.invoice_unit_price):null,stock_factor:num(L.stock_factor),container_size:L.container_size||null,container_unit:L.container_unit||"",invoice:{supplier:draft.supplier,supplier_id:draft.supplier_id,supplier_code:draft.supplier_code,number:draft.number,date:draft.invoice_date,file:storedInvoiceFile},source:"sąskaita: "+draft.fileName};
+    db.movements.push(mvObj);
+    movementByLineIdx.set(lineIdx, mvObj);
   }
   if(window.vetParaiskos && Array.isArray(draft.paraiska_ids) && draft.paraiska_ids.length){
     const selected=(db.paraiskos||[]).filter(p=>draft.paraiska_ids.includes(p.id));
@@ -886,9 +952,8 @@ $("commit").onclick = async ()=>{
     if(!pRes.ok){ msg($("invchecks"),"err",pRes.errors[0]||"Paraiškos sutikrinimo klaida."); return; }
     try{
       window.vetParaiskos.applyParaiskaInvoiceLinks(db,{supplier_id:draft.supplier_id,supplier:draft.supplier,number:draft.number,date:draft.invoice_date},pRes.matches);
-      const recent=db.movements.slice(-draft.lines.length);
       for(const m of pRes.matches){
-        const mv=recent[m.invoice_line_index];
+        const mv=movementByLineIdx.get(m.invoice_line_index);
         if(mv){
           if(!Array.isArray(mv.paraiska_numbers)) mv.paraiska_numbers=[];
           if(!mv.paraiska_numbers.includes(m.paraiska_number)) mv.paraiska_numbers.push(m.paraiska_number);
@@ -897,10 +962,15 @@ $("commit").onclick = async ()=>{
     }catch(e){ msg($("invchecks"),"err",e.message||"Nepavyko susieti su VVAIS paraiška."); return; }
   }
   try{ persist(STORE_M,db); }catch(e){ msg($("invmsgs"),"err","Nepavyko išsaugoti: "+e.message); return; }
-  const n=draft.lines.length; draft=null; $("review").classList.add("hidden");
-  msg($("invmsgs"),"ok",`Įrašyta ${n} eilučių į „${ownerLabel(owner)}“: naujos partijos ${nb}, papildytos esamos ${mb}.`); renderM();renderBio();
-  const receiptRows = db.movements.slice(-n);
-  if (!receiptRows.some(movement => movement.paraiska_numbers?.length)) {
+  const stockedCount = nb + mb;
+  draft=null; $("review").classList.add("hidden");
+  const parts = [];
+  if(stockedCount) parts.push(`užpajamuota į likučius: ${stockedCount} (naujos partijos ${nb}, papildytos ${mb})`);
+  if(ns) parts.push(`ūkio priemonių išlaidos (nepajamuota): ${ns} įr. (${(Math.round(supplySum * 100) / 100).toFixed(2)} € be PVM)`);
+  msg($("invmsgs"),"ok",`Išsaugota ūkiui „${ownerLabel(owner)}“: ${parts.join("; ")}.`); renderM();renderBio();
+  if(typeof renderFarmsTable==="function") renderFarmsTable();
+  const receiptRows = Array.from(movementByLineIdx.values());
+  if (receiptRows.length && !receiptRows.some(movement => movement.paraiska_numbers?.length)) {
     msg($("invmsgs"), "warn", "Sąskaita užpajamuota. Jei jai taikoma VVAIS paraiška, patikrink susiejimą. Užpajamavimo žurnale ji pažymėta „Paraiška nesusieta“.");
   }
   if(typeof renderParaiskos==="function") renderParaiskos();
