@@ -134,4 +134,20 @@ const api = ctx.vetDosageCalculator;
   assert.ok(s2.includes("1 d."), "turi būti 1 d., gauta: " + s2);
 }
 
+// 7. needsCowMilkWithdrawalWarning: warns for cows when only meat rule exists, silent for calves/bulls or when milk rule exists
+{
+  const tCode = fs.readFileSync(path.join(ROOT, "js", "treatments.js"), "utf8");
+  const mCow = tCode.match(/function needsCowMilkWithdrawalWarning\([\s\S]*?\n\}/);
+  assert.ok(mCow);
+  const tCtx = vm.createContext({});
+  vm.runInContext(mCow[0], tCtx);
+  const fn = tCtx.needsCowMilkWithdrawalWarning;
+
+  assert.equal(fn("Galvijas, Karvė", [{ production: "Mėsa", duration: "15" }]), true, "karvei be pieno eilutės turi įspėti");
+  assert.equal(fn("Galvijai, Karvė (2 gyv.)", [{ production: "Mėsa", duration: "15" }, { production: "Pienas", duration: "3" }]), false, "kai yra pieno eilutė – neįspėja");
+  assert.equal(fn("Galvijas, Buliukas", [{ production: "Mėsa", duration: "15" }]), false, "buliukui neįspėja");
+  assert.equal(fn("Galvijas, Telyčaitė", [{ production: "Mėsa", duration: "15" }]), false, "telyčaitei neįspėja");
+  assert.equal(fn("Galvijas, Karvė", []), false, "tuščiam sąrašui neįspėja (jau rodoma kita žinutė)");
+}
+
 console.log("PASS treatment-dosing-link");

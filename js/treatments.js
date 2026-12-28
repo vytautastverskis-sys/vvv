@@ -409,6 +409,12 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
     }
   });
 
+  if(needsCowMilkWithdrawalWarning(norm($("t-species-sex")?.value), rules)){
+    const cowWarn=el("div","Dėmesio (karvei): šiam vaistui nenurodyta išlauka pienui — patikrink, ar jis nėra skirtas tik prieauglui arba draudžiamas melžiamoms karvėms.");
+    cowWarn.style.cssText="background:#fefce8;border:1px solid #f59e0b;color:#92400e;border-radius:5px;padding:6px 8px;font-size:.82rem;font-weight:600;margin:6px 0 2px;";
+    box.appendChild(cowWarn);
+  }
+
   const add=el("button","+ Pridėti produkcijos išlauką","sec");add.type="button";add.style.marginTop="6px";
   const attachedRec=loadM().catalog[batch.med_key]?.preparationDescription?.record;
   add.disabled=!species||!row.route||!!(attachedRec&&!attachedRec.openData);
@@ -417,6 +423,12 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
     renderTreatmentWithdrawalRules(box,row,batch,species,index);
   };
   box.appendChild(add);
+}
+
+function needsCowMilkWithdrawalWarning(speciesSexText, rules){
+  if(!/karv/i.test(String(speciesSexText || ""))) return false;
+  if(!Array.isArray(rules) || !rules.length) return false;
+  return !rules.some(r => /pien|milk/i.test(String(r?.production || "")));
 }
 
 function renderTreatMedRows(){

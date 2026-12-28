@@ -648,3 +648,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/treatment-dosing-link.test.cjs: pridėti testai suapvalinimui (0,5 ir 1) ir žurnalo tekstui („per kartą“, be „kas ? val.“).
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
 - Nepatikrinta: naršyklės vaizdas, spausdinimas, CI. Į main nesujungta.
+
+## 2026-12-28 – Saugiklis karvei, kai vaistui nenurodyta išlauka pienui (šaka work/karves-pieno-ispejimas-20261228, bazė main f3c0ee6)
+- Pakeista:
+  - js/treatments.js: pridėta needsCowMilkWithdrawalWarning – kai gydoma karvė, o pasirinktam vaistui yra mėsos/kitų išlaukų, bet nėra jokios pieno eilutės, gydymo juodraštyje rodomas geltonas įspėjimas pasitikrinti, ar vaistas nėra skirtas tik prieauglui arba draudžiamas melžiamoms karvėms. Prieaugliui / buliukams / telyčaitėms įspėjimas nerodomas.
+  - vetas3.html: atnaujintas js/treatments.js?v=20261228-islaukos3.
+  - tests/treatment-dosing-link.test.cjs: pridėtas 7 testas.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
+- Nepatikrinta: naršyklės vaizdas, CI. Į main nesujungta.
