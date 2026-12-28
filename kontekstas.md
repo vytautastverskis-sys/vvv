@@ -745,3 +745,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/animal-condition.test.cjs ir tests/animal-card.test.cjs: išplėsti testai 9 skilties taisyklėms, Quick Chips ir temperatūros formatavimui.
 - Testai: `node --check js/*.js` OK; **46/46** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – Grupinio gydymo režimas, skaidymas į atskirus įrašus ir individualios baigtys bendrame įraše (šaka work/grupinis-gydymas-ir-baigtys-20261228, bazė main 3424dc5)
+- Pakeista:
+  - vetas3.html: po gyvulių pasirinkimo sąrašu pridėtas grupinio režimo blokas (`#t-group-mode-box`) su ženkliuku „Grupinis įrašas (pasirinkta: X gyv.)“ ir pasirinkimu „Sukurti vieną bendrą įrašą visai grupei“ (numatytasis) / „Sukurti po atskirą įrašą kiekvienam gyvuliui“; pridėtas `id="t-temp-wrap"` temperatūros paslėpimui, parinktis `Įvairi` ir daugiskaitos `Kliniškai sveiki`; atnaujinti `?v=20261228-group1` failams `js/animals.js` ir `js/treatments.js`.
+  - js/treatments.js: kai pasirinkta ≥ 2 gyvulių, paslepiamas ir išvalomas `Temp. (°C)`, profilaktikai automatiškai parenkama `Kliniškai sveiki` + `Klinikinė grupės apžiūra prieš procedūrą`, grupiniam gydymui `Patenkinama` + `Bendras klinikinis grupės tyrimas`, prie Quick Chips pridėtas `+ Išmatų koprologinis tyrimas` (iš viso 9); pasirinkus „Po atskirą įrašą kiekvienam gyvuliui“, vaistų kiekis tiksliai padalinamas per `splitQtyAcrossAnimals` (išsaugant tikslią sumą sandėlyje) ir sukuriami nuoseklūs atskiri įrašai su kiekvieno gyvulio amžiumi bei lytimi.
+  - js/animals.js: pridėtos individualios baigtys bendruose įrašuose (`t.animalOutcomes`, `getTreatmentOutcomeForAnimal`, `isTreatmentOutcomeOpenForAnimal`, `summarizeGroupOutcomes`, `setTreatmentAnimalOutcome`), todėl gyvulio kortelėje arba po VIC sąrašo importo galima vienai iš grupės karvių pažymėti pvz. `Išvežtas į skerdyklą`, o likusioms — `Pasveiko` (žurnale ir PDF rodoma pvz. `Pasveiko (LT0004: Išvežtas į skerdyklą)`), neliečiant eilės numerių ir sandėlio.
+  - tests/animal-condition.test.cjs ir tests/animal-card.test.cjs: pridėti regresijos testai grupiniam režimui, `splitQtyAcrossAnimals` ir dalinėms grupinių įrašų baigtims.
+- Testai: `node --check js/*.js` OK; **46/46** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.

@@ -189,13 +189,47 @@ const outcomes = ctx.window.vetTreatmentOutcomes;
   assert.equal(fmtAge([]), "");
 }
 
-// 6. vetas3.html wiring & cache-busting check
+// 6. Per-animal outcomes inside a single group treatment record
+{
+  const grp = {
+    id: "g1",
+    farm_id: "F1",
+    animal_num: "LT0001, LT0002, LT0003, LT0004",
+    date: "2026-12-01",
+    outcome: "",
+    meds: [{ firstDoseAt: "2026-12-01T08:00:00Z", withdrawalRulesSnapshot: [{ duration: 5, unit: "days" }] }]
+  };
+  // 1 cow missing from new VIC list, 3 present & withdrawal finished
+  const imported = new Set(["LT0001", "LT0002", "LT0003"]);
+  const ev = cards.evaluateFarmTreatmentOutcomesAfterImport("F1", imported, [grp], Date.parse("2026-12-28T12:00:00Z"));
+  assert.equal(ev.missingBlocked.length, 1);
+  assert.deepEqual(Array.from(ev.missingBlocked[0].missingNums), ["LT0004"]);
+  assert.equal(ev.readyRecovered.length, 1);
+  assert.deepEqual(Array.from(ev.readyRecovered[0].presentOpenNums), ["LT0001", "LT0002", "LT0003"]);
+
+  // Mark LT0004 as slaughtered, others still open -> summary starts with Gydoma
+  grp.animalOutcomes = { LT0004: "Išvežtas į skerdyklą" };
+  grp.outcome = cards.summarizeGroupOutcomes(grp);
+  assert.equal(grp.outcome, "Gydoma (LT0004: Išvežtas į skerdyklą)");
+  assert.equal(cards.getTreatmentOutcomeForAnimal(grp, "LT0004"), "Išvežtas į skerdyklą");
+  assert.equal(cards.isTreatmentOutcomeOpenForAnimal(grp, "LT0004"), false);
+  assert.equal(cards.isTreatmentOutcomeOpenForAnimal(grp, "LT0001"), true);
+
+  // Mark remaining 3 as Pasveiko -> clean summary
+  grp.animalOutcomes.LT0001 = "Pasveiko";
+  grp.animalOutcomes.LT0002 = "Pasveiko";
+  grp.animalOutcomes.LT0003 = "Pasveiko";
+  grp.outcome = cards.summarizeGroupOutcomes(grp);
+  assert.equal(grp.outcome, "Pasveiko (LT0004: Išvežtas į skerdyklą)");
+}
+
+// 7. vetas3.html wiring & cache-busting check
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="animal-card-section"'));
   assert.ok(html.includes('id="animal-outcome-review"'));
-  assert.ok(html.includes('js/animals.js?v=20261228-card1'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-tests1'));
+  assert.ok(html.includes('js/animals.js?v=20261228-group1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-group1'));
 }
 
 console.log("OK animal-card");

@@ -63,6 +63,46 @@ function isTreatmentOutcomeOpen(t){
   return !o || /^gydom/.test(o);
 }
 
+function getTreatmentOutcomeForAnimal(t, animalNum){
+  if(!t) return "";
+  const key = norm(animalNum).toUpperCase();
+  if(key && t.animalOutcomes && typeof t.animalOutcomes === "object" && norm(t.animalOutcomes[key])){
+    return norm(t.animalOutcomes[key]);
+  }
+  const nums = splitAnimalNumbers(t.animal_num);
+  if(nums.length > 1 && t.animalOutcomes && typeof t.animalOutcomes === "object"){
+    // Jei bendrame įraše yra tik dalinių baigčių (pvz., viena karvė išvežta, kitos dar atviros)
+    if(/^gydom/i.test(norm(t.outcome || ""))) return "";
+  }
+  return norm(t.outcome || "");
+}
+
+function isTreatmentOutcomeOpenForAnimal(t, animalNum){
+  const o = getTreatmentOutcomeForAnimal(t, animalNum).toLowerCase();
+  return !o || /^gydom/.test(o);
+}
+
+function summarizeGroupOutcomes(t){
+  const nums = splitAnimalNumbers(t?.animal_num);
+  const map = t?.animalOutcomes;
+  if(nums.length <= 1 || !map || typeof map !== "object") return norm(t?.outcome || "");
+  const entries = nums.map(n => [n, norm(map[n] || "")]);
+  const closed = entries.filter(([, o]) => o && !/^gydom/i.test(o));
+  const open = entries.filter(([, o]) => !o || /^gydom/i.test(o));
+  if(!closed.length) return norm(t?.outcome || "");
+  if(open.length){
+    return `Gydoma (${closed.map(([n, o]) => `${n}: ${o}`).join("; ")})`;
+  }
+  const counts = {};
+  for(const [, o] of closed) counts[o] = (counts[o] || 0) + 1;
+  const unique = Object.keys(counts);
+  if(unique.length === 1) return unique[0];
+  unique.sort((a, b) => counts[b] - counts[a]);
+  const major = unique[0];
+  const rest = closed.filter(([, o]) => o !== major);
+  return `${major} (${rest.map(([n, o]) => `${n}: ${o}`).join("; ")})`;
+}
+
 function treatmentsForAnimal(treatments, animal){
   if(!Array.isArray(treatments) || !animal?.number) return [];
   const targetNum = norm(animal.number).toUpperCase();
@@ -114,16 +154,22 @@ function evaluateFarmTreatmentOutcomesAfterImport(farmId, importedNumbers, treat
   const missingBlocked = [];
   const stillActive = [];
   for(const t of (Array.isArray(treatments) ? treatments : [])){
-    if(!t || (farmId && t.farm_id !== farmId) || !isTreatmentOutcomeOpen(t)) continue;
+    if(!t || (farmId && t.farm_id !== farmId)) continue;
     const nums = splitAnimalNumbers(t.animal_num);
     if(!nums.length) continue;
-    const missingNums = nums.filter(n => !present.has(n));
+    const openNums = nums.filter(n => isTreatmentOutcomeOpenForAnimal(t, n));
+    if(!openNums.length) continue;
+    const missingNums = openNums.filter(n => !present.has(n));
+    const presentOpenNums = openNums.filter(n => present.has(n));
     if(missingNums.length){
       missingBlocked.push({ treatment: t, missingNums });
-    } else if(isTreatmentWithdrawalFinished(t, nowMs)){
-      readyRecovered.push({ treatment: t });
-    } else {
-      stillActive.push({ treatment: t });
+    }
+    if(presentOpenNums.length){
+      if(isTreatmentWithdrawalFinished(t, nowMs)){
+        readyRecovered.push({ treatment: t, presentOpenNums });
+      } else {
+        stillActive.push({ treatment: t, presentOpenNums });
+      }
     }
   }
   return { readyRecovered, missingBlocked, stillActive };
@@ -134,7 +180,41 @@ function setTreatmentOutcomeById(treatmentId, newOutcome){
   const tDb = loadT();
   const tr = (tDb.treatments || []).find(x => x && x.id === treatmentId);
   if(!tr) return false;
-  tr.outcome = norm(newOutcome);
+  const val = norm(newOutcome);
+  const nums = splitAnimalNumbers(tr.animal_num);
+  if(nums.length > 1 && tr.animalOutcomes && typeof tr.animalOutcomes === "object"){
+    for(const n of nums){
+      if(isTreatmentOutcomeOpenForAnimal(tr, n)) tr.animalOutcomes[n] = val;
+    }
+    tr.outcome = summarizeGroupOutcomes(tr);
+  } else {
+    tr.outcome = val;
+  }
+  tr.outcome_updated_at = new Date().toISOString();
+  persist(STORE_T, tDb);
+  if(typeof renderT === "function") renderT();
+  renderA();
+  if(activeAnimalCardKey) renderAnimalCard(activeAnimalCardKey);
+  return true;
+}
+
+function setTreatmentAnimalOutcome(treatmentId, animalNums, newOutcome){
+  if(!treatmentId) return false;
+  const tDb = loadT();
+  const tr = (tDb.treatments || []).find(x => x && x.id === treatmentId);
+  if(!tr) return false;
+  const allNums = splitAnimalNumbers(tr.animal_num);
+  const targetNums = (Array.isArray(animalNums) ? animalNums : [animalNums])
+    .map(n => norm(n).toUpperCase())
+    .filter(Boolean);
+  const val = norm(newOutcome);
+  if(allNums.length > 1 && targetNums.length){
+    if(!tr.animalOutcomes || typeof tr.animalOutcomes !== "object") tr.animalOutcomes = {};
+    for(const n of targetNums) tr.animalOutcomes[n] = val;
+    tr.outcome = summarizeGroupOutcomes(tr);
+  } else {
+    tr.outcome = val;
+  }
   tr.outcome_updated_at = new Date().toISOString();
   persist(STORE_T, tDb);
   if(typeof renderT === "function") renderT();
@@ -281,20 +361,20 @@ function renderAnimalCard(animalKey){
     tr.appendChild(el("td", whTxt));
 
     const tdOut = el("td");
-    const curOut = norm(t.outcome || "");
+    const curOut = getTreatmentOutcomeForAnimal(t, animal.number);
     if(curOut){
       const sp = el("div", curOut);
       sp.style.fontWeight = "600";
       tdOut.appendChild(sp);
     }
-    if(isTreatmentOutcomeOpen(t)){
+    if(isTreatmentOutcomeOpenForAnimal(t, animal.number)){
       const btnRow = el("div");
       btnRow.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;";
       [["Pasveiko",""], ["Nugaišo","sec"], ["Išvežtas į skerdyklą","sec"]].forEach(([lbl, cls]) => {
         const b = el("button", lbl, cls);
         b.type = "button";
         b.style.cssText = "padding:2px 6px;font-size:.74rem;";
-        b.onclick = () => setTreatmentOutcomeById(t.id, lbl);
+        b.onclick = () => setTreatmentAnimalOutcome(t.id, [animal.number], lbl);
         btnRow.appendChild(b);
       });
       tdOut.appendChild(btnRow);
@@ -344,7 +424,7 @@ function renderPostImportOutcomeReview(farmId, importedNumbers){
       saveBtn.style.cssText = "padding:3px 9px;font-size:.8rem;";
       saveBtn.onclick = () => {
         if(!sel.value) return;
-        setTreatmentOutcomeById(t.id, sel.value);
+        setTreatmentAnimalOutcome(t.id, item.missingNums, sel.value);
         renderPostImportOutcomeReview(farmId, importedNumbers);
       };
       act.appendChild(sel);
@@ -365,13 +445,14 @@ function renderPostImportOutcomeReview(farmId, importedNumbers){
     const checks = [];
     const ul = el("div");
     ul.style.margin = "6px 0";
-    for(const { treatment: t } of res.readyRecovered){
+    for(const item of res.readyRecovered){
+      const t = item.treatment;
       const lbl = el("label");
       lbl.style.cssText = "display:flex;gap:6px;align-items:center;margin:3px 0;font-weight:normal;";
       const cb = el("input"); cb.type = "checkbox"; cb.checked = true;
-      checks.push({ cb, id: t.id });
+      checks.push({ cb, id: t.id, nums: item.presentOpenNums });
       lbl.appendChild(cb);
-      lbl.appendChild(document.createTextNode(`${t.date || ""} (Nr. ${t.seq_no || "?"}) • ${t.animal_num || "–"} • ${t.diag || "–"}`));
+      lbl.appendChild(document.createTextNode(`${t.date || ""} (Nr. ${t.seq_no || "?"}) • ${(item.presentOpenNums || []).join(", ") || t.animal_num || "–"} • ${t.diag || "–"}`));
       ul.appendChild(lbl);
     }
     okBox.appendChild(ul);
@@ -379,14 +460,21 @@ function renderPostImportOutcomeReview(farmId, importedNumbers){
     const confirmAll = el("button", `Patvirtinti pažymėtus kaip „Pasveiko“ (${res.readyRecovered.length})`);
     confirmAll.type = "button";
     confirmAll.onclick = () => {
-      const ids = checks.filter(x => x.cb.checked).map(x => x.id);
-      if(!ids.length) return;
+      const selected = checks.filter(x => x.cb.checked);
+      if(!selected.length) return;
       const tDb = loadT(), nowIso = new Date().toISOString();
-      for(const tr of (tDb.treatments || [])){
-        if(ids.includes(tr.id)){
+      for(const item of selected){
+        const tr = (tDb.treatments || []).find(x => x && x.id === item.id);
+        if(!tr) continue;
+        const allNums = splitAnimalNumbers(tr.animal_num);
+        if(allNums.length > 1 && Array.isArray(item.nums) && item.nums.length){
+          if(!tr.animalOutcomes || typeof tr.animalOutcomes !== "object") tr.animalOutcomes = {};
+          for(const n of item.nums) tr.animalOutcomes[n] = "Pasveiko";
+          tr.outcome = summarizeGroupOutcomes(tr);
+        } else {
           tr.outcome = "Pasveiko";
-          tr.outcome_updated_at = nowIso;
         }
+        tr.outcome_updated_at = nowIso;
       }
       persist(STORE_T, tDb);
       if(typeof renderT === "function") renderT();
@@ -529,6 +617,10 @@ $("afarm-filter").onchange = renderA;
 window.vetAnimalCards = Object.freeze({
   splitAnimalNumbers,
   isTreatmentOutcomeOpen,
+  getTreatmentOutcomeForAnimal,
+  isTreatmentOutcomeOpenForAnimal,
+  summarizeGroupOutcomes,
+  setTreatmentAnimalOutcome,
   treatmentsForAnimal,
   isTreatmentWithdrawalFinished,
   evaluateFarmTreatmentOutcomesAfterImport,

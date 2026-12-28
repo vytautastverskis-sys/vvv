@@ -1176,6 +1176,17 @@ $("t-to-review").onclick = () => {
   const nextSeq = existingForYear.length + 1;
   const animalCategory = $("t-animal-category") ? norm($("t-animal-category").value) : "";
 
+  const splitMode = tSelectedAnimals.length > 1 && Boolean($("t-group-mode-split")?.checked);
+  const aDbForSplit = splitMode ? loadA() : null;
+  const splitTargets = splitMode
+    ? tSelectedAnimals.map(k => aDbForSplit.animals[k]).filter(Boolean).map(a => ({
+        number: a.number,
+        species: a.species || "",
+        sex: a.sex || "",
+        birth_date: a.birth_date || ""
+      }))
+    : null;
+
   tDraft = {
     seq_no: nextSeq,
     farm_id: farmId,
@@ -1195,22 +1206,26 @@ $("t-to-review").onclick = () => {
     ),
     tests: composePerformedTestsText(
       norm($("t-tests").value),
-      parseBodyTemperature($("t-temp") ? $("t-temp").value : "", "")
+      tSelectedAnimals.length > 1 ? null : parseBodyTemperature($("t-temp") ? $("t-temp").value : "", "")
     ),
     diag,
     withhold: norm($("t-withhold").value),
     outcome: norm($("t-outcome").value),
     vet: norm($("t-vet").value),
-    meds: medItems
+    meds: medItems,
+    ...(splitTargets && splitTargets.length > 1 ? { splitTargets } : {})
   };
 
   const sumBox = $("t-review-summary"); sumBox.textContent = "";
   const chkBox = $("t-review-checks"); chkBox.textContent = "";
   const p = el("div");
-  p.innerHTML = `<b>Ūkio gydymų žurnalo Nr.:</b> ${tDraft.seq_no} (${year} m.) &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
+  const splitNote = tDraft.splitTargets
+    ? `<br><b>Režimas:</b> Po atskirą įrašą kiekvienam gyvuliui (${tDraft.splitTargets.length} įrašai: Nr. ${tDraft.seq_no}–${tDraft.seq_no + tDraft.splitTargets.length - 1}; bendras vaistų kiekis bus padalintas po lygiai).`
+    : "";
+  p.innerHTML = `<b>Ūkio gydymų žurnalo Nr.:</b> ${tDraft.seq_no}${tDraft.splitTargets ? "–" + (tDraft.seq_no + tDraft.splitTargets.length - 1) : ""} (${year} m.) &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
     <b>Laikytojas:</b> ${esc(tDraft.holder_info)}<br>
     <b>Būklė:</b> ${esc(tDraft.state || "–")} &nbsp;|&nbsp; <b>Tyrimai:</b> ${esc(tDraft.tests || "–")}<br>
-    <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}`;
+    <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}${splitNote}`;
   sumBox.appendChild(p);
 
   if(tDraft.meds.length){
@@ -1322,87 +1337,111 @@ $("t-commit").onclick = () => {
     }
 
     /* Paprastus vaistus nurašome iškart, o narkotinius rezervuojame patvirtinimo eilei */
-    for(let i=0;i<tDraft.meds.length;i++){
-      const m = tDraft.meds[i];
-      const b = mDb.batches[m.batchId];
-      const openedAtIso = m.vialOpenedAt || tDraft.firstDoseAt || now;
-      if(b.kind === "narkotinis"){
-        m.narcoticStatus = "pending";
-        const pending = {
-          id: uid(),
-          created_at: now,
-          treatment_id: tid,
-          medIndex: i,
-          seq_no: tDraft.seq_no,
-          date: tDraft.date,
-          firstDoseAt: tDraft.firstDoseAt,
-          farm_id: tDraft.farm_id,
-          holder_info: tDraft.holder_info,
-          animal_num: tDraft.animal_num,
-          batchId: b.id,
-          owner: m.owner,
-          name: b.name,
-          serial: b.serial,
-          expiry: b.expiry,
-          qty: m.qty,
-          unit: b.unit,
-          vet: tDraft.vet,
-          vialChoice: m.vialChoice || "auto",
-          vialPlanSummary:m.vialPlanSummary||"",
-          vialOpenedAt: openedAtIso
-        };
-        nDb.pending.push(pending);
-        nDb.withdrawals.push({ ...pending, status: "pending" });
-      } else {
-        let vialAllocations = null;
-        if(ov){
-          const res = ov.applyVialConsumption(b, mDb.catalog[b.med_key], m.qty, {
-            choice: m.vialChoice || "auto",
-            openedAtIso,
-            evalTimeMs: evalMs,
-            uidFn: uid
-          });
-          vialAllocations = res.allocations;
-          m.vialAllocations = vialAllocations;
-          if(res.summaryText) m.vialPlanSummary = res.summaryText;
-        } else {
-          b.qty_left = Math.round((b.qty_left - m.qty) * 1000) / 1000;
-        }
-        const mv = {
-          id: uid(),
-          at: now,
-          type: "nurašymas",
-          owner: m.owner,
-          received_at: tDraft.date,
-          used_at: tDraft.firstDoseAt,
-          batch: b.id,
-          name: b.name,
-          kind: b.kind,
-          serial: b.serial,
-          expiry: b.expiry,
-          qty: -m.qty,
-          unit: b.unit,
-          treatment_id: tid,
-          farm_id: tDraft.farm_id,
-          animal_num: tDraft.animal_num,
-          seq_no: tDraft.seq_no
-        };
-        if(vialAllocations) mv.vialAllocations = vialAllocations;
-        mDb.movements.push(mv);
-      }
-    }
+    const splitList = Array.isArray(tDraft.splitTargets) && tDraft.splitTargets.length > 1 ? tDraft.splitTargets : null;
+    const targetCount = splitList ? splitList.length : 1;
+    const qtyShares = tDraft.meds.map(m => splitList ? splitQtyAcrossAnimals(m.qty, targetCount) : [m.qty]);
+    const createdRecords = [];
+    let markedOngoing = 0;
 
-    const record = {
-      id: tid,
-      created_at: now,
-      ...tDraft
-    };
-    for(const med of record.meds){
-      delete med.withdrawalCardSignature;
-      delete med.withdrawalRulesToSave;
+    for(let k = 0; k < targetCount; k++){
+      const recId = k === 0 ? tid : uid();
+      const recSeq = tDraft.seq_no + k;
+      const target = splitList ? splitList[k] : null;
+      const recAnimalNum = target ? target.number : tDraft.animal_num;
+      const recSpeciesSex = target ? ([norm(target.species), norm(target.sex)].filter(Boolean).join(", ") || tDraft.species_sex) : tDraft.species_sex;
+      const targetAgeM = target ? ageMonths(target.birth_date) : "";
+      const recAge = target ? (targetAgeM ? `${targetAgeM} mėn.` : "") : tDraft.age;
+      const recMeds = [];
+
+      for(let i = 0; i < tDraft.meds.length; i++){
+        const m = JSON.parse(JSON.stringify(tDraft.meds[i]));
+        m.qty = qtyShares[i][k];
+        delete m.withdrawalCardSignature;
+        delete m.withdrawalRulesToSave;
+        const b = mDb.batches[m.batchId];
+        const openedAtIso = m.vialOpenedAt || tDraft.firstDoseAt || now;
+        if(b.kind === "narkotinis"){
+          m.narcoticStatus = "pending";
+          const pending = {
+            id: uid(),
+            created_at: now,
+            treatment_id: recId,
+            medIndex: i,
+            seq_no: recSeq,
+            date: tDraft.date,
+            firstDoseAt: tDraft.firstDoseAt,
+            farm_id: tDraft.farm_id,
+            holder_info: tDraft.holder_info,
+            animal_num: recAnimalNum,
+            batchId: b.id,
+            owner: m.owner,
+            name: b.name,
+            serial: b.serial,
+            expiry: b.expiry,
+            qty: m.qty,
+            unit: b.unit,
+            vet: tDraft.vet,
+            vialChoice: m.vialChoice || "auto",
+            vialPlanSummary: m.vialPlanSummary || "",
+            vialOpenedAt: openedAtIso
+          };
+          nDb.pending.push(pending);
+          nDb.withdrawals.push({ ...pending, status: "pending" });
+        } else {
+          let vialAllocations = null;
+          if(ov){
+            const res = ov.applyVialConsumption(b, mDb.catalog[b.med_key], m.qty, {
+              choice: m.vialChoice || "auto",
+              openedAtIso,
+              evalTimeMs: evalMs,
+              uidFn: uid
+            });
+            vialAllocations = res.allocations;
+            m.vialAllocations = vialAllocations;
+            if(res.summaryText) m.vialPlanSummary = res.summaryText;
+          } else {
+            b.qty_left = Math.round((b.qty_left - m.qty) * 1000) / 1000;
+          }
+          const mv = {
+            id: uid(),
+            at: now,
+            type: "nurašymas",
+            owner: m.owner,
+            received_at: tDraft.date,
+            used_at: tDraft.firstDoseAt,
+            batch: b.id,
+            name: b.name,
+            kind: b.kind,
+            serial: b.serial,
+            expiry: b.expiry,
+            qty: -m.qty,
+            unit: b.unit,
+            treatment_id: recId,
+            farm_id: tDraft.farm_id,
+            animal_num: recAnimalNum,
+            seq_no: recSeq
+          };
+          if(vialAllocations) mv.vialAllocations = vialAllocations;
+          mDb.movements.push(mv);
+        }
+        recMeds.push(m);
+      }
+
+      const rec = {
+        id: recId,
+        created_at: now,
+        ...tDraft,
+        seq_no: recSeq,
+        animal_num: recAnimalNum,
+        species_sex: recSpeciesSex,
+        age: recAge,
+        meds: recMeds
+      };
+      delete rec.splitTargets;
+      markedOngoing += markPriorRecentOpenTreatmentsAsOngoing(tDb.treatments, rec, 7);
+      tDb.treatments.push(rec);
+      createdRecords.push(rec);
     }
-    const markedOngoing = markPriorRecentOpenTreatmentsAsOngoing(tDb.treatments, record, 7);
-    tDb.treatments.push(record);
 
     try{
       persistMany([[STORE_M, mDb], [STORE_T, tDb], [STORE_N, nDb]]);
@@ -1411,6 +1450,9 @@ $("t-commit").onclick = () => {
       return;
     }
 
+    const firstSeq = createdRecords[0]?.seq_no;
+    const lastSeq = createdRecords[createdRecords.length - 1]?.seq_no;
+    const hasPendingNarc = createdRecords.some(r => r.meds.some(m => m.narcoticStatus === "pending"));
     tDraft = null;
     tMedRows = [];
     tSelectedAnimals = [];
@@ -1422,6 +1464,7 @@ $("t-commit").onclick = () => {
     $("t-age").value = "";
     tConditionManualOverride = false;
     tTestsManualOverride = false;
+    if($("t-group-mode-single")) $("t-group-mode-single").checked = true;
     if($("t-condition")) $("t-condition").value = "Patenkinama";
     $("t-state").value = "";
     if($("t-temp")) $("t-temp").value = "";
@@ -1431,11 +1474,15 @@ $("t-commit").onclick = () => {
     $("t-outcome").value = "";
     if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
     renderTreatMedRows();
-    const hasPendingNarc = record.meds.some(m => m.narcoticStatus === "pending");
-    const ongoingNote = markedOngoing > 0 ? " Ankstesnis atviras šio gyvulio gydymas pažymėtas kaip „Gydoma“." : "";
-    msg($("t-msgs"), "ok", (hasPendingNarc
-      ? `Gydymo įrašas Nr. ${record.seq_no} išsaugotas. Narkotinių vaistų kiekis rezervuotas ir laukia atskiro patvirtinimo; kiti vaistai nurašyti.`
-      : `Gydymo įrašas Nr. ${record.seq_no} išsaugotas, o vaistai nurašyti iš likučių.`) + ongoingNote);
+    const ongoingNote = markedOngoing > 0 ? " Ankstesnis atviras gyvulio gydymas pažymėtas kaip „Gydoma“." : "";
+    const baseMsg = createdRecords.length > 1
+      ? (hasPendingNarc
+          ? `Sukurti ${createdRecords.length} atskiri gydymo įrašai (Nr. ${firstSeq}–${lastSeq}). Narkotinių vaistų kiekiai rezervuoti; kiti vaistai nurašyti.`
+          : `Sukurti ${createdRecords.length} atskiri gydymo įrašai (Nr. ${firstSeq}–${lastSeq}), o vaistai nurašyti iš likučių.`)
+      : (hasPendingNarc
+          ? `Gydymo įrašas Nr. ${firstSeq} išsaugotas. Narkotinių vaistų kiekis rezervuotas ir laukia atskiro patvirtinimo; kiti vaistai nurašyti.`
+          : `Gydymo įrašas Nr. ${firstSeq} išsaugotas, o vaistai nurašyti iš likučių.`);
+    msg($("t-msgs"), "ok", baseMsg + ongoingNote);
     renderM();
     renderT();
     renderN();
@@ -1795,8 +1842,25 @@ const QUICK_TEST_CHIPS = [
   "Ultragarsinis tyrimas (UG)",
   "Ketoninių kūnų testas",
   "Pieno bakteriologinis tyrimas",
-  "Kraujo tyrimas"
+  "Kraujo tyrimas",
+  "Išmatų koprologinis tyrimas"
 ];
+
+function splitQtyAcrossAnimals(totalQty, count){
+  const n = Math.max(1, Math.floor(Number(count) || 1));
+  const tot = Math.round((Number(totalQty) || 0) * 1000) / 1000;
+  if(n === 1) return [tot];
+  const base = Math.round((tot / n) * 1000) / 1000;
+  const out = [];
+  let acc = 0;
+  for(let i = 0; i < n - 1; i++){
+    out.push(base);
+    acc = Math.round((acc + base) * 1000) / 1000;
+  }
+  const last = Math.max(0.001, Math.round((tot - acc) * 1000) / 1000);
+  out.push(last);
+  return out;
+}
 
 function parseBodyTemperature(tempInput, fallbackText = ""){
   const raw = String(tempInput ?? "").trim().replace(",", ".");
@@ -1854,7 +1918,14 @@ function isProphylaxisContext(diag = "", medTexts = []){
   return /(vakcin|dehelmint|dezinsekc|ektoparazit|nuo\s+erki|nuo\s+utėl|nuo\s+utel|nuo\s+musi|užtrūkin|uztrukin|užtruk|uztruk|ragų\s+šalin|ragu\s+salin|nuragin|kastrac|nagų\s+tvark|nagu\s+tvark|profilakt|ivermektin|ivermectin|doramektin|doramectin|eprinomektin|eprinomectin|deltametrin|deltamethrin|butox|pour[\s-]?on|orbeseal|bovaclox|\bdc\b)/i.test(allLow);
 }
 
-function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment = "", medTexts = [] } = {}){
+function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment = "", medTexts = [], isGroup = false } = {}){
+  if(isGroup){
+    if(isProphylaxisContext(diag, medTexts)){
+      return { condition: "Kliniškai sveiki", reason: "grupinė profilaktika / parazitų kontrolė" };
+    }
+    return { condition: "Patenkinama", reason: "grupinis gydymas" };
+  }
+
   const t = tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC)) ? Number(tempC) : null;
   const clinicalLow = `${diag || ""} ${tests || ""} ${comment || ""}`.toLowerCase();
 
@@ -1883,7 +1954,13 @@ function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment =
   return { condition: "Patenkinama", reason: "" };
 }
 
-function suggestPerformedTests({ diag = "", medTexts = [] } = {}){
+function suggestPerformedTests({ diag = "", medTexts = [], isGroup = false } = {}){
+  if(isGroup){
+    if(isProphylaxisContext(diag, medTexts)){
+      return { text: "Klinikinė grupės apžiūra prieš procedūrą", reason: "grupinė profilaktika" };
+    }
+    return { text: "Bendras klinikinis grupės tyrimas", reason: "grupinis gydymas" };
+  }
   const diagLow = String(diag || "").toLowerCase();
   if(isProphylaxisContext(diag, medTexts)){
     return { text: "Klinikinė apžiūra prieš procedūrą", reason: "profilaktika" };
@@ -1960,21 +2037,55 @@ function renderQuickTestChips(){
 
 function updateTreatmentConditionAuto(){
   renderQuickTestChips();
+  const isGroup = Array.isArray(tSelectedAnimals) && tSelectedAnimals.length > 1;
+
+  // Grupinio režimo juosta, Temp. (°C) paslėpimas ir daugiskaitos parinktys
+  const grpBox = $("t-group-mode-box");
+  if(grpBox) grpBox.classList.toggle("hidden", !isGroup);
+  const grpBadge = $("t-group-badge");
+  if(grpBadge && isGroup) grpBadge.textContent = `Grupinis įrašas (pasirinkta: ${tSelectedAnimals.length} gyv.)`;
+  const tempWrap = $("t-temp-wrap");
+  if(tempWrap) tempWrap.classList.toggle("hidden", isGroup);
+  if(isGroup && $("t-temp")) $("t-temp").value = "";
+
+  const condEl = $("t-condition");
+  const optHealthy = $("t-cond-opt-healthy");
+  const optMixed = $("t-cond-opt-mixed");
+  if(optHealthy){
+    const prevVal = condEl ? condEl.value : "";
+    const targetLabel = isGroup ? "Kliniškai sveiki" : "Kliniškai sveikas";
+    optHealthy.value = targetLabel;
+    optHealthy.textContent = targetLabel;
+    if(condEl && (prevVal === "Kliniškai sveikas" || prevVal === "Kliniškai sveiki")){
+      condEl.value = targetLabel;
+    }
+  }
+  if(optMixed){
+    optMixed.classList.toggle("hidden", !isGroup);
+    if(!isGroup && condEl && condEl.value === "Įvairi"){
+      condEl.value = "Patenkinama";
+    }
+  }
+
   const normBox = $("t-temp-norm");
   if(normBox){
-    const aDb = loadA();
-    const chosen = tSelectedAnimals.map(k => aDb.animals[k]).filter(Boolean);
-    const first = chosen[0] || null;
-    const ages = chosen.map(a => Number(ageMonths(a.birth_date))).filter(n => Number.isFinite(n) && n >= 0);
-    const avgAge = ages.length ? ages.reduce((s,v)=>s+v,0) / ages.length : null;
-    const range = getNormalTemperatureRange({
-      species: first?.species || norm($("t-withhold-species")?.value),
-      sex: chosen.length === 1 ? (first?.sex || "") : "",
-      breed: chosen.map(a => a.breed).find(Boolean) || "",
-      ageMonths: avgAge,
-      category: norm($("t-animal-category")?.value)
-    });
-    normBox.textContent = range ? range.note : "";
+    if(isGroup){
+      normBox.textContent = "";
+    } else {
+      const aDb = loadA();
+      const chosen = tSelectedAnimals.map(k => aDb.animals[k]).filter(Boolean);
+      const first = chosen[0] || null;
+      const ages = chosen.map(a => Number(ageMonths(a.birth_date))).filter(n => Number.isFinite(n) && n >= 0);
+      const avgAge = ages.length ? ages.reduce((s,v)=>s+v,0) / ages.length : null;
+      const range = getNormalTemperatureRange({
+        species: first?.species || norm($("t-withhold-species")?.value),
+        sex: chosen.length === 1 ? (first?.sex || "") : "",
+        breed: chosen.map(a => a.breed).find(Boolean) || "",
+        ageMonths: avgAge,
+        category: norm($("t-animal-category")?.value)
+      });
+      normBox.textContent = range ? range.note : "";
+    }
   }
 
   const mDb = loadM();
@@ -1992,11 +2103,10 @@ function updateTreatmentConditionAuto(){
     }
   }
 
-  const tempC = parseBodyTemperature($("t-temp")?.value, `${$("t-tests")?.value || ""} ${$("t-state")?.value || ""}`);
+  const tempC = isGroup ? null : parseBodyTemperature($("t-temp")?.value, `${$("t-tests")?.value || ""} ${$("t-state")?.value || ""}`);
   const diagVal = $("t-diag")?.value || "";
 
   // 8. Sveikatos būklė
-  const condEl = $("t-condition");
   const hintEl = $("t-condition-hint");
   if(condEl){
     if(tConditionManualOverride){
@@ -2007,7 +2117,8 @@ function updateTreatmentConditionAuto(){
         diag: diagVal,
         tests: $("t-tests")?.value || "",
         comment: $("t-state")?.value || "",
-        medTexts
+        medTexts,
+        isGroup
       });
       condEl.value = res.condition;
       if(hintEl) hintEl.textContent = res.reason ? `Automatiškai: ${res.condition} (${res.reason})` : "";
@@ -2019,15 +2130,17 @@ function updateTreatmentConditionAuto(){
   const testsHint = $("t-tests-hint");
   if(testsEl){
     if(!tTestsManualOverride){
-      const tRes = suggestPerformedTests({ diag: diagVal, medTexts });
+      const tRes = suggestPerformedTests({ diag: diagVal, medTexts, isGroup });
       testsEl.value = tRes.text;
     }
     if(testsHint){
-      const explicitTemp = parseBodyTemperature($("t-temp")?.value, "");
+      const explicitTemp = isGroup ? null : parseBodyTemperature($("t-temp")?.value, "");
       if(explicitTemp !== null){
         testsHint.textContent = `Į žurnalą: ${composePerformedTestsText(testsEl.value, explicitTemp)}`;
       } else if(tTestsManualOverride){
-        testsHint.textContent = "Redaguota ranka (diagnozės keitimas nebeperrašys; temperatūra prisidės automatiškai).";
+        testsHint.textContent = isGroup
+          ? "Redaguota ranka (diagnozės keitimas nebeperrašys)."
+          : "Redaguota ranka (diagnozės keitimas nebeperrašys; temperatūra prisidės automatiškai).";
       } else {
         testsHint.textContent = "";
       }
@@ -2058,6 +2171,7 @@ if($("t-tests-chips")) renderQuickTestChips();
 
 window.vetAnimalCondition = Object.freeze({
   QUICK_TEST_CHIPS,
+  splitQtyAcrossAnimals,
   parseBodyTemperature,
   getNormalTemperatureRange,
   isProphylaxisContext,

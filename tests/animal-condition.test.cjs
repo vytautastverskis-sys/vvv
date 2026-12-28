@@ -100,7 +100,8 @@ const api = loadConditionModule();
 
 // 8. Performed tests auto-fill (9. Tyrimai ir rezultatai)
 {
-  assert.equal(api.QUICK_TEST_CHIPS.length, 8);
+  assert.equal(api.QUICK_TEST_CHIPS.length, 9);
+  assert.ok(api.QUICK_TEST_CHIPS.includes("Išmatų koprologinis tyrimas"));
   assert.equal(api.suggestPerformedTests({ diag: "Vakcinacija" }).text, "Klinikinė apžiūra prieš procedūrą");
   assert.equal(api.suggestPerformedTests({ diag: "", medTexts: ["Butox pour-on"] }).text, "Klinikinė apžiūra prieš procedūrą");
   assert.equal(api.suggestPerformedTests({ diag: "Kairiojo ketvirčio mastitas" }).text, "Bendras klinikinis tyrimas, tešmens palpacija, pieno apžiūra");
@@ -112,10 +113,27 @@ const api = loadConditionModule();
   assert.equal(api.suggestPerformedTests({ diag: "Niežai", medTexts: ["Ivermectin"] }).text, "Bendras klinikinis tyrimas");
 }
 
-// 9. Quick Chips append without duplicates & temperature formatting in 9. Tyrimai
+// 9. Group mode rules (isGroup: true) & splitQtyAcrossAnimals
+{
+  assert.equal(api.suggestAnimalCondition({ diag: "Vakcinacija", isGroup: true }).condition, "Kliniškai sveiki");
+  assert.equal(api.suggestAnimalCondition({ diag: "", medTexts: ["Butox pour-on"], isGroup: true }).condition, "Kliniškai sveiki");
+  assert.equal(api.suggestAnimalCondition({ diag: "Diarėja", isGroup: true }).condition, "Patenkinama");
+  assert.equal(api.suggestAnimalCondition({ diag: "Ūminis mastitas", isGroup: true }).condition, "Patenkinama");
+
+  assert.equal(api.suggestPerformedTests({ diag: "Dehelmintizacija", isGroup: true }).text, "Klinikinė grupės apžiūra prieš procedūrą");
+  assert.equal(api.suggestPerformedTests({ diag: "Diarėja", isGroup: true }).text, "Bendras klinikinis grupės tyrimas");
+
+  assert.deepEqual(Array.from(api.splitQtyAcrossAnimals(80, 4)), [20, 20, 20, 20]);
+  const thirds = Array.from(api.splitQtyAcrossAnimals(10, 3));
+  assert.deepEqual(thirds, [3.333, 3.333, 3.334]);
+  assert.equal(Math.round(thirds.reduce((s, v) => s + v, 0) * 1000) / 1000, 10);
+}
+
+// 10. Quick Chips append without duplicates & temperature formatting in 9. Tyrimai
 {
   assert.equal(api.appendTestChipText("Bendras klinikinis tyrimas", "CMT testas"), "Bendras klinikinis tyrimas, CMT testas");
   assert.equal(api.appendTestChipText("Bendras klinikinis tyrimas, CMT testas", "CMT testas"), "Bendras klinikinis tyrimas, CMT testas");
+  assert.equal(api.appendTestChipText("Bendras klinikinis grupės tyrimas", "Išmatų koprologinis tyrimas"), "Bendras klinikinis grupės tyrimas, Išmatų koprologinis tyrimas");
   assert.equal(api.appendTestChipText("", "Kraujo tyrimas"), "Kraujo tyrimas");
 
   assert.equal(
@@ -129,14 +147,19 @@ const api = loadConditionModule();
   );
 }
 
-// 10. vetas3.html wiring check
+// 11. vetas3.html wiring check
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
+  assert.ok(html.includes('id="t-group-mode-box"'));
+  assert.ok(html.includes('id="t-group-mode-single"'));
+  assert.ok(html.includes('id="t-group-mode-split"'));
+  assert.ok(html.includes('id="t-temp-wrap"'));
   assert.ok(html.includes('id="t-condition"'));
   assert.ok(html.includes('id="t-temp"'));
   assert.ok(html.includes('id="t-temp-norm"'));
   assert.ok(html.includes('id="t-tests-chips"'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-tests1'));
+  assert.ok(html.includes('js/animals.js?v=20261228-group1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-group1'));
 }
 
 console.log("OK animal-condition");
