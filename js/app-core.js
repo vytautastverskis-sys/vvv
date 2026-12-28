@@ -418,6 +418,90 @@ function summarizeSupplyExpensesByOwner(mDb){
   }
   return byOwner;
 }
+function migrateStockSuppliesToExpenses(mDb){
+  const res = { movedBatches: 0, movedExpenses: 0, skippedUsed: 0, totalNet: 0 };
+  if(!mDb || !mDb.batches) return res;
+  if(!Array.isArray(mDb.movements)) mDb.movements = [];
+  if(!Array.isArray(mDb.supplyExpenses)) mDb.supplyExpenses = [];
+  const usedBatchIds = new Set(
+    mDb.movements
+      .filter(m => m && m.batch && m.type && m.type !== "užpajamavimas")
+      .map(m => m.batch)
+  );
+  const movedMovementIds = new Set();
+  const now = new Date().toISOString();
+  for(const [bk, b] of Object.entries(mDb.batches)){
+    if(!b) continue;
+    const card = b.med_key ? mDb.catalog?.[b.med_key] : null;
+    if(!isSupplyKind(b.kind, card?.pharmaGroup)) continue;
+    if(usedBatchIds.has(bk)){
+      res.skippedUsed++;
+      continue;
+    }
+    const receipts = mDb.movements.filter(m => m && m.type === "užpajamavimas" && m.batch === bk);
+    if(receipts.length){
+      for(const m of receipts){
+        const ln = m.line_net !== null && m.line_net !== undefined && m.line_net !== "" ? Number(m.line_net) : NaN;
+        const iq = m.invoice_qty !== null && m.invoice_qty !== undefined && m.invoice_qty !== "" ? Number(m.invoice_qty) : NaN;
+        const ip = m.invoice_unit_price !== null && m.invoice_unit_price !== undefined && m.invoice_unit_price !== "" ? Number(m.invoice_unit_price) : NaN;
+        const up = m.unit_price !== null && m.unit_price !== undefined && m.unit_price !== "" ? Number(m.unit_price) : NaN;
+        const mq = Number(m.qty);
+        let totalNet = null;
+        if(Number.isFinite(ln) && ln >= 0) totalNet = Math.round(ln * 100) / 100;
+        else if(Number.isFinite(iq) && Number.isFinite(ip) && iq > 0 && ip >= 0) totalNet = Math.round(iq * ip * 100) / 100;
+        else if(Number.isFinite(mq) && Number.isFinite(up) && mq > 0 && up >= 0) totalNet = Math.round(mq * up * 100) / 100;
+        mDb.supplyExpenses.push({
+          id: typeof uid === "function" ? uid() : `sup_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,
+          at: m.at || now,
+          date: m.invoice?.date || m.received_at || (typeof todayStr === "function" ? todayStr() : ""),
+          received_at: m.received_at || "",
+          owner: m.owner || b.owner || VET_OWNER,
+          supplier: m.invoice?.supplier || "",
+          supplier_id: m.invoice?.supplier_id || "",
+          supplier_code: m.invoice?.supplier_code || "",
+          invoice_number: m.invoice?.number || "",
+          name: norm(m.invoice_name || m.name || b.name || ""),
+          kind: m.kind || b.kind || "priemonė",
+          qty: Number.isFinite(iq) ? iq : (Number.isFinite(mq) ? mq : null),
+          unit: norm(m.invoice_unit || m.unit || b.unit || "vnt."),
+          unit_price_net: Number.isFinite(ip) ? ip : (Number.isFinite(up) ? up : null),
+          total_net: totalNet,
+          source: m.source || "perkelta iš likučių"
+        });
+        movedMovementIds.add(m.id);
+        res.movedExpenses++;
+        if(Number.isFinite(totalNet)) res.totalNet += totalNet;
+      }
+    } else {
+      mDb.supplyExpenses.push({
+        id: typeof uid === "function" ? uid() : `sup_${Date.now()}_${Math.random().toString(36).slice(2,7)}`,
+        at: b.created_at || now,
+        date: (b.created_at || "").slice(0, 10) || (typeof todayStr === "function" ? todayStr() : ""),
+        received_at: "",
+        owner: b.owner || VET_OWNER,
+        supplier: "",
+        supplier_id: "",
+        supplier_code: "",
+        invoice_number: "",
+        name: norm(b.name || ""),
+        kind: b.kind || "priemonė",
+        qty: Number.isFinite(Number(b.qty_received)) ? Number(b.qty_received) : Number(b.qty_left || 0),
+        unit: norm(b.unit || "vnt."),
+        unit_price_net: null,
+        total_net: null,
+        source: "perkelta iš likučių"
+      });
+      res.movedExpenses++;
+    }
+    delete mDb.batches[bk];
+    res.movedBatches++;
+  }
+  if(movedMovementIds.size){
+    mDb.movements = mDb.movements.filter(m => !m || !movedMovementIds.has(m.id));
+  }
+  res.totalNet = Math.round(res.totalNet * 100) / 100;
+  return res;
+}
 const todayStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());};
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
@@ -799,7 +883,31 @@ function renderFarmsTable(){
   wirePrivateCostToggle("farms-cost-toggle", renderFarmsTable);
   const aDb = loadA();
   const farms = Object.values(aDb.farms).sort((a,b)=>farmDisplayName(a).localeCompare(farmDisplayName(b)));
-  const supplyByOwner = (privateCostsVisible && typeof loadM === "function") ? summarizeSupplyExpensesByOwner(loadM()) : new Map();
+  const mDbCur = typeof loadM === "function" ? loadM() : null;
+  const supplyByOwner = (privateCostsVisible && mDbCur) ? summarizeSupplyExpensesByOwner(mDbCur) : new Map();
+  const migBtn = $("farms-migrate-supplies");
+  if(migBtn && mDbCur){
+    const legacyCnt = Object.values(mDbCur.batches || {}).filter(b => b && isSupplyKind(b.kind, mDbCur.catalog?.[b.med_key]?.pharmaGroup)).length;
+    migBtn.classList.toggle("hidden", legacyCnt === 0);
+    if(legacyCnt > 0){
+      migBtn.textContent = `Perkelti senas ūkio priemones iš likučių (${legacyCnt})`;
+      migBtn.onclick = () => {
+        if(!confirm(`Perkelti ${legacyCnt} senų ūkio/darbo priemonių partijų iš sandėlio likučių į privačias ūkio priemonių išlaidas? Vaistai ir biocidai nebus paliesti.`)) return;
+        const freshM = loadM();
+        const r = migrateStockSuppliesToExpenses(freshM);
+        persist(STORE_M, freshM);
+        privateCostsVisible = true;
+        if(typeof renderM === "function") renderM();
+        if(typeof renderBio === "function") renderBio();
+        renderFarmsTable();
+        const fmsg = $("farmmsg");
+        if(fmsg){
+          fmsg.textContent = "";
+          msg(fmsg, "ok", `Perkelta ūkio priemonių partijų: ${r.movedBatches} (išlaidų įrašų: ${r.movedExpenses}, suma be PVM: ${privateCostFmt(r.totalNet)})${r.skippedUsed ? `. Praleista jau nurašytų: ${r.skippedUsed}.` : "."}`);
+        }
+      };
+    }
+  }
   // Skaičiuojame vieną kartą, o ne perrenkame gyvulius kiekvienam ūkiui.
   const animalCounts = new Map();
   for(const animal of Object.values(aDb.animals)){

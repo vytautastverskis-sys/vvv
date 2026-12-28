@@ -81,21 +81,22 @@ const api = loadCleanStart();
   assert.ok(!html.includes('id="wipeT"'));
   assert.ok(!html.includes('id="wipe-test-accounting"'));
   assert.ok(html.includes('id="farms-cost-toggle"'));
+  assert.ok(html.includes('id="farms-migrate-supplies"'));
   assert.ok(html.includes('id="farms-supply-expenses-panel"'));
-  assert.ok(html.includes('js/app-core.js?v=20261228-supplies1'));
+  assert.ok(html.includes('js/app-core.js?v=20261228-supplies2'));
   assert.ok(html.includes('js/animals.js?v=20261228-shortnum1'));
   assert.ok(html.includes('js/treatments.js?v=20261228-active2'));
   assert.ok(html.includes('js/settings-backup.js?v=20261228-clean2'));
 }
 
-// 4. shortAnimalNumber & supply expenses helpers
+// 4. shortAnimalNumber & supply expenses helpers + migration
 {
   const coreSrc = fs.readFileSync(path.join(ROOT, "js", "app-core.js"), "utf8");
   const m = coreSrc.match(/function shortAnimalNumber\([\s\S]*?\n\}/);
   assert.ok(m, "shortAnimalNumber turi būti apibrėžta js/app-core.js");
-  const mSup = coreSrc.match(/const SUPPLY_EXPENSE_KINDS = [\s\S]*?function summarizeSupplyExpensesByOwner\([\s\S]*?\n\}/);
-  assert.ok(mSup, "isSupplyKind ir summarizeSupplyExpensesByOwner turi būti apibrėžtos js/app-core.js");
-  const c2 = vm.createContext({ norm: v => String(v ?? "").trim(), VET_OWNER: "vet", Set, Map, Array, Number, Math, String });
+  const mSup = coreSrc.match(/const SUPPLY_EXPENSE_KINDS = [\s\S]*?function migrateStockSuppliesToExpenses\([\s\S]*?\n\}/);
+  assert.ok(mSup, "isSupplyKind, summarizeSupplyExpensesByOwner ir migrateStockSuppliesToExpenses turi būti apibrėžtos js/app-core.js");
+  const c2 = vm.createContext({ norm: v => String(v ?? "").trim(), VET_OWNER: "vet", Set, Map, Array, Number, Math, String, Date, Object });
   vm.runInContext(m[0] + "\n" + mSup[0], c2);
   assert.equal(c2.shortAnimalNumber("LT000012345678"), "12345678");
   assert.equal(c2.shortAnimalNumber("LT000001234567"), "01234567");
@@ -119,6 +120,36 @@ const api = loadCleanStart();
   assert.equal(byOwner.get("F1").unknown, false);
   assert.equal(byOwner.get("vet").total, 0);
   assert.equal(byOwner.get("vet").unknown, true);
+
+  // Migration test: moves unused supply batch, skips medicine batch and used supply batch
+  const mDb = {
+    catalog: {
+      pirstines: { pharmaGroup: "priemone" },
+      naxcel: { pharmaGroup: "antibiotikas" }
+    },
+    batches: {
+      B_SUP: { id: "B_SUP", owner: "F1", med_key: "pirstines", name: "Pirštinės", kind: "priemonė", qty_received: 100, qty_left: 100, unit: "vnt" },
+      B_SUP_USED: { id: "B_SUP_USED", owner: "F1", med_key: "pirstines", name: "Pirštinės 2", kind: "priemonė", qty_received: 50, qty_left: 40, unit: "vnt" },
+      B_MED: { id: "B_MED", owner: "F1", med_key: "naxcel", name: "Naxcel", kind: "receptinis", qty_received: 100, qty_left: 100, unit: "ml" }
+    },
+    movements: [
+      { id: "m1", type: "užpajamavimas", owner: "F1", batch: "B_SUP", name: "Pirštinės", qty: 100, unit: "vnt", line_net: 15.4, invoice: { supplier: "Tiekėjas", number: "SF-1", date: "2026-12-01" } },
+      { id: "m2", type: "užpajamavimas", owner: "F1", batch: "B_SUP_USED", name: "Pirštinės 2", qty: 50, unit: "vnt", line_net: 8.0 },
+      { id: "m3", type: "nurašymas", owner: "F1", batch: "B_SUP_USED", name: "Pirštinės 2", qty: -10, unit: "vnt" },
+      { id: "m4", type: "užpajamavimas", owner: "F1", batch: "B_MED", name: "Naxcel", qty: 100, unit: "ml", line_net: 90.0 }
+    ]
+  };
+  const mig = c2.migrateStockSuppliesToExpenses(mDb);
+  assert.equal(mig.movedBatches, 1);
+  assert.equal(mig.movedExpenses, 1);
+  assert.equal(mig.skippedUsed, 1);
+  assert.equal(mig.totalNet, 15.4);
+  assert.ok(!mDb.batches.B_SUP, "perkeltos priemonės partija pašalinta iš likučių");
+  assert.ok(mDb.batches.B_MED, "vaistas nepaliestas");
+  assert.ok(mDb.batches.B_SUP_USED, "jau nurašyta partija praleista saugiai");
+  assert.equal(mDb.supplyExpenses.length, 1);
+  assert.equal(mDb.supplyExpenses[0].total_net, 15.4);
+  assert.equal(mDb.movements.some(m => m.id === "m1"), false);
 }
 
 // 3. farmDisplayName & abbreviateBreed

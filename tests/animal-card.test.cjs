@@ -264,7 +264,7 @@ const outcomes = ctx.window.vetTreatmentOutcomes;
   assert.ok(html.includes('id="animal-outcome-review"'));
   assert.ok(html.includes('id="animal-card-cost-toggle"'));
   assert.ok(html.includes('id="animal-card-cost-summary"'));
-  assert.ok(html.includes('js/app-core.js?v=20261228-supplies1'));
+  assert.ok(html.includes('js/app-core.js?v=20261228-supplies2'));
   assert.ok(html.includes('js/animals.js?v=20261228-shortnum1'));
   assert.ok(html.includes('js/treatments.js?v=20261228-active2'));
 }

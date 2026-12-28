@@ -888,3 +888,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/invoices.js: sąskaitos peržiūroje pridėtas redaguojamas laukelis „Nepajamuoti (tik į išlaidas)“ (automatiškai pažymimas ūkio/darbo priemonėms); tokios eilutės nepatenka į `batches`/`movements`, bet jų suma vis tiek tikrinama su sąskaitos suma ir išsaugoma `db.supplyExpenses` prie pasirinkto ūkio (taip pat saugoma dublikatų patikra).
   - vetas3.html, tests/clean-start.test.cjs, tests/animal-card.test.cjs: pridėti `#farms-cost-toggle`, `#farms-supply-expenses-panel`, atnaujinti `?v=20261228-supplies1` ir pridėti vienetiniai testai.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.
+
+## 2026-12-28 – Vienkartinis mygtukas perkelti senas ūkio priemones iš likučių į ūkio išlaidas (šaka work/perkelti-senas-priemones-20261228, bazė main cf8959d)
+- Pakeista:
+  - js/app-core.js: pridėta `migrateStockSuppliesToExpenses(mDb)` (saugi migracija: perkelia nenurašytas ūkio/darbo priemonių partijas ir jų užpajamavimus į `mDb.supplyExpenses` su pirkimo sumomis be PVM, pašalina jas iš `batches`/`movements`, o vaistus, biocidus ir jau nurašytas partijas palieka nepaliestas); `renderFarmsTable()` rodo mygtuką `#farms-migrate-supplies` tik kai likučiuose yra bent viena sena ūkio priemonė.
+  - vetas3.html, tests/clean-start.test.cjs, tests/animal-card.test.cjs: pridėtas mygtukas `#farms-migrate-supplies`, atnaujintas `js/app-core.js?v=20261228-supplies2` ir pridėtas migracijos vienetinis testas.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.
