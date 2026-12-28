@@ -875,3 +875,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/treatments.js: `renderActiveTreatments` stulpeliai pertvarkyti į `Data / Nr.` (sumažinta data ir po ja mažesnis `Nr.`) → `Veiksmai` (`✓ Pasveiko`/`✓ Atlikta`, `↻ Tęsti`) → `Gyvulys` (trumpas numeris ir po juo kompaktiškas geltonas ženkliukas `⏳ Reikia įvertinti baigtį`, pašalinant perteklinį `Būsena` stulpelį) → `Diagnozė` → `Vaistai` → `Išlaukos`; sumažinti tarpai ir šriftai, kad eilutės neišsiplėstų.
   - vetas3.html, tests/*.test.cjs: atnaujintas `js/treatments.js?v=20261228-active1`.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
+
+## 2026-12-28 – Padidinti šriftai „Aktyviuose gydymuose“ nedidinant eilučių aukščio (šaka work/aktyviu-gydymu-sriftai-20261228, bazė main 81a742e)
+- Pakeista:
+  - js/treatments.js: `renderActiveTreatments` padidinti tekstų ir mygtukų šriftai (data `.86rem`, Nr. `.78rem`, veiksmai `.84rem`, gyvulio numeris `.96rem`, geltonas ženkliukas `.75rem`, diagnozė/vaistai/išlaukos `.94rem`), kartu sumažinant vertikalų `padding` (`2px`) ir `line-height` (`1.08–1.15`), kad eilutės liktų tokios pat siauros.
+  - vetas3.html, tests/*.test.cjs: atnaujintas `js/treatments.js?v=20261228-active2`.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.

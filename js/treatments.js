@@ -2767,18 +2767,18 @@ function renderActiveTreatments(){
     const tr = el("tr");
     const stageTag = t.parent_treatment_id ? " ↻" : "";
     const tdDate = el("td");
-    tdDate.style.cssText = "padding:3px 6px;line-height:1.15;white-space:nowrap;";
+    tdDate.style.cssText = "padding:2px 6px;line-height:1.08;white-space:nowrap;";
     const dLine = el("div", t.date || "");
-    dLine.style.cssText = "font-size:.76rem;font-weight:600;";
+    dLine.style.cssText = "font-size:.86rem;font-weight:600;line-height:1.1;";
     const nLine = el("div", `Nr. ${t.seq_no || "?"}${stageTag}`);
-    nLine.style.cssText = "font-size:.69rem;color:var(--mut);";
+    nLine.style.cssText = "font-size:.78rem;color:var(--mut);line-height:1.08;";
     if(t.parent_treatment_id) nLine.title = "Gydymo tęsinys";
     tdDate.appendChild(dLine);
     tdDate.appendChild(nLine);
     tr.appendChild(tdDate);
 
     const tdAct = el("td");
-    tdAct.style.cssText = "padding:3px 6px;white-space:nowrap;";
+    tdAct.style.cssText = "padding:2px 6px;white-space:nowrap;";
     const bar = el("div");
     bar.style.cssText = "display:flex;gap:4px;flex-wrap:nowrap;align-items:center;";
     const medNames = (t.meds || []).map(m => m.name || "");
@@ -2787,7 +2787,7 @@ function renderActiveTreatments(){
     const doneLabel = isProc ? "Atlikta" : "Pasveiko";
     const btnDone = document.createElement("button");
     btnDone.type = "button";
-    btnDone.style.cssText = "padding:2px 6px;font-size:.74rem;line-height:1.2;";
+    btnDone.style.cssText = "padding:2px 7px;font-size:.84rem;line-height:1.15;";
     btnDone.textContent = `✓ ${doneLabel}`;
     btnDone.onclick = () => {
       if(typeof setTreatmentOutcomeById === "function") setTreatmentOutcomeById(t.id, doneLabel);
@@ -2795,7 +2795,7 @@ function renderActiveTreatments(){
     const btnCont = document.createElement("button");
     btnCont.type = "button";
     btnCont.className = "sec";
-    btnCont.style.cssText = "padding:2px 6px;font-size:.74rem;line-height:1.2;";
+    btnCont.style.cssText = "padding:2px 7px;font-size:.84rem;line-height:1.15;";
     btnCont.textContent = "↻ Tęsti";
     btnCont.title = "Tęsti gydymą";
     btnCont.onclick = () => startTreatmentContinuation(t.id);
@@ -2805,20 +2805,20 @@ function renderActiveTreatments(){
     tr.appendChild(tdAct);
 
     const tdNum = el("td");
-    tdNum.style.cssText = "padding:3px 6px;line-height:1.15;";
+    tdNum.style.cssText = "padding:2px 6px;line-height:1.08;";
     const numDiv = el("div", typeof shortAnimalNumber === "function" ? (shortAnimalNumber(t.animal_num) || "–") : (t.animal_num || "–"));
-    numDiv.style.cssText = "font-weight:600;font-size:.86rem;";
+    numDiv.style.cssText = "font-weight:700;font-size:.96rem;line-height:1.1;";
     if(t.animal_num) tdNum.title = t.animal_num;
     tdNum.appendChild(numDiv);
     if(needsOutcomeEvaluation(t, nowMs)){
       const badge = el("div", "⏳ Reikia įvertinti baigtį");
-      badge.style.cssText = "display:inline-block;margin-top:2px;padding:0 5px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.68rem;font-weight:600;line-height:1.25;";
+      badge.style.cssText = "display:inline-block;margin-top:1px;padding:0 5px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.75rem;font-weight:600;line-height:1.15;";
       tdNum.appendChild(badge);
     }
     tr.appendChild(tdNum);
 
     const tdDiag = el("td");
-    tdDiag.style.cssText = "padding:3px 6px;";
+    tdDiag.style.cssText = "padding:2px 6px;font-size:.94rem;line-height:1.15;";
     const duMini = window.vetDiagnosesUdder;
     const activeQs = duMini ? duMini.normalizeUdderQuarters(t.udder_quarters || duMini.parseUdderQuartersFromDiagnosis(t.diag)) : [];
     const baseDiag = duMini && activeQs.length ? (duMini.stripUdderQuartersFromDiagnosis(t.diag) || t.diag || "–") : (t.diag || "–");
@@ -2831,12 +2831,12 @@ function renderActiveTreatments(){
     tr.appendChild(tdDiag);
 
     const tdMeds = el("td", formatTreatmentMeds(t.meds, { omitWeight: true }));
-    tdMeds.style.cssText = "padding:3px 6px;";
+    tdMeds.style.cssText = "padding:2px 6px;font-size:.94rem;line-height:1.15;";
     tr.appendChild(tdMeds);
 
     const chainAgg = aggregateChainWithdrawals([t]);
     const tdWh = el("td", formatChainWithdrawalSummary(chainAgg, nowMs));
-    tdWh.style.cssText = "padding:3px 6px;";
+    tdWh.style.cssText = "padding:2px 6px;font-size:.94rem;line-height:1.15;";
     tr.appendChild(tdWh);
     tb.appendChild(tr);
   }

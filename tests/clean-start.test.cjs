@@ -82,7 +82,7 @@ const api = loadCleanStart();
   assert.ok(!html.includes('id="wipe-test-accounting"'));
   assert.ok(html.includes('js/app-core.js?v=20261228-shortnum1'));
   assert.ok(html.includes('js/animals.js?v=20261228-shortnum1'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-active1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-active2'));
   assert.ok(html.includes('js/settings-backup.js?v=20261228-clean2'));
 }
 
