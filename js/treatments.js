@@ -1505,6 +1505,7 @@ $("t-commit").onclick = () => {
     $("t-age").value = "";
     tConditionManualOverride = false;
     tTestsManualOverride = false;
+    tGroupModeManualOverride = false;
     if($("t-group-mode-single")) $("t-group-mode-single").checked = true;
     if($("t-condition")) $("t-condition").value = "Patenkinama";
     $("t-state").value = "";
@@ -1961,18 +1962,29 @@ function isProphylaxisContext(diag = "", medTexts = []){
   return /(vakcin|dehelmint|dezinsekc|ektoparazit|nuo\s+erki|nuo\s+utėl|nuo\s+utel|nuo\s+musi|užtrūkin|uztrukin|užtruk|uztruk|ragų\s+šalin|ragu\s+salin|nuragin|kastrac|nagų\s+tvark|nagu\s+tvark|profilakt|ivermektin|ivermectin|doramektin|doramectin|eprinomektin|eprinomectin|deltametrin|deltamethrin|butox|pour[\s-]?on|orbeseal|bovaclox|\bdc\b)/i.test(allLow);
 }
 
-function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment = "", medTexts = [], isGroup = false } = {}){
-  if(isGroup){
-    if(isProphylaxisContext(diag, medTexts)){
-      return { condition: "Kliniškai sveiki", reason: "grupinė profilaktika / parazitų kontrolė" };
-    }
-    return { condition: "Patenkinama", reason: "grupinis gydymas" };
+function isAntimicrobialTextOrCard(card, extraText = ""){
+  if(card && (card.antimicrobial === true || card.isAntimicrobial === true)) return true;
+  if(card && typeof isAntimicrobialCard === "function"){
+    try{ if(isAntimicrobialCard(card)) return true; }catch(_){}
   }
+  const hay = [
+    card?.name || "",
+    card?.activeSubstance || "",
+    card?.leafletData?.active_substances || "",
+    card?.leafletData?.atcvet || "",
+    extraText || ""
+  ].join(" ").toLowerCase();
+  if(/\bqj01\b|\bqj51\b|\bqj54\b/i.test(hay)) return true;
+  return /(amoksicilin|amoxicillin|penicilin|penicillin|ampicilin|kloksacilin|cloxacillin|ceftiofur|cefaleksin|cefalexin|cefquinom|cefkvinom|enrofloksacin|enrofloxacin|marbofloksacin|marbofloxacin|oksitetraciklin|oxytetracycline|doksiciklin|doxycycline|tetraciklin|tilozin|tylosin|tulathromycin|tulatromicin|florfenikol|florfenicol|gentamicin|streptomicin|neomicin|lincomic|linkomicin|sulfadiazin|sulfadimidin|trimetoprim|trimethoprim|antibiotik|antimikrob|bovaclox|naxcel|synulox|trimerazin|albiotic|mastijet|cobactan|draxxin|nuflor|baytril|shotapen|betamox|clamoxyl)/i.test(hay);
+}
 
-  const t = tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC)) ? Number(tempC) : null;
+function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment = "", medTexts = [], hasAntimicrobial = false, isGroup = false } = {}){
+  const t = (!isGroup && tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC))) ? Number(tempC) : null;
   const clinicalLow = `${diag || ""} ${tests || ""} ${comment || ""}`.toLowerCase();
+  const medJoined = Array.isArray(medTexts) ? medTexts.join(" ") : String(medTexts || "");
+  const isAbx = Boolean(hasAntimicrobial) || isAntimicrobialTextOrCard(null, medJoined);
 
-  // 1 (aukščiausias prioritetas): Kritiniai rodikliai -> Sunki
+  // 1 (aukščiausias prioritetas): Kritiniai rodikliai -> Sunki (net jei profilaktika)
   if(t !== null && (t >= 40.5 || t <= 37.5)){
     return { condition: "Sunki", reason: `kritinė temp. ${String(t).replace(".", ",")} °C` };
   }
@@ -1980,21 +1992,51 @@ function suggestAnimalCondition({ tempC = null, diag = "", tests = "", comment =
     return { condition: "Sunki", reason: "kritiniai požymiai" };
   }
 
-  // 2: Karščiavimas / ūmi eiga -> Vidutinė
-  if(t !== null && t >= 39.5 && t < 40.5){
-    return { condition: "Vidutinė", reason: `karščiavimas ${String(t).replace(".", ",")} °C` };
-  }
-  if(/(ūmin|umin|bronchopneumon|pneumon|metrit|endometrit|karščiav|karsciav)/i.test(clinicalLow)){
-    return { condition: "Vidutinė", reason: "ūmi eiga / karščiavimas" };
+  // 2: Karščiavimas / ūmi eiga -> Vidutinė (individualiame režime)
+  if(!isGroup){
+    if(t !== null && t >= 39.5 && t < 40.5){
+      return { condition: "Vidutinė", reason: `karščiavimas ${String(t).replace(".", ",")} °C` };
+    }
+    if(/(ūmin|umin|bronchopneumon|pneumon|metrit|endometrit|karščiav|karsciav)/i.test(clinicalLow)){
+      return { condition: "Vidutinė", reason: "ūmi eiga / karščiavimas" };
+    }
   }
 
-  // 3: Profilaktika ir parazitų kontrolė -> Kliniškai sveikas (išskyrus niežus, demodekozę ir pan.)
+  // 3: Antibiotikų saugiklis — niekada automatiškai neparenka Kliniškai sveikas/sveiki
+  if(isAbx){
+    return { condition: "Patenkinama", reason: "antimikrobinis vaistas (saugiklis)" };
+  }
+
+  // 4: Profilaktika ir parazitų kontrolė (be antibiotikų ir be kritinių požymių)
   if(isProphylaxisContext(diag, medTexts)){
-    return { condition: "Kliniškai sveikas", reason: "profilaktika / parazitų kontrolė" };
+    return {
+      condition: isGroup ? "Kliniškai sveiki" : "Kliniškai sveikas",
+      reason: isGroup ? "grupinė profilaktika / parazitų kontrolė" : "profilaktika / parazitų kontrolė"
+    };
   }
 
-  // 4: Pagal nutylėjimą -> Patenkinama
-  return { condition: "Patenkinama", reason: "" };
+  // 5: Visi kiti atvejai -> Patenkinama
+  return { condition: "Patenkinama", reason: isGroup ? "grupinis gydymas" : "" };
+}
+
+function getRecommendedQuickChips({ diag = "", medTexts = [], isGroup = false } = {}){
+  const diagLow = String(diag || "").toLowerCase();
+  if(/mastit/i.test(diagLow)){
+    return ["Bendras klinikinis tyrimas", "Tešmens palpacija", "CMT testas", "Pieno bakteriologinis tyrimas"];
+  }
+  if(/(metrit|endometrit|placent|veršingum|versingum|kiaušid|kiausid)/i.test(diagLow)){
+    return ["Bendras klinikinis tyrimas", "Rektinis tyrimas", "Ultragarsinis tyrimas (UG)"];
+  }
+  if(/(ketoz|parez|acidoz)/i.test(diagLow)){
+    return ["Bendras klinikinis tyrimas", "Ketoninių kūnų testas", "Kraujo tyrimas"];
+  }
+  if(/(diar|viduriav|kopro|helmint|parazit|kokcid)/i.test(diagLow)){
+    return ["Bendras klinikinis tyrimas", "Išmatų koprologinis tyrimas"];
+  }
+  if(isGroup || isProphylaxisContext(diag, medTexts)){
+    return ["Bendras klinikinis tyrimas"];
+  }
+  return ["Bendras klinikinis tyrimas"];
 }
 
 function suggestPerformedTests({ diag = "", medTexts = [], isGroup = false } = {}){
@@ -2058,28 +2100,46 @@ function composeTreatmentStateText(condition, comment = "", tempC = null){
   return parts.join(", ");
 }
 
-function renderQuickTestChips(){
+let tGroupModeManualOverride = false;
+
+function renderQuickTestChips(recommendedList = [], currentTestsText = ""){
   const box = $("t-tests-chips");
-  if(!box || box.childElementCount > 0) return;
-  for(const label of QUICK_TEST_CHIPS){
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "sec";
-    btn.style.cssText = "padding:2px 7px;font-size:.76rem;border-radius:999px;";
-    btn.textContent = `+ ${label}`;
-    btn.onclick = () => {
-      const inp = $("t-tests");
-      if(!inp) return;
-      inp.value = appendTestChipText(inp.value, label);
-      tTestsManualOverride = true;
-      updateTreatmentConditionAuto();
-    };
-    box.appendChild(btn);
+  if(!box) return;
+  const recSet = new Set((recommendedList || []).map(x => String(x).toLowerCase()));
+  const chosenSet = new Set(String(currentTestsText || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean));
+  if(box.childElementCount === 0){
+    for(const label of QUICK_TEST_CHIPS){
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sec";
+      btn.dataset.chipLabel = label;
+      btn.textContent = `+ ${label}`;
+      btn.onclick = () => {
+        const inp = $("t-tests");
+        if(!inp) return;
+        inp.value = appendTestChipText(inp.value, label);
+        tTestsManualOverride = true;
+        updateTreatmentConditionAuto();
+      };
+      box.appendChild(btn);
+    }
+  }
+  for(const btn of Array.from(box.children || [])){
+    const lbl = btn.dataset?.chipLabel || "";
+    const low = lbl.toLowerCase();
+    const isChosen = chosenSet.has(low);
+    const isRec = recSet.has(low);
+    if(isChosen){
+      btn.style.cssText = "padding:2px 7px;font-size:.76rem;border-radius:999px;background:#dcfce7;border:1px solid #16a34a;color:#166534;font-weight:600;";
+    } else if(isRec){
+      btn.style.cssText = "padding:2px 7px;font-size:.76rem;border-radius:999px;background:#eff6ff;border:1px solid #2563eb;color:#1d4ed8;font-weight:600;";
+    } else {
+      btn.style.cssText = "padding:2px 7px;font-size:.76rem;border-radius:999px;";
+    }
   }
 }
 
 function updateTreatmentConditionAuto(){
-  renderQuickTestChips();
   const isGroup = Array.isArray(tSelectedAnimals) && tSelectedAnimals.length > 1;
 
   // Grupinio režimo juosta, Temp. (°C) paslėpimas ir daugiskaitos parinktys
@@ -2133,11 +2193,13 @@ function updateTreatmentConditionAuto(){
 
   const mDb = loadM();
   const medTexts = [];
+  let hasAntimicrobial = false;
   for(const r of (Array.isArray(tMedRows) ? tMedRows : [])){
     const b = r?.batchId ? mDb.batches?.[r.batchId] : null;
     if(!b) continue;
     medTexts.push(b.name || "");
     const card = b.med_key ? mDb.catalog?.[b.med_key] : null;
+    if(isAntimicrobialTextOrCard(card, b.name || "")) hasAntimicrobial = true;
     if(card){
       if(card.name) medTexts.push(card.name);
       if(card.activeSubstance) medTexts.push(card.activeSubstance);
@@ -2148,6 +2210,16 @@ function updateTreatmentConditionAuto(){
 
   const tempC = isGroup ? null : parseBodyTemperature($("t-temp")?.value, `${$("t-tests")?.value || ""} ${$("t-state")?.value || ""}`);
   const diagVal = $("t-diag")?.value || "";
+
+  // Grupinio režimo numatytasis pasirinkimas: profilaktikai -> vienas bendras, gydymui / tęsimui -> po atskirą įrašą
+  if(isGroup && !tGroupModeManualOverride){
+    const isProph = !tContinueParentId && !hasAntimicrobial && isProphylaxisContext(diagVal, medTexts);
+    if(isProph){
+      if($("t-group-mode-single")) $("t-group-mode-single").checked = true;
+    } else {
+      if($("t-group-mode-split")) $("t-group-mode-split").checked = true;
+    }
+  }
 
   // 8. Sveikatos būklė
   const hintEl = $("t-condition-hint");
@@ -2161,6 +2233,7 @@ function updateTreatmentConditionAuto(){
         tests: $("t-tests")?.value || "",
         comment: $("t-state")?.value || "",
         medTexts,
+        hasAntimicrobial,
         isGroup
       });
       condEl.value = res.condition;
@@ -2168,25 +2241,19 @@ function updateTreatmentConditionAuto(){
     }
   }
 
-  // 9. Tyrimai ir rezultatai
+  // 9. Tyrimai ir rezultatai (v3.0 II etapas: neįrašoma automatiškai, tik paryškinami rekomenduojami Quick Chips)
   const testsEl = $("t-tests");
   const testsHint = $("t-tests-hint");
-  if(testsEl){
-    if(!tTestsManualOverride){
-      const tRes = suggestPerformedTests({ diag: diagVal, medTexts, isGroup });
-      testsEl.value = tRes.text;
-    }
-    if(testsHint){
-      const explicitTemp = isGroup ? null : parseBodyTemperature($("t-temp")?.value, "");
-      if(explicitTemp !== null){
-        testsHint.textContent = `Į žurnalą: ${composePerformedTestsText(testsEl.value, explicitTemp)}`;
-      } else if(tTestsManualOverride){
-        testsHint.textContent = isGroup
-          ? "Redaguota ranka (diagnozės keitimas nebeperrašys)."
-          : "Redaguota ranka (diagnozės keitimas nebeperrašys; temperatūra prisidės automatiškai).";
-      } else {
-        testsHint.textContent = "";
-      }
+  const recChips = getRecommendedQuickChips({ diag: diagVal, medTexts, isGroup });
+  renderQuickTestChips(recChips, testsEl ? testsEl.value : "");
+  if(testsEl && testsHint){
+    const explicitTemp = isGroup ? null : parseBodyTemperature($("t-temp")?.value, "");
+    if(explicitTemp !== null){
+      testsHint.textContent = `Į žurnalą: ${composePerformedTestsText(testsEl.value, explicitTemp)}`;
+    } else if(!norm(testsEl.value)){
+      testsHint.textContent = "Paspausk mėlynai paryškintus rekomenduojamus tyrimus arba įrašyk ranka.";
+    } else {
+      testsHint.textContent = "";
     }
   }
 
@@ -2204,8 +2271,13 @@ function updateTreatmentConditionAuto(){
     outEl.value = oRes.outcome;
     if(outHint) outHint.textContent = oRes.reason ? `Automatiškai: ${oRes.outcome} (${oRes.reason})` : "";
   }
+
+  // Recidyvų istorija ir 60 d. įspėjimas (tik pasirinkus 1 gyvulį)
+  if(typeof renderRelapsePanel === "function") renderRelapsePanel();
 }
 
+if($("t-group-mode-single")) $("t-group-mode-single").onchange = () => { tGroupModeManualOverride = true; };
+if($("t-group-mode-split")) $("t-group-mode-split").onchange = () => { tGroupModeManualOverride = true; };
 if($("t-condition")){
   $("t-condition").onchange = () => {
     tConditionManualOverride = true;
@@ -2233,7 +2305,9 @@ window.vetAnimalCondition = Object.freeze({
   parseBodyTemperature,
   getNormalTemperatureRange,
   isProphylaxisContext,
+  isAntimicrobialTextOrCard,
   suggestAnimalCondition,
+  getRecommendedQuickChips,
   suggestPerformedTests,
   appendTestChipText,
   composePerformedTestsText,
@@ -2647,6 +2721,196 @@ window.vetTreatmentStage1 = Object.freeze({
   cancelTreatmentContinuation,
   renderActiveTreatments
 });
+
+// ===== v3.0 II ETAPAS: Recidyvų istorija (90 d.) ir grandinių grupavimas (60 d. recidyvo įspėjimas) =====
+function extractDiagnosisStems(diag){
+  const stop = new Set(["kairiojo", "dešiniojo", "desiniojo", "priekinio", "užpakalinio", "uzpakalinio", "ketvirčio", "ketvircio", "ūminis", "uminis", "ūmus", "umus", "lėtinis", "letinis", "lengvas", "sunkus", "vidutinis", "subklinikinis", "klinikinis", "galvijų", "galviju", "veršelių", "verseliu", "karvės", "karves", "poapsiveršiavimo"]);
+  const words = String(diag || "")
+    .toLowerCase()
+    .replace(/[^a-ząčęėįšųūž0-9\s]/gi, " ")
+    .split(/\s+/)
+    .map(w => w.trim())
+    .filter(w => w.length >= 4 && !stop.has(w));
+  const stems = new Set();
+  for(const w of words){
+    stems.add(w.length >= 6 ? w.slice(0, 6) : w);
+  }
+  return stems;
+}
+
+function diagnosesMatchForRelapse(diagA, diagB){
+  const a = norm(diagA).toLowerCase();
+  const b = norm(diagB).toLowerCase();
+  if(!a || !b) return false;
+  if(a === b) return true;
+  const stemsA = extractDiagnosisStems(a);
+  const stemsB = extractDiagnosisStems(b);
+  for(const s of stemsA){
+    if(stemsB.has(s)) return true;
+  }
+  return false;
+}
+
+function buildAnimalTreatmentChains(allTreatments, farmId, animalNum){
+  const targetNum = norm(animalNum).toUpperCase();
+  if(!Array.isArray(allTreatments) || !targetNum) return [];
+  const splitFn = typeof splitAnimalNumbers === "function"
+    ? splitAnimalNumbers
+    : (s => String(s || "").split(/[,;\n]+/).map(x => x.trim().toUpperCase()).filter(Boolean));
+  const list = allTreatments.filter(t => {
+    if(!t) return false;
+    if(farmId && t.farm_id && t.farm_id !== farmId) return false;
+    return splitFn(t.animal_num).includes(targetNum);
+  });
+  const byId = new Map(list.map(t => [t.id, t]));
+  const rootOf = t => {
+    let cur = t;
+    const seen = new Set();
+    while(cur && cur.parent_treatment_id && byId.has(cur.parent_treatment_id) && !seen.has(cur.id)){
+      seen.add(cur.id);
+      cur = byId.get(cur.parent_treatment_id);
+    }
+    return cur ? cur.id : t.id;
+  };
+  const groups = new Map();
+  for(const t of list){
+    const rId = rootOf(t);
+    if(!groups.has(rId)) groups.set(rId, []);
+    groups.get(rId).push(t);
+  }
+  const chains = [];
+  for(const [rootId, stages] of groups.entries()){
+    stages.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || (Number(a.seq_no || 0) - Number(b.seq_no || 0)));
+    const first = stages[0];
+    const last = stages[stages.length - 1];
+    const allMeds = [...new Set(stages.flatMap(s => (s.meds || []).map(m => norm(m.name)).filter(Boolean)))];
+    const allMedTexts = stages.flatMap(s => (s.meds || []).map(m => m.name || ""));
+    const hasAbx = isAntimicrobialTextOrCard(null, allMedTexts.join(" "));
+    const isProph = !hasAbx && isProphylaxisContext(first.diag || last.diag || "", allMedTexts);
+    const lastOut = typeof getTreatmentOutcomeForAnimal === "function"
+      ? getTreatmentOutcomeForAnimal(last, targetNum)
+      : norm(last.outcome || "");
+    const isActive = typeof isTreatmentOutcomeOpenForAnimal === "function"
+      ? isTreatmentOutcomeOpenForAnimal(last, targetNum)
+      : isTreatmentActiveStage1(last);
+    chains.push({
+      rootId,
+      stages,
+      startDate: first.date || "",
+      latestDate: last.date || first.date || "",
+      latestSeqNo: last.seq_no || first.seq_no || null,
+      diag: norm(first.diag || last.diag || ""),
+      allMeds,
+      latestOutcome: lastOut || "Gydoma",
+      isActive,
+      isProphylaxis: isProph
+    });
+  }
+  chains.sort((a, b) => String(b.latestDate).localeCompare(String(a.latestDate)) || String(b.startDate).localeCompare(String(a.startDate)));
+  return chains;
+}
+
+function getRecentTreatmentChains(allTreatments, farmId, animalNum, nowMs = Date.now(), windowDays = 90){
+  const chains = buildAnimalTreatmentChains(allTreatments, farmId, animalNum);
+  const cutoffMs = nowMs - windowDays * 86400000;
+  return chains.filter(c => {
+    if(c.isProphylaxis) return false;
+    const dMs = Date.parse((c.latestDate || c.startDate || "") + "T12:00:00Z");
+    if(!Number.isFinite(dMs)) return true;
+    return dMs >= cutoffMs;
+  });
+}
+
+function detectRelapseWarning(chains, newDiag, nowMs = Date.now(), relapseDays = 60){
+  if(!Array.isArray(chains) || !norm(newDiag)) return null;
+  const cutoffMs = nowMs - relapseDays * 86400000;
+  const matching = chains.filter(c => {
+    if(c.isProphylaxis) return false;
+    if(!diagnosesMatchForRelapse(c.diag, newDiag)) return false;
+    const dMs = Date.parse((c.latestDate || c.startDate || "") + "T12:00:00Z");
+    if(Number.isFinite(dMs) && dMs < cutoffMs) return false;
+    return true;
+  });
+  if(!matching.length) return null;
+  const activeMatch = matching.find(c => c.isActive);
+  if(activeMatch){
+    return {
+      type: "active",
+      chain: activeMatch,
+      message: `Šiam gyvuliui šiuo metu jau vyksta aktyvus šios ligos gydymas (pradėtas ${activeMatch.startDate}, Nr. ${activeMatch.latestSeqNo || "?"}, ${activeMatch.diag}). Jei pratęsiate gydymą, naudokite „↻ Tęsti gydymą“.`
+    };
+  }
+  const closedMatch = matching[0];
+  return {
+    type: "relapse",
+    chain: closedMatch,
+    message: `⚠️ Galimas recidyvas: „${closedMatch.diag}“ jau buvo gydyta ir užbaigta (${closedMatch.startDate}${closedMatch.stages.length > 1 ? `, ${closedMatch.stages.length} etapai` : ""}; baigtis: ${closedMatch.latestOutcome}${closedMatch.allMeds.length ? "; vaistai: " + closedMatch.allMeds.join(", ") : ""}).`
+  };
+}
+
+function renderRelapsePanel(){
+  const box = $("t-relapse-box");
+  const warnBox = $("t-relapse-warning");
+  const histBox = $("t-relapse-history");
+  if(!box || !warnBox || !histBox) return;
+  if(!Array.isArray(tSelectedAnimals) || tSelectedAnimals.length !== 1){
+    box.classList.add("hidden");
+    warnBox.textContent = "";
+    histBox.textContent = "";
+    return;
+  }
+  const aDb = loadA();
+  const animal = aDb.animals[tSelectedAnimals[0]];
+  if(!animal){
+    box.classList.add("hidden");
+    return;
+  }
+  const nowMs = Date.now();
+  const allTreats = loadT().treatments || [];
+  const chains = getRecentTreatmentChains(allTreats, animal.farm_id, animal.number, nowMs, 90);
+  const diagVal = $("t-diag")?.value || "";
+  const rel = tContinueParentId ? null : detectRelapseWarning(chains, diagVal, nowMs, 60);
+
+  warnBox.textContent = "";
+  histBox.textContent = "";
+  if(!chains.length && !rel){
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+
+  if(rel){
+    const d = el("div", rel.message);
+    d.style.cssText = rel.type === "relapse"
+      ? "padding:6px 8px;border-radius:5px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-weight:600;margin-bottom:6px;font-size:.83rem;"
+      : "padding:6px 8px;border-radius:5px;background:#eff6ff;border:1px solid #93c5fd;color:#1e40af;margin-bottom:6px;font-size:.83rem;";
+    warnBox.appendChild(d);
+  }
+
+  if(chains.length){
+    const title = el("div", `Paskutinių 90 d. gydymo atvejai (${chains.length}):`);
+    title.style.cssText = "font-weight:600;color:#334155;margin-bottom:4px;";
+    histBox.appendChild(title);
+    for(const c of chains.slice(0, 6)){
+      const line = el("div");
+      line.style.cssText = "padding:3px 0;border-top:1px solid #f1f5f9;";
+      const stagesTxt = c.stages.length > 1 ? ` (${c.stages.length} etapai)` : "";
+      const medsTxt = c.allMeds.length ? ` • Vaistai: ${c.allMeds.join(", ")}` : "";
+      line.textContent = `${c.startDate}${stagesTxt} — ${c.diag || "–"}${medsTxt} • Baigtis: ${c.latestOutcome}`;
+      histBox.appendChild(line);
+    }
+  }
+}
+
+window.vetTreatmentStage2 = Object.freeze({
+  extractDiagnosisStems,
+  diagnosesMatchForRelapse,
+  buildAnimalTreatmentChains,
+  getRecentTreatmentChains,
+  detectRelapseWarning,
+  renderRelapsePanel
+});
+
 
 
 

@@ -763,3 +763,15 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/treatment-stage1.test.cjs (naujas), tests/animal-card.test.cjs, tests/animal-condition.test.cjs: pridėti regresijos testai visai I etapo logikai.
 - Testai: `node --check js/*.js` OK; **47/47** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta. Kitas darbas: II etapas (antibiotikų saugiklis, tyrimai tik paspaudus, grupinis režimas su atskirais įrašais gydymui, 90 d. recidyvų grandinės ir 60 d. recidyvo įspėjimas).
+
+## 2026-12-28 – v3.0 II etapas: antibiotikų saugiklis, pasirenkami tyrimų Quick Chips, grupinio režimo numatytasis skaidymas ir 90 d./60 d. recidyvų grandinės (šaka work/v3-etapas2-automatizavimas-recidyvai-20261228, bazė main 3c78baf)
+- Pakeista:
+  - vetas3.html: po gyvulių sąrašu pridėtas 90 d. gydymų grandinių ir 60 d. recidyvo įspėjimo blokas (`#t-relapse-box`, `#t-relapse-warning`, `#t-relapse-history`); atnaujintas `js/treatments.js?v=20261228-v3e2`.
+  - js/treatments.js:
+    1. Pridėtas antibiotikų saugiklis (`isAntimicrobialTextOrCard`, naudojantis `isAntimicrobialCard` ir antimikrobinių medžiagų sąrašą): kai pasirinktas antimikrobinis vaistas, `suggestAnimalCondition` niekada automatiškai neparenka `Kliniškai sveikas`/`Kliniškai sveiki` (siūlo `Patenkinama`, paliekant galimybę keisti ranka; kritiniai požymiai vis tiek turi 1 prioritetą → `Sunki`).
+    2. 9 skiltis („Tyrimai ir rezultatai“) nebeužpildoma automatiškai — į žurnalą patenka tik aiškiai pažymėti (Quick Chips) arba ranka įrašyti tyrimai; pagal diagnozę mėlynai paryškinami rekomenduojami Quick Chips (`getRecommendedQuickChips`), o jau pasirinkti — žaliai; įvesta temperatūra išsaugant toliau pridedama `(t° X °C)`.
+    3. Grupiniame režime (`≥ 2` gyvuliai) paslepiama temperatūra ir recidyvų blokas; profilaktikai (be antibiotikų ir ne tęsiniui) automatiškai parenkamas vienas bendras įrašas, o gydymui ir grupiniam tęsimui — po atskirą įrašą kiekvienam gyvuliui (kol vartotojas ranka neperjungia).
+    4. Pasirinkus 1 gyvulį rodomos paskutinių 90 d. neprofilaktinės gydymų grandinės (`buildAnimalTreatmentChains`, `getRecentTreatmentChains`: pradinė data, etapai, diagnozė, visi grandinės vaistai, galutinė baigtis) ir `⚠️ Galimas recidyvas` (`detectRelapseWarning`), tik jei nauja diagnozė sutampa su jau užbaigta grandine per 60 d. (aktyviai `Gydoma` grandinei rodoma neutrali nuoroda be recidyvo įspėjimo).
+  - tests/treatment-stage2.test.cjs (naujas), tests/animal-card.test.cjs, tests/animal-condition.test.cjs, tests/treatment-stage1.test.cjs: pridėti regresijos testai visai II etapo logikai.
+- Testai: `node --check js/*.js` OK; **48/48** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
