@@ -104,10 +104,33 @@
     return null;
   }
 
-  function parseCourseDaysNum(daysText) {
-    const s = String(daysText || "");
+  function parseCourseSpec(daysText) {
+    const s = String(daysText || "").trim().toLowerCase();
+    if (!s) return { count: null, mode: "days" };
+    const isDoses = /kart|doz|suleid|injekc|mel[žz]im/.test(s);
     const m = s.match(/(\d+)/);
-    return m ? parsePositive(m[1]) : null;
+    if (m) {
+      const count = parsePositive(m[1]);
+      return { count, mode: isDoses ? "doses" : "days" };
+    }
+    if (/vien[ąa]\s*kart|vienkart/.test(s)) return { count: 1, mode: "doses" };
+    return { count: null, mode: "days" };
+  }
+
+  function parseCourseDaysNum(daysText) {
+    return parseCourseSpec(daysText).count;
+  }
+
+  function inferPerAnimalDose(rule, doseUnit) {
+    const direct = parsePositive(rule?.dose_per_kg);
+    if (direct) return direct;
+    if (doseUnit !== "vnt/gyv") return null;
+    const txt = String(rule?.dose_text || "").toLowerCase();
+    const numM = txt.match(/(\d+(?:[.,]\d+)?)\s*(?:[šs]virk[šs]t|bolius|tabl|vnt|kaps)/);
+    if (numM) return parsePositive(numM[1]);
+    if (/(?:vienas|viena|vieną)\s*(?:[šs]virk[šs]t|bolius|tabl|vnt|kaps)/.test(txt)) return 1;
+    if (/(?:du|dvi)\s*(?:[šs]virk[šs]t|bolius|tabl|vnt|kaps)/.test(txt)) return 2;
+    return null;
   }
 
   function calculateDosage(params) {
@@ -123,6 +146,7 @@
     const outputUnit = (isPerAnimal || isUnitPerKg) ? "vnt." : isGramPerKg ? "g" : "ml";
     const strengthMgPerMl = parsePositive(params?.strengthMgPerMl);
     const courseDays = parsePositive(params?.courseDays);
+    const courseMode = params?.courseMode === "doses" ? "doses" : "days";
     const intervalHours = parsePositive(params?.intervalHours);
     const maxSite = parsePositive(params?.maxVolumePerSiteMl);
     const roundStep = parsePositive(params?.roundStep);
@@ -137,9 +161,11 @@
     const perAnimalSingleDose = roundStep
       ? round2(Math.max(roundStep, Math.round(rawSingle / roundStep) * roundStep))
       : rawSingle;
-    const dosesPerAnimal = courseDays && intervalHours
-      ? Math.max(1, Math.ceil((courseDays * 24) / intervalHours - 1e-9))
-      : 1;
+    const dosesPerAnimal = courseMode === "doses"
+      ? (courseDays ? Math.max(1, Math.round(courseDays)) : 1)
+      : (courseDays && intervalHours
+        ? Math.max(1, Math.ceil((courseDays * 24) / intervalHours - 1e-9))
+        : 1);
     const perAnimalCourseTotal = round2(perAnimalSingleDose * dosesPerAnimal);
     const groupSingleDose = round2(perAnimalSingleDose * animalCount);
     const groupCourseTotal = round2(perAnimalCourseTotal * animalCount);
@@ -154,7 +180,9 @@
         ? `${weightKg} kg × ${dosePerKg} mg/kg ÷ ${strengthMgPerMl} mg/ml = ${perAnimalSingleDose} ml${roundNote}`
         : `${weightKg} kg × ${dosePerKg} ${unitRaw} = ${perAnimalSingleDose} ${outputUnit}${roundNote}`;
     const courseExpr = dosesPerAnimal > 1
-      ? ` × ${dosesPerAnimal} doz. (${courseDays} d., kas ${intervalHours} val.) = ${perAnimalCourseTotal} ${outputUnit}/gyv.`
+      ? (courseMode === "doses"
+        ? ` × ${dosesPerAnimal} kartus${intervalHours ? ` (kas ${intervalHours} val.)` : ""} = ${perAnimalCourseTotal} ${outputUnit}/gyv.`
+        : ` × ${dosesPerAnimal} doz. (${courseDays} d., kas ${intervalHours} val.) = ${perAnimalCourseTotal} ${outputUnit}/gyv.`)
       : "";
     const groupExpr = animalCount > 1
       ? ` × ${animalCount} gyv. = ${groupCourseTotal} ${outputUnit} visai grupei`
@@ -166,6 +194,7 @@
       dosePerKg,
       doseUnit: unitRaw || "ml/kg",
       outputUnit,
+      courseMode,
       strengthMgPerMl,
       perAnimalSingleDose,
       dosesPerAnimal,
@@ -341,8 +370,21 @@
     grid.appendChild(unitLbl);
 
     const { inp: strengthInp } = mkNum("Stiprumas (mg/ml, tik mg/kg)", "pvz. 100", defaultStrength || "");
-    const { inp: daysInp } = mkNum("Kurso trukmė (d.)", "pvz. 3");
+    const { inp: daysInp, sp: daysLblSp } = mkNum("Kurso trukmė", "pvz. 3");
     daysInp.step = "1";
+
+    const courseModeLbl = doc.createElement("label");
+    courseModeLbl.style.margin = "0";
+    const cmSp = doc.createElement("span");
+    cmSp.textContent = "Kurso vnt.";
+    courseModeLbl.appendChild(cmSp);
+    const courseModeSel = doc.createElement("select");
+    [["days", "paros"], ["doses", "kartai (dozės)"]].forEach(([v, t]) => {
+      const o = doc.createElement("option"); o.value = v; o.textContent = t; courseModeSel.appendChild(o);
+    });
+    courseModeLbl.appendChild(courseModeSel);
+    grid.appendChild(courseModeLbl);
+
     const { inp: intervalInp } = mkNum("Tarpas (val.)", "pvz. 24");
     const { inp: maxSiteInp } = mkNum("Maks. į 1 vietą (ml)", "neprivaloma");
 
@@ -395,13 +437,16 @@
 
     const fillFromRule = (r) => {
       if (!r) return;
-      doseInp.value = r.dose_per_kg ?? "";
-      unitSel.value = inferDoseUnit(r, batchUnit);
+      const inferredUnit = inferDoseUnit(r, batchUnit);
+      unitSel.value = inferredUnit;
+      const inferredDose = inferPerAnimalDose(r, inferredUnit);
+      doseInp.value = inferredDose ?? "";
       if (r.strength_mg_per_ml) strengthInp.value = r.strength_mg_per_ml;
-      const d = parseCourseDaysNum(r.duration_days);
-      daysInp.value = d || "";
+      const spec = parseCourseSpec(r.duration_days);
+      courseModeSel.value = spec.mode;
+      daysInp.value = spec.count || "";
       const iv = parseFrequencyHours(r.frequency);
-      intervalInp.value = iv || (d ? 24 : "");
+      intervalInp.value = iv || (spec.count && spec.count > 1 ? 24 : "");
       maxSiteInp.value = r.max_volume_per_site_ml ?? "";
     };
 
@@ -412,6 +457,7 @@
       weightInp.placeholder = isPerAnimal ? "nebūtina" : "pvz. 600";
       doseLblSp.textContent = isPerAnimal ? "Kiekis 1 gyvūnui (vnt.)" : "Dozė 1 kg svorio";
       doseInp.placeholder = isPerAnimal ? "pvz. 1 arba 4" : "pvz. 0.05";
+      daysLblSp.textContent = courseModeSel.value === "doses" ? "Kartų (dozių) sk." : "Kurso trukmė (d.)";
       lastCalc = calculateDosage({
         weightKg: weightInp.value,
         animalCount: countInp.value,
@@ -419,6 +465,7 @@
         doseUnit: unitSel.value,
         strengthMgPerMl: strengthInp.value,
         courseDays: daysInp.value,
+        courseMode: courseModeSel.value,
         intervalHours: intervalInp.value,
         maxVolumePerSiteMl: maxSiteInp.value,
         roundStep: roundSel.value
@@ -485,6 +532,7 @@
     if (selRule) fillFromRule(selRule);
     [weightInp, countInp, doseInp, strengthInp, daysInp, intervalInp, maxSiteInp].forEach((el) => { el.oninput = recalc; });
     unitSel.onchange = recalc;
+    courseModeSel.onchange = recalc;
     roundSel.onchange = recalc;
     recalc();
 
@@ -503,6 +551,7 @@
         dose: doseDesc,
         route: selRule?.route || "",
         courseDays: isSingle ? "" : (daysInp.value ? String(daysInp.value) : ""),
+        courseMode: isSingle ? "days" : courseModeSel.value,
         intervalHours: isSingle ? "" : (intervalInp.value ? String(intervalInp.value) : "")
       });
     };
@@ -520,7 +569,9 @@
     getCardDosingRules,
     getMatchingDosingRules,
     inferDoseUnit,
+    inferPerAnimalDose,
     parseCourseDaysNum,
+    parseCourseSpec,
     parseFrequencyHours,
     parseStrengthMgPerMl,
     renderDosageCalculatorPanel

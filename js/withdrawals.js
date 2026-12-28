@@ -25,11 +25,11 @@ function isoToLocalDateTime(value){
   return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function plannedLastDoseAt(firstDoseAt, courseDays, intervalHours){
+function plannedLastDoseAt(firstDoseAt, courseDays, intervalHours, courseMode = "days"){
   const start = new Date(firstDoseAt);
   const days = Number(courseDays), interval = Number(intervalHours);
   if(Number.isNaN(start.valueOf()) || !Number.isSafeInteger(days) || days < 1 || !Number.isFinite(interval) || interval <= 0) return "";
-  const doseCount = Math.ceil((days * 24) / interval - 1e-9);
+  const doseCount = courseMode === "doses" ? days : Math.ceil((days * 24) / interval - 1e-9);
   const lastDoseTime=start.getTime()+(doseCount-1)*interval*60*60*1000;
   if(!Number.isSafeInteger(doseCount)||!Number.isFinite(lastDoseTime)||Math.abs(lastDoseTime)>8640000000000000) return "";
   return new Date(lastDoseTime).toISOString();

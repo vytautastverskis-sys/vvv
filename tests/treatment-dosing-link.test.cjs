@@ -214,4 +214,65 @@ const api = ctx.vetDosageCalculator;
   assert.equal(rowRule.qty, "42");
 }
 
+// 9. Doses mode ('iš viso 3 kartus', kas 12 val.) for intramammary syringes + plannedLastDoseAt + journal 'kartus'
+{
+  const spec = api.parseCourseSpec("iš viso 3 kartus");
+  assert.equal(spec.count, 3);
+  assert.equal(spec.mode, "doses");
+
+  const rule = {
+    species: "Galvijas",
+    route: "Intramaminis vartojimas",
+    dose_text: "10 ml (vienas švirkštas) į kiekvieną pažeistą tešmens ketvirtį",
+    frequency: "kas 12 val. tuoj po kiekvieno kito melžimo",
+    duration_days: "iš viso 3 kartus"
+  };
+  const unit = api.inferDoseUnit(rule, "vnt");
+  assert.equal(unit, "vnt/gyv");
+  const dose = api.inferPerAnimalDose(rule, unit);
+  assert.equal(dose, 1);
+
+  const calc = api.calculateDosage({
+    weightKg: "",
+    animalCount: 1,
+    dosePerKg: dose,
+    doseUnit: unit,
+    courseDays: spec.count,
+    courseMode: spec.mode,
+    intervalHours: api.parseFrequencyHours(rule.frequency)
+  });
+  assert.ok(calc);
+  assert.equal(calc.dosesPerAnimal, 3, "3 kartai, o ne 6");
+  assert.equal(calc.groupCourseTotal, 3);
+  assert.equal(calc.outputUnit, "vnt.");
+
+  // plannedLastDoseAt: 3 kartai kas 12 val. = +24 val.
+  const wCode = fs.readFileSync(path.join(ROOT, "js", "withdrawals.js"), "utf8");
+  const mLast = wCode.match(/function plannedLastDoseAt\([\s\S]*?\n\}/);
+  assert.ok(mLast);
+  const wCtx = vm.createContext({});
+  vm.runInContext(mLast[0], wCtx);
+  const lastIso = wCtx.plannedLastDoseAt("2026-12-28T08:00:00.000Z", 3, 12, "doses");
+  assert.equal(lastIso, "2026-12-29T08:00:00.000Z", "3 kartai kas 12 val. baigiasi po 24 val.");
+
+  // Journal wording: '3 kartus, kas 12 val.'
+  const tCode = fs.readFileSync(path.join(ROOT, "js", "treatments.js"), "utf8");
+  const mStrip = tCode.match(/function stripAnimalWeightForPrint\([\s\S]*?\n\}/);
+  const mFmt = tCode.match(/function formatTreatmentMeds\([\s\S]*?\n\}/);
+  const tCtx = vm.createContext({ fmtQ: (v) => String(v) });
+  vm.runInContext(mStrip[0] + "\n" + mFmt[0], tCtx);
+  const txt = tCtx.formatTreatmentMeds([{
+    name: "MASTITVET, intramaminė suspensija",
+    serial: "S1",
+    route: "Intramaminis vartojimas",
+    dose: "1 vnt. per kartą",
+    courseDays: 3,
+    courseMode: "doses",
+    intervalHours: 12,
+    qty: 3,
+    unit: "vnt"
+  }], { omitWeight: true });
+  assert.ok(txt.includes("1 vnt. per kartą, 3 kartus, kas 12 val. (iš viso 3 vnt)"), "gauta: " + txt);
+}
+
 console.log("PASS treatment-dosing-link");

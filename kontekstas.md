@@ -698,3 +698,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - vetas3.html: atnaujinti ?v=20261228-islaukos9.
   - tests/treatment-dosing-link.test.cjs: atnaujinti testai 0/1 kurso trukmei.
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.
+
+## 2026-12-28 – Kurso vienetas „kartai (dozės)“ ir automatinis numatytas dozės/kiekio užpildymas gydyme (šaka work/kartai-ir-numatytas-dozavimas-20261228, bazė main 0f7f732)
+- Pakeista:
+  - js/dosage-calculator.js: pridėti parseCourseSpec (atpažįsta „iš viso 3 kartus“ -> 3 doses vietoj 3 dienų), inferPerAnimalDose (pvz., „vienas švirkštas“ -> 1 vnt./gyv.), courseMode ('days' | 'doses') palaikymas calculateDosage ir UI pasirinkimas „paros / kartai (dozės)“.
+  - js/withdrawals.js: plannedLastDoseAt palaiko courseMode='doses' (pvz., 3 kartai kas 12 val. = +24 val.).
+  - js/treatments.js: šalia kurso trukmės pridėtas pasirinkimas „paros / kartai“; gydymo žurnale rašoma „3 kartus, kas 12 val.“ vietoj „d.“; kai rūšiai yra 1 aiški taisyklė ir žinomas svoris arba vnt./gyv. (ir nėra draudimo), automatiškai paskaičiuojamas ir užpildomas numatytas kiekis, dozė ir kursas (gydytojas peržiūri ir gali pataisyti; sandėlis keičiamas tik patvirtinus).
+  - vetas3.html: atnaujinti ?v=20261228-islaukos10.
+  - tests/treatment-dosing-link.test.cjs: pridėtas 9 testas intramaminės suspensijos atvejui (3 kartai kas 12 val.).
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.
