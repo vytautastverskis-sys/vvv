@@ -228,8 +228,8 @@ const outcomes = ctx.window.vetTreatmentOutcomes;
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="animal-card-section"'));
   assert.ok(html.includes('id="animal-outcome-review"'));
-  assert.ok(html.includes('js/animals.js?v=20261228-group1'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-group1'));
+  assert.ok(html.includes('js/animals.js?v=20261228-v3e1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-v3e1'));
 }
 
 console.log("OK animal-card");

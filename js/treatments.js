@@ -1210,7 +1210,13 @@ $("t-to-review").onclick = () => {
     ),
     diag,
     withhold: norm($("t-withhold").value),
-    outcome: norm($("t-outcome").value),
+    outcome: norm($("t-outcome").value) || "Gydoma",
+    outcome_date: (norm($("t-outcome").value) && norm($("t-outcome").value) !== "Gydoma") ? date : null,
+    parent_treatment_id: tContinueParentId || null,
+    ...(tContinueTargetAnimalNum ? { continueTargetAnimalNum: tContinueTargetAnimalNum } : {}),
+    idempotency_key: `tr_${uid()}`,
+    ...computeTreatmentCourseMeta(medItems, firstDoseAt),
+    ...computeTreatmentWithdrawalSummary(medItems, firstDoseAt),
     vet: norm($("t-vet").value),
     meds: medItems,
     ...(splitTargets && splitTargets.length > 1 ? { splitTargets } : {})
@@ -1222,10 +1228,13 @@ $("t-to-review").onclick = () => {
   const splitNote = tDraft.splitTargets
     ? `<br><b>Režimas:</b> Po atskirą įrašą kiekvienam gyvuliui (${tDraft.splitTargets.length} įrašai: Nr. ${tDraft.seq_no}–${tDraft.seq_no + tDraft.splitTargets.length - 1}; bendras vaistų kiekis bus padalintas po lygiai).`
     : "";
+  const contNote = tDraft.parent_treatment_id
+    ? `<br><b>Tęsinys:</b> Susietas su ankstesniu etapu (išsaugojus ankstesnis etapas taps „Gydymas tęsiamas“).`
+    : "";
   p.innerHTML = `<b>Ūkio gydymų žurnalo Nr.:</b> ${tDraft.seq_no}${tDraft.splitTargets ? "–" + (tDraft.seq_no + tDraft.splitTargets.length - 1) : ""} (${year} m.) &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
     <b>Laikytojas:</b> ${esc(tDraft.holder_info)}<br>
-    <b>Būklė:</b> ${esc(tDraft.state || "–")} &nbsp;|&nbsp; <b>Tyrimai:</b> ${esc(tDraft.tests || "–")}<br>
-    <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}${splitNote}`;
+    <b>Būklė:</b> ${esc(tDraft.state || "–")} &nbsp;|&nbsp; <b>Tyrimai:</b> ${esc(tDraft.tests || "–")} &nbsp;|&nbsp; <b>Baigtis:</b> ${esc(tDraft.outcome || "Gydoma")}<br>
+    <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}${splitNote}${contNote}`;
   sumBox.appendChild(p);
 
   if(tDraft.meds.length){
@@ -1254,7 +1263,10 @@ $("t-to-review").onclick = () => {
     msg(chkBox, "warn", "Gydymas be vaistų nurašymo iš sandėlio.");
   }
 
-  $("t-commit").textContent = tDraft.meds.length ? "Patvirtinti gydymą ir nurašyti" : "Patvirtinti gydymą";
+  $("t-commit").disabled = false;
+  $("t-commit").textContent = tDraft.parent_treatment_id
+    ? "Išsaugoti tęsinį"
+    : (tDraft.meds.length ? "Patvirtinti gydymą ir nurašyti" : "Patvirtinti gydymą");
   $("t-review-card").classList.remove("hidden");
   $("t-review-card").scrollIntoView({ behavior: "smooth" });
 };
@@ -1264,8 +1276,16 @@ $("t-cancel").onclick = () => { tDraft = null; $("t-review-card").classList.add(
 $("t-commit").onclick = () => {
   if(tCommitBusy || !tDraft) return;
   tCommitBusy = true;
+  const commitBtn = $("t-commit");
+  const prevBtnText = commitBtn ? commitBtn.textContent : "";
+  if(commitBtn){ commitBtn.disabled = true; commitBtn.textContent = "Saugoma..."; }
   try{
     const tDb = loadT(), mDb = loadM(), now = new Date().toISOString();
+    const contCheck = commitContinuationCheck(tDb, tDraft);
+    if(!contCheck.ok){
+      alert(contCheck.error);
+      return;
+    }
     const tid = uid();
     const nDb = loadN();
     const ov = window.vetOpenedVials;
@@ -1435,12 +1455,28 @@ $("t-commit").onclick = () => {
         animal_num: recAnimalNum,
         species_sex: recSpeciesSex,
         age: recAge,
-        meds: recMeds
+        meds: recMeds,
+        idempotency_key: k === 0 ? tDraft.idempotency_key : `${tDraft.idempotency_key}_${k}`
       };
       delete rec.splitTargets;
-      markedOngoing += markPriorRecentOpenTreatmentsAsOngoing(tDb.treatments, rec, 7);
+      delete rec.continueTargetAnimalNum;
       tDb.treatments.push(rec);
       createdRecords.push(rec);
+    }
+
+    // Atominis tėvinio etapo statuso pakeitimas į „Gydymas tęsiamas“ tame pačiame persistMany
+    if(contCheck.parent){
+      const pRec = contCheck.parent;
+      const pNums = typeof splitAnimalNumbers === "function" ? splitAnimalNumbers(pRec.animal_num) : [norm(pRec.animal_num)];
+      if(pNums.length > 1 && tDraft.continueTargetAnimalNum){
+        if(!pRec.animalOutcomes || typeof pRec.animalOutcomes !== "object") pRec.animalOutcomes = {};
+        pRec.animalOutcomes[norm(tDraft.continueTargetAnimalNum).toUpperCase()] = "Gydymas tęsiamas";
+        if(typeof summarizeGroupOutcomes === "function") pRec.outcome = summarizeGroupOutcomes(pRec);
+      } else {
+        pRec.outcome = "Gydymas tęsiamas";
+        pRec.outcome_date = tDraft.date || null;
+      }
+      pRec.outcome_updated_at = now;
     }
 
     try{
@@ -1453,9 +1489,14 @@ $("t-commit").onclick = () => {
     const firstSeq = createdRecords[0]?.seq_no;
     const lastSeq = createdRecords[createdRecords.length - 1]?.seq_no;
     const hasPendingNarc = createdRecords.some(r => r.meds.some(m => m.narcoticStatus === "pending"));
+    const wasContinuation = Boolean(contCheck.parent);
     tDraft = null;
     tMedRows = [];
     tSelectedAnimals = [];
+    tContinueParentId = null;
+    tContinueTargetAnimalNum = null;
+    tOutcomeManualOverride = false;
+    updateContinueBannerUI();
     $("t-review-card").classList.add("hidden");
     $("t-animal-num").value = "";
     $("t-species-sex").value = "";
@@ -1471,10 +1512,10 @@ $("t-commit").onclick = () => {
     $("t-tests").value = "";
     $("t-diag").value = "";
     $("t-withhold").value = "";
-    $("t-outcome").value = "";
+    $("t-outcome").value = "Gydoma";
     if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
     renderTreatMedRows();
-    const ongoingNote = markedOngoing > 0 ? " Ankstesnis atviras gyvulio gydymas pažymėtas kaip „Gydoma“." : "";
+    const contMsg = wasContinuation ? " Ankstesnis etapas pažymėtas kaip „Gydymas tęsiamas“." : "";
     const baseMsg = createdRecords.length > 1
       ? (hasPendingNarc
           ? `Sukurti ${createdRecords.length} atskiri gydymo įrašai (Nr. ${firstSeq}–${lastSeq}). Narkotinių vaistų kiekiai rezervuoti; kiti vaistai nurašyti.`
@@ -1482,7 +1523,7 @@ $("t-commit").onclick = () => {
       : (hasPendingNarc
           ? `Gydymo įrašas Nr. ${firstSeq} išsaugotas. Narkotinių vaistų kiekis rezervuotas ir laukia atskiro patvirtinimo; kiti vaistai nurašyti.`
           : `Gydymo įrašas Nr. ${firstSeq} išsaugotas, o vaistai nurašyti iš likučių.`);
-    msg($("t-msgs"), "ok", baseMsg + ongoingNote);
+    msg($("t-msgs"), "ok", baseMsg + contMsg);
     renderM();
     renderT();
     renderN();
@@ -1492,6 +1533,7 @@ $("t-commit").onclick = () => {
     }
   } finally {
     tCommitBusy = false;
+    if(commitBtn){ commitBtn.disabled = false; commitBtn.textContent = prevBtnText; }
   }
 };
 
@@ -1674,6 +1716,7 @@ function getFilteredTreatments(){
 
 function renderT(){
   renderActiveWithholds();
+  if(typeof renderActiveTreatments === "function") renderActiveTreatments();
   const rows = getFilteredTreatments();
   $("tcount").textContent = rows.length ? `(${rows.length})` : "";
   $("tempty").classList.toggle("hidden", rows.length > 0);
@@ -2146,6 +2189,21 @@ function updateTreatmentConditionAuto(){
       }
     }
   }
+
+  // 13. Pradinė ligos baigtis (Gydoma vs Atlikta)
+  const outEl = $("t-outcome");
+  const outHint = $("t-outcome-hint");
+  if(outEl && !tOutcomeManualOverride && typeof suggestInitialOutcome === "function"){
+    const doses = computeTreatmentCourseMeta(tMedRows, "").planned_doses_count;
+    const oRes = suggestInitialOutcome({
+      diag: diagVal,
+      medTexts,
+      plannedDosesCount: doses,
+      isContinuation: Boolean(tContinueParentId)
+    });
+    outEl.value = oRes.outcome;
+    if(outHint) outHint.textContent = oRes.reason ? `Automatiškai: ${oRes.outcome} (${oRes.reason})` : "";
+  }
 }
 
 if($("t-condition")){
@@ -2181,6 +2239,415 @@ window.vetAnimalCondition = Object.freeze({
   composePerformedTestsText,
   composeTreatmentStateText
 });
+
+// ===== v3.0 I ETAPAS: Aktyvūs gydymai, grandininiai tęsiniai, atskiros pieno/mėsos išlaukos ir idempotentiškumas =====
+let tContinueParentId = null;
+let tContinueTargetAnimalNum = null;
+let tOutcomeManualOverride = false;
+
+function computeTreatmentCourseMeta(meds, fallbackFirstDoseAt = ""){
+  const list = Array.isArray(meds) ? meds : [];
+  let maxDoses = 1;
+  let latestIso = fallbackFirstDoseAt || null;
+  let latestMs = latestIso ? Date.parse(latestIso) : NaN;
+  for(const m of list){
+    if(!m) continue;
+    let dCount = 1;
+    if(typeof calcTreatmentDosesCount === "function"){
+      dCount = calcTreatmentDosesCount(m.courseDays, m.intervalHours, m.courseMode || "days");
+    } else {
+      const cd = Number(m.courseDays);
+      if(Number.isFinite(cd) && cd > 1) dCount = Math.round(cd);
+    }
+    if(dCount > maxDoses) maxDoses = dCount;
+    const endIso = m.plannedLastDoseAt || m.firstDoseAt || fallbackFirstDoseAt || "";
+    const endMs = Date.parse(endIso);
+    if(Number.isFinite(endMs) && (!Number.isFinite(latestMs) || endMs > latestMs)){
+      latestMs = endMs;
+      latestIso = endIso;
+    }
+  }
+  return {
+    planned_doses_count: maxDoses,
+    course_end_at: Number.isFinite(latestMs) ? latestIso : (fallbackFirstDoseAt || null)
+  };
+}
+
+function classifyWithdrawalProductKind(product){
+  const p = String(product || "").toLowerCase();
+  if(/pien|milk/.test(p)) return "milk";
+  if(/mės|mes|meat|subprod|skerden|audin/.test(p)) return "meat";
+  return "general";
+}
+
+function computeWithdrawalEndIsoExact(baseIso, rule){
+  if(!baseIso || !rule) return null;
+  if(typeof withdrawalEndAt === "function"){
+    const res = withdrawalEndAt(baseIso, rule);
+    if(res) return res;
+  }
+  const dur = Number(rule.duration);
+  const baseMs = Date.parse(baseIso);
+  if(!Number.isFinite(dur) || dur < 0 || !Number.isFinite(baseMs)) return null;
+  const addMs = (rule.unit === "hours" ? dur : dur * 24) * 3600000;
+  return new Date(baseMs + addMs).toISOString();
+}
+
+function computeTreatmentWithdrawalSummary(meds, fallbackFirstDoseAt = ""){
+  const list = Array.isArray(meds) ? meds : [];
+  let milkUntil = null, milkUntilMs = NaN;
+  let meatUntil = null, meatUntilMs = NaN;
+  let milkKnown = false, milkUnknown = false, milkProhibited = false;
+  let meatKnown = false, meatUnknown = false, meatProhibited = false;
+
+  for(const m of list){
+    if(!m) continue;
+    const baseIso = m.plannedLastDoseAt || m.firstDoseAt || fallbackFirstDoseAt || "";
+    const rules = Array.isArray(m.withdrawalRulesSnapshot) ? m.withdrawalRulesSnapshot : [];
+    if(!rules.length || m.withdrawalStatus === "unknown"){
+      if(!rules.length){
+        milkUnknown = true;
+        meatUnknown = true;
+      }
+    }
+    for(const r of rules){
+      if(!r) continue;
+      const kind = classifyWithdrawalProductKind(r.product);
+      const isProh = r.registryStatus === "prohibited" || r.prohibited === true;
+      const hasDur = r.duration !== null && r.duration !== undefined && String(r.duration).trim() !== "" && Number.isFinite(Number(r.duration));
+      const isUnk = r.registryStatus === "unknown" || (!isProh && !hasDur);
+
+      const applyTo = kind === "general" ? ["milk", "meat"] : [kind];
+      for(const target of applyTo){
+        if(isProh){
+          if(target === "milk") milkProhibited = true;
+          else meatProhibited = true;
+        } else if(isUnk){
+          if(target === "milk") milkUnknown = true;
+          else meatUnknown = true;
+        } else {
+          const endIso = computeWithdrawalEndIsoExact(baseIso, r);
+          const endMs = endIso ? Date.parse(endIso) : NaN;
+          if(target === "milk"){
+            milkKnown = true;
+            if(Number.isFinite(endMs) && (!Number.isFinite(milkUntilMs) || endMs > milkUntilMs)){
+              milkUntilMs = endMs;
+              milkUntil = endIso;
+            }
+          } else {
+            meatKnown = true;
+            if(Number.isFinite(endMs) && (!Number.isFinite(meatUntilMs) || endMs > meatUntilMs)){
+              meatUntilMs = endMs;
+              meatUntil = endIso;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const milkStatus = milkProhibited ? "prohibited_lactating" : (milkUnknown ? "unknown" : (milkKnown ? "known" : "none"));
+  const meatStatus = meatProhibited ? "prohibited" : (meatUnknown ? "unknown" : (meatKnown ? "known" : "none"));
+  return {
+    milk_withdrawal_until: milkUntil,
+    milk_withdrawal_status: milkStatus,
+    meat_withdrawal_until: meatUntil,
+    meat_withdrawal_status: meatStatus
+  };
+}
+
+function aggregateChainWithdrawals(treatments){
+  const list = Array.isArray(treatments) ? treatments : [];
+  let milkUntil = null, milkMs = NaN, milkUnknown = false, milkProhibited = false, milkKnown = false;
+  let meatUntil = null, meatMs = NaN, meatUnknown = false, meatProhibited = false, meatKnown = false;
+
+  for(const t of list){
+    if(!t) continue;
+    const hasSaved = Boolean(t.milk_withdrawal_status || t.meat_withdrawal_status);
+    const w = hasSaved
+      ? {
+          milk_withdrawal_until: t.milk_withdrawal_until || null,
+          milk_withdrawal_status: t.milk_withdrawal_status || "none",
+          meat_withdrawal_until: t.meat_withdrawal_until || null,
+          meat_withdrawal_status: t.meat_withdrawal_status || "none"
+        }
+      : computeTreatmentWithdrawalSummary(t.meds, t.firstDoseAt || (t.date ? t.date + "T12:00:00" : ""));
+
+    if(w.milk_withdrawal_status === "prohibited_lactating") milkProhibited = true;
+    if(w.milk_withdrawal_status === "unknown") milkUnknown = true;
+    if(w.milk_withdrawal_until){
+      milkKnown = true;
+      const ms = Date.parse(w.milk_withdrawal_until);
+      if(Number.isFinite(ms) && (!Number.isFinite(milkMs) || ms > milkMs)){
+        milkMs = ms;
+        milkUntil = w.milk_withdrawal_until;
+      }
+    }
+
+    if(w.meat_withdrawal_status === "prohibited") meatProhibited = true;
+    if(w.meat_withdrawal_status === "unknown") meatUnknown = true;
+    if(w.meat_withdrawal_until){
+      meatKnown = true;
+      const ms = Date.parse(w.meat_withdrawal_until);
+      if(Number.isFinite(ms) && (!Number.isFinite(meatMs) || ms > meatMs)){
+        meatMs = ms;
+        meatUntil = w.meat_withdrawal_until;
+      }
+    }
+  }
+
+  return {
+    milk: {
+      until: milkUntil,
+      status: milkProhibited ? "prohibited_lactating" : (milkUnknown ? "unknown" : (milkKnown ? "known" : "none")),
+      hasUnknown: milkUnknown,
+      hasProhibited: milkProhibited
+    },
+    meat: {
+      until: meatUntil,
+      status: meatProhibited ? "prohibited" : (meatUnknown ? "unknown" : (meatKnown ? "known" : "none")),
+      hasUnknown: meatUnknown,
+      hasProhibited: meatProhibited
+    }
+  };
+}
+
+function fmtShortIsoDateTime(iso){
+  if(!iso) return "";
+  const d = new Date(iso);
+  if(Number.isNaN(d.getTime())) return String(iso).slice(0, 16).replace("T", " ");
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatChainWithdrawalSummary(agg, nowMs = Date.now()){
+  if(!agg) return "–";
+  const fmtOne = (label, item, prohMsg, unkMsg) => {
+    const parts = [];
+    if(item.until){
+      const ms = Date.parse(item.until);
+      const expired = Number.isFinite(ms) && ms <= nowMs;
+      parts.push(`${label}: iki ${fmtShortIsoDateTime(item.until)}${expired ? " (pasibaigė)" : ""}`);
+    }
+    if(item.hasProhibited) parts.push(prohMsg);
+    if(item.hasUnknown) parts.push(unkMsg);
+    return parts.join(" + ");
+  };
+  const m1 = fmtOne("Pienas", agg.milk, "🚫 Draudžiama melžiamoms karvėms", "⚠️ Pieno išlauka nežinoma");
+  const m2 = fmtOne("Mėsa", agg.meat, "🚫 Draudžiama maistiniams gyvūnams", "⚠️ Mėsos išlauka nežinoma");
+  return [m1, m2].filter(Boolean).join(" | ") || "–";
+}
+
+function suggestInitialOutcome({ diag = "", medTexts = [], plannedDosesCount = 1, isContinuation = false } = {}){
+  if(isContinuation) return { outcome: "Gydoma", reason: "tęsiamas gydymas" };
+  if(Number(plannedDosesCount) > 1) return { outcome: "Gydoma", reason: "kelių dozių kursas" };
+  if(isProphylaxisContext(diag, medTexts)) return { outcome: "Atlikta", reason: "vienkartinė profilaktinė procedūra" };
+  return { outcome: "Gydoma", reason: "ligos gydymas" };
+}
+
+function isTreatmentActiveStage1(t){
+  if(!t) return false;
+  const o = norm(t.outcome || "").toLowerCase();
+  if(!o) return true; // seni įrašai be baigties
+  if(/^gydymas\s+t[ęe]siam/.test(o)) return false;
+  if(/^gydom/.test(o)) return true;
+  return false;
+}
+
+function needsOutcomeEvaluation(t, nowMs = Date.now()){
+  if(!isTreatmentActiveStage1(t)) return false;
+  if(!t.course_end_at) return false;
+  const endMs = Date.parse(t.course_end_at);
+  return Number.isFinite(endMs) && nowMs > endMs;
+}
+
+function commitContinuationCheck(tDb, draft){
+  const list = Array.isArray(tDb?.treatments) ? tDb.treatments : [];
+  if(draft?.idempotency_key && list.some(x => x && x.idempotency_key === draft.idempotency_key)){
+    return { ok: false, duplicate: true, error: "Šis gydymo įrašas jau išsaugotas (dubliavimas sustabdytas)." };
+  }
+  if(draft?.parent_treatment_id){
+    const parent = list.find(x => x && x.id === draft.parent_treatment_id);
+    if(!parent){
+      return { ok: false, error: "Nerastas ankstesnis gydymo etapas. Tęsinys neišsaugotas." };
+    }
+    const targetNum = draft.continueTargetAnimalNum ? norm(draft.continueTargetAnimalNum).toUpperCase() : "";
+    const parentOpen = targetNum && typeof isTreatmentOutcomeOpenForAnimal === "function"
+      ? isTreatmentOutcomeOpenForAnimal(parent, targetNum)
+      : isTreatmentActiveStage1(parent);
+    if(!parentOpen){
+      return { ok: false, error: "Ankstesnis gydymo etapas jau nebėra aktyvus („Gydoma“), todėl tęsinio išsaugoti negalima." };
+    }
+    return { ok: true, parent };
+  }
+  return { ok: true, parent: null };
+}
+
+function updateContinueBannerUI(){
+  const box = $("t-continue-banner");
+  const txt = $("t-continue-banner-text");
+  if(!box || !txt) return;
+  if(!tContinueParentId){
+    box.classList.add("hidden");
+    txt.textContent = "";
+    return;
+  }
+  const parent = (loadT().treatments || []).find(x => x && x.id === tContinueParentId);
+  if(!parent){
+    tContinueParentId = null;
+    tContinueTargetAnimalNum = null;
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const who = tContinueTargetAnimalNum || parent.animal_num || "–";
+  txt.textContent = `↻ Tęsiamas gydymas: Nr. ${parent.seq_no || "?"} (${parent.date || ""}, ${who}, ${parent.diag || "–"}). Išsaugojus šį tęsinį, ankstesnis etapas taps „Gydymas tęsiamas“.`;
+}
+
+function cancelTreatmentContinuation(){
+  tContinueParentId = null;
+  tContinueTargetAnimalNum = null;
+  updateContinueBannerUI();
+  updateTreatmentConditionAuto();
+}
+
+function startTreatmentContinuation(parentId, targetAnimalNum = ""){
+  const parent = (loadT().treatments || []).find(x => x && x.id === parentId);
+  if(!parent || !isTreatmentActiveStage1(parent)){
+    alert("Šis gydymo įrašas jau nebėra aktyvus („Gydoma“).");
+    return;
+  }
+  tContinueParentId = parent.id;
+  tContinueTargetAnimalNum = targetAnimalNum ? norm(targetAnimalNum).toUpperCase() : null;
+  if(typeof switchTab === "function") switchTab("treat");
+  if($("t-farm") && parent.farm_id){
+    $("t-farm").value = parent.farm_id;
+    if(typeof syncTreatForm === "function") syncTreatForm();
+  }
+  const nums = tContinueTargetAnimalNum
+    ? [tContinueTargetAnimalNum]
+    : (typeof splitAnimalNumbers === "function" ? splitAnimalNumbers(parent.animal_num) : [norm(parent.animal_num)]);
+  const aDb = loadA();
+  const keys = nums.map(n => `${parent.farm_id}::${n}`).filter(k => aDb.animals && aDb.animals[k]);
+  if(keys.length){
+    tSelectedAnimals = keys;
+    applySelectedAnimalsToForm();
+    renderMultiAnimalPicker();
+  } else {
+    $("t-animal-num").value = tContinueTargetAnimalNum || parent.animal_num || "";
+    $("t-species-sex").value = parent.species_sex || "";
+    $("t-withhold-species").value = parent.withdrawalSpecies || "";
+    $("t-age").value = parent.age || "";
+  }
+  if($("t-diag")) $("t-diag").value = parent.diag || "";
+  if($("t-outcome")) $("t-outcome").value = "Gydoma";
+  tOutcomeManualOverride = false;
+  updateContinueBannerUI();
+  updateTreatmentConditionAuto();
+  $("t-new-card")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+}
+
+function renderActiveTreatments(){
+  const tbl = $("t-active-table");
+  const emp = $("t-active-empty");
+  const cnt = $("t-active-count");
+  if(!tbl || !emp) return;
+  const tDb = loadT();
+  const mode = $("tview-mode")?.value || "farm";
+  const fId = $("tview-farm")?.value || "";
+  const active = (tDb.treatments || [])
+    .filter(t => {
+      if(!isTreatmentActiveStage1(t)) return false;
+      if(mode === "farm" && fId && t.farm_id !== fId) return false;
+      return true;
+    })
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (Number(b.seq_no || 0) - Number(a.seq_no || 0)));
+
+  if(cnt) cnt.textContent = active.length ? `(${active.length})` : "";
+  emp.classList.toggle("hidden", active.length > 0);
+  tbl.classList.toggle("hidden", !active.length);
+  if(!active.length){
+    tbl.textContent = "";
+    return;
+  }
+
+  const nowMs = Date.now();
+  tbl.textContent = "";
+  const thead = el("thead"), hr = el("tr");
+  ["Data / Nr.", "Gyvulys", "Diagnozė", "Vaistai", "Išlaukos (pienas / mėsa)", "Būsena", "Veiksmai"].forEach(h => hr.appendChild(el("th", h)));
+  thead.appendChild(hr); tbl.appendChild(thead);
+  const tb = el("tbody");
+
+  for(const t of active){
+    const tr = el("tr");
+    const stageTag = t.parent_treatment_id ? " (tęsinys)" : "";
+    tr.appendChild(el("td", `${t.date || ""} • Nr. ${t.seq_no || "?"}${stageTag}`));
+    tr.appendChild(el("td", t.animal_num || "–"));
+    tr.appendChild(el("td", t.diag || "–"));
+    tr.appendChild(el("td", formatTreatmentMeds(t.meds, { omitWeight: true })));
+
+    const chainAgg = aggregateChainWithdrawals([t]);
+    tr.appendChild(el("td", formatChainWithdrawalSummary(chainAgg, nowMs)));
+
+    const tdStatus = el("td");
+    tdStatus.appendChild(el("div", t.outcome || "Gydoma"));
+    if(needsOutcomeEvaluation(t, nowMs)){
+      const badge = el("div", "⏳ Reikia įvertinti baigtį");
+      badge.style.cssText = "display:inline-block;margin-top:3px;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.74rem;font-weight:600;";
+      tdStatus.appendChild(badge);
+    }
+    tr.appendChild(tdStatus);
+
+    const tdAct = el("td");
+    const bar = el("div");
+    bar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;";
+    const isProc = isProphylaxisContext(t.diag, (t.meds || []).map(m => m.name || ""));
+    const doneLabel = isProc ? "Atlikta" : "Pasveiko";
+    const btnDone = document.createElement("button");
+    btnDone.type = "button";
+    btnDone.style.cssText = "padding:3px 8px;font-size:.78rem;";
+    btnDone.textContent = `✓ ${doneLabel}`;
+    btnDone.onclick = () => {
+      if(typeof setTreatmentOutcomeById === "function") setTreatmentOutcomeById(t.id, doneLabel);
+    };
+    const btnCont = document.createElement("button");
+    btnCont.type = "button";
+    btnCont.className = "sec";
+    btnCont.style.cssText = "padding:3px 8px;font-size:.78rem;";
+    btnCont.textContent = "↻ Tęsti gydymą";
+    btnCont.onclick = () => startTreatmentContinuation(t.id);
+    bar.appendChild(btnDone);
+    bar.appendChild(btnCont);
+    tdAct.appendChild(bar);
+    tr.appendChild(tdAct);
+    tb.appendChild(tr);
+  }
+  tbl.appendChild(tb);
+}
+
+if($("t-continue-cancel")) $("t-continue-cancel").onclick = cancelTreatmentContinuation;
+if($("t-outcome")){
+  $("t-outcome").addEventListener("change", () => {
+    tOutcomeManualOverride = true;
+    const h = $("t-outcome-hint");
+    if(h) h.textContent = "Pasirinkta ranka.";
+  });
+}
+
+window.vetTreatmentStage1 = Object.freeze({
+  computeTreatmentCourseMeta,
+  computeTreatmentWithdrawalSummary,
+  aggregateChainWithdrawals,
+  formatChainWithdrawalSummary,
+  suggestInitialOutcome,
+  isTreatmentActiveStage1,
+  needsOutcomeEvaluation,
+  commitContinuationCheck,
+  startTreatmentContinuation,
+  cancelTreatmentContinuation,
+  renderActiveTreatments
+});
+
 
 
 

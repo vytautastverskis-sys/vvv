@@ -1,0 +1,164 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const ROOT = path.join(__dirname, "..");
+
+function loadStage1() {
+  const code = fs.readFileSync(path.join(ROOT, "js", "treatments.js"), "utf8");
+  const condStart = code.indexOf("// ===== Automatinis „8. Sveikatos būklė“");
+  assert.ok(condStart > 0);
+  const slice = code.slice(condStart);
+  const ctx = vm.createContext({
+    console,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+    RegExp,
+    Math,
+    norm: (v) => String(v ?? "").trim(),
+    $: () => null,
+    loadA: () => ({ animals: {} }),
+    loadM: () => ({ batches: {}, catalog: {} }),
+    loadT: () => ({ treatments: [] }),
+    tSelectedAnimals: [],
+    tMedRows: [],
+    ageMonths: () => "",
+    window: {}
+  });
+  ctx.window = ctx;
+  vm.runInContext(slice, ctx, { filename: "js/treatments.js#stage1" });
+  return ctx.window.vetTreatmentStage1;
+}
+
+const s1 = loadStage1();
+
+// 1. Course meta with multiple meds (different course lengths)
+{
+  const meta = s1.computeTreatmentCourseMeta([
+    { courseDays: 1, intervalHours: "", plannedLastDoseAt: "2026-12-28T08:00:00.000Z" },
+    { courseDays: 3, intervalHours: 24, plannedLastDoseAt: "2026-12-30T08:00:00.000Z" }
+  ], "2026-12-28T08:00:00.000Z");
+  assert.equal(meta.planned_doses_count, 3);
+  assert.equal(meta.course_end_at, "2026-12-30T08:00:00.000Z");
+}
+
+// 2. Separate milk/meat withdrawal calculation with exact hours and prohibition
+{
+  const w = s1.computeTreatmentWithdrawalSummary([
+    {
+      plannedLastDoseAt: "2026-12-28T08:00:00.000Z",
+      withdrawalRulesSnapshot: [
+        { product: "Pienas", duration: 72, unit: "hours", registryStatus: "known" },
+        { product: "Mėsa", duration: 10, unit: "days", registryStatus: "known" }
+      ]
+    }
+  ], "2026-12-28T08:00:00.000Z");
+  assert.equal(w.milk_withdrawal_status, "known");
+  assert.equal(w.milk_withdrawal_until, "2026-12-31T08:00:00.000Z", "tiksliai +72 val.");
+  assert.equal(w.meat_withdrawal_status, "known");
+  assert.equal(w.meat_withdrawal_until, "2027-01-07T08:00:00.000Z", "tiksliai +10 parų");
+
+  // Prohibited lactating + prohibited meat
+  const wp = s1.computeTreatmentWithdrawalSummary([
+    {
+      plannedLastDoseAt: "2026-12-28T08:00:00.000Z",
+      withdrawalRulesSnapshot: [
+        { product: "Pienas", registryStatus: "prohibited" },
+        { product: "Mėsa", registryStatus: "prohibited" }
+      ]
+    }
+  ]);
+  assert.equal(wp.milk_withdrawal_status, "prohibited_lactating");
+  assert.equal(wp.meat_withdrawal_status, "prohibited");
+}
+
+// 3. Chain withdrawal aggregation: MAX date preserved alongside unresolved unknown / prohibited_lactating
+{
+  const stage1 = {
+    id: "t1",
+    milk_withdrawal_until: "2026-12-31T08:00:00.000Z",
+    milk_withdrawal_status: "known",
+    meat_withdrawal_until: "2027-01-05T08:00:00.000Z",
+    meat_withdrawal_status: "known"
+  };
+  const stage2 = {
+    id: "t2",
+    parent_treatment_id: "t1",
+    milk_withdrawal_until: null,
+    milk_withdrawal_status: "unknown",
+    meat_withdrawal_until: "2027-01-10T08:00:00.000Z",
+    meat_withdrawal_status: "known"
+  };
+  const agg = s1.aggregateChainWithdrawals([stage1, stage2]);
+  assert.equal(agg.milk.until, "2026-12-31T08:00:00.000Z", "vėliausia žinoma pieno data išsaugoma");
+  assert.equal(agg.milk.hasUnknown, true, "neišspręsta unknown būsena išlieka");
+  assert.equal(agg.meat.until, "2027-01-10T08:00:00.000Z", "imama MAX mėsos data");
+  assert.equal(agg.meat.hasUnknown, false);
+
+  const text = s1.formatChainWithdrawalSummary(agg, Date.parse("2026-12-29T12:00:00.000Z"));
+  assert.ok(text.includes("2026-12-31"), "data rodoma");
+  assert.ok(text.includes("⚠️ Pieno išlauka nežinoma"), "įspėjimas rodomas kartu su data");
+}
+
+// 4. Initial outcome auto-suggestion: Atlikta only for single-dose prophylaxis, Gydoma for multi-dose/disease/continuation
+{
+  assert.equal(s1.suggestInitialOutcome({ diag: "Vakcinacija", plannedDosesCount: 1 }).outcome, "Atlikta");
+  assert.equal(s1.suggestInitialOutcome({ diag: "Nagų tvarkymas", plannedDosesCount: 1 }).outcome, "Atlikta");
+  assert.equal(s1.suggestInitialOutcome({ diag: "Dehelmintizacija", plannedDosesCount: 3 }).outcome, "Gydoma");
+  assert.equal(s1.suggestInitialOutcome({ diag: "Mastitas", plannedDosesCount: 1 }).outcome, "Gydoma");
+  assert.equal(s1.suggestInitialOutcome({ diag: "Vakcinacija", plannedDosesCount: 1, isContinuation: true }).outcome, "Gydoma");
+}
+
+// 5. Active treatment filter & needsOutcomeEvaluation (⏳)
+{
+  const nowMs = Date.parse("2026-12-28T12:00:00.000Z");
+  assert.equal(s1.isTreatmentActiveStage1({ outcome: "Gydoma" }), true);
+  assert.equal(s1.isTreatmentActiveStage1({ outcome: "" }), true, "seni įrašai be baigties lieka aktyvūs");
+  assert.equal(s1.isTreatmentActiveStage1({ outcome: "Gydymas tęsiamas" }), false);
+  assert.equal(s1.isTreatmentActiveStage1({ outcome: "Pasveiko" }), false);
+  assert.equal(s1.isTreatmentActiveStage1({ outcome: "Atlikta" }), false);
+
+  assert.equal(s1.needsOutcomeEvaluation({ outcome: "Gydoma", course_end_at: "2026-12-28T08:00:00.000Z" }, nowMs), true);
+  assert.equal(s1.needsOutcomeEvaluation({ outcome: "Gydoma", course_end_at: "2026-12-29T08:00:00.000Z" }, nowMs), false);
+  assert.equal(s1.needsOutcomeEvaluation({ outcome: "Gydoma", course_end_at: null }, nowMs), false);
+}
+
+// 6. Idempotency key & continuation parent validation
+{
+  const tDb = {
+    treatments: [
+      { id: "p1", outcome: "Gydoma", idempotency_key: "key_1" },
+      { id: "p2", outcome: "Pasveiko", idempotency_key: "key_2" }
+    ]
+  };
+  // Duplicate idempotency_key rejected
+  const dup = s1.commitContinuationCheck(tDb, { idempotency_key: "key_1" });
+  assert.equal(dup.ok, false);
+  assert.equal(dup.duplicate, true);
+
+  // Valid continuation of active parent
+  const okCont = s1.commitContinuationCheck(tDb, { idempotency_key: "key_new", parent_treatment_id: "p1" });
+  assert.equal(okCont.ok, true);
+  assert.equal(okCont.parent.id, "p1");
+
+  // Continuation of already-closed parent rejected
+  const badCont = s1.commitContinuationCheck(tDb, { idempotency_key: "key_new2", parent_treatment_id: "p2" });
+  assert.equal(badCont.ok, false);
+}
+
+// 7. vetas3.html Stage 1 UI wiring
+{
+  const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
+  assert.ok(html.includes('id="t-active-card"'));
+  assert.ok(html.includes('id="t-active-table"'));
+  assert.ok(html.includes('id="t-continue-banner"'));
+  assert.ok(html.includes('<select id="t-outcome">'));
+  assert.ok(html.includes('js/animals.js?v=20261228-v3e1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-v3e1'));
+}
+
+console.log("OK treatment-stage1");

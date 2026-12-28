@@ -473,8 +473,18 @@
       <div class="tw"><table id="t-withhold-table"></table></div>
       <p class="mut" id="t-withhold-empty">Aktyvių išlaukų įrašų nėra.</p>
     </section>
+    <section class="card" id="t-active-card">
+      <h2>Aktyvūs gydymai <span class="mut" id="t-active-count"></span></h2>
+      <p class="mut" style="margin-top:0">Čia rodomi nebaigti gydymai („Gydoma“). Pasibaigus numatytam kursui rodoma žyma <b>⏳ Reikia įvertinti baigtį</b>. Galite užbaigti įrašą arba pradėti susietą tęsinį.</p>
+      <div class="tw"><table id="t-active-table"></table></div>
+      <p class="mut" id="t-active-empty">Aktyvių gydymų šiuo metu nėra.</p>
+    </section>
     <section class="card" id="t-new-card">
       <h2>1. Naujas gydymo įrašas (VMVT B1-457 1 priedas)</h2>
+      <div id="t-continue-banner" class="hidden" style="margin-bottom:10px;padding:8px 10px;border:1px solid #f59e0b;border-radius:6px;background:#fffbeb;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div id="t-continue-banner-text" style="font-size:.86rem;"></div>
+        <button type="button" class="sec" id="t-continue-cancel" style="padding:3px 9px;font-size:.8rem;">Atšaukti tęsinį</button>
+      </div>
       <p class="mut" style="margin-top:0">Įrašas atsiras ūkio gydymų žurnale (ir tavo bendrame veterinaro žurnale, jei naudojai savo vaistus). Įprasti vaistai nurašomi patvirtinus gydymą; narkotiniai vaistai rezervuojami ir atskirai patvirtinami skirtuke „Narkotiniai“.</p>
       <div class="kv">
         <label><span>1. Ūkis / Laikytojas *</span><select id="t-farm"></select></label>
@@ -566,7 +576,16 @@
         </div>
         <label><span>10. Diagnozė *</span><input type="text" id="t-diag" placeholder="pvz. Kairiojo užpakalinio ketvirčio mastitas"></label>
         <label><span>12. Išlauka / papildoma pastaba</span><input type="text" id="t-withhold" placeholder="Papildoma pastaba (išlauka apskaičiuojama iš kortelės)"></label>
-        <label><span>13. Ligos baigtis</span><input type="text" id="t-outcome" placeholder="pvz. Gydoma / Pasveiko"></label>
+        <label><span>13. Ligos baigtis (pradinė būsena)</span>
+          <select id="t-outcome">
+            <option value="Gydoma">Gydoma (aktyvus įrašas)</option>
+            <option value="Atlikta">Atlikta (užbaigta vienkartinė procedūra)</option>
+            <option value="Pasveiko">Pasveiko</option>
+            <option value="Nugaišo">Nugaišo</option>
+            <option value="Išvežtas į skerdyklą">Išvežtas į skerdyklą</option>
+          </select>
+          <div id="t-outcome-hint" class="mut" style="font-size:.78rem;margin-top:2px;"></div>
+        </label>
         <label><span>14. Veterinarijos gydytojo vardas, pavardė</span><input type="text" id="t-vet"></label>
       </div>
       <h3>11. Panaudoti vaistai (pasirink iš šio ūkio arba Mano veterinaro sandėlio)</h3>
@@ -884,7 +903,7 @@
 <div id="print-sheet"></div>
 
 <script src="js/app-core.js?v=20261227-vvais1"></script>
-<script src="js/animals.js?v=20261228-group1"></script>
+<script src="js/animals.js?v=20261228-v3e1"></script>
 <script src="js/paraiskos.js?v=20261227-autofill1"></script>
 <script src="js/invoices.js?v=20261227-paraiska-status1"></script>
 <script src="js/preparation-documents.js"></script>
@@ -899,7 +918,7 @@
 <script src="js/registry-reconcile.js?v=20261227-save1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
-<script src="js/treatments.js?v=20261228-group1"></script>
+<script src="js/treatments.js?v=20261228-v3e1"></script>
 <script src="js/settings-backup.js?v=20261227-arch1"></script>
 <script src="js/narcotics.js?v=20261227-v1099-1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>

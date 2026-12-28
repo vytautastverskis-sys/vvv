@@ -60,6 +60,7 @@ function splitAnimalNumbers(raw){
 
 function isTreatmentOutcomeOpen(t){
   const o = norm(t?.outcome || "").toLowerCase();
+  if(/^gydymas\s+t[ęe]siam/.test(o)) return false;
   return !o || /^gydom/.test(o);
 }
 
@@ -79,6 +80,7 @@ function getTreatmentOutcomeForAnimal(t, animalNum){
 
 function isTreatmentOutcomeOpenForAnimal(t, animalNum){
   const o = getTreatmentOutcomeForAnimal(t, animalNum).toLowerCase();
+  if(/^gydymas\s+t[ęe]siam/.test(o)) return false;
   return !o || /^gydom/.test(o);
 }
 
@@ -181,6 +183,7 @@ function setTreatmentOutcomeById(treatmentId, newOutcome){
   const tr = (tDb.treatments || []).find(x => x && x.id === treatmentId);
   if(!tr) return false;
   const val = norm(newOutcome);
+  const nowIso = new Date().toISOString();
   const nums = splitAnimalNumbers(tr.animal_num);
   if(nums.length > 1 && tr.animalOutcomes && typeof tr.animalOutcomes === "object"){
     for(const n of nums){
@@ -190,7 +193,8 @@ function setTreatmentOutcomeById(treatmentId, newOutcome){
   } else {
     tr.outcome = val;
   }
-  tr.outcome_updated_at = new Date().toISOString();
+  tr.outcome_date = (tr.outcome && !/^gydom/i.test(tr.outcome)) ? nowIso.slice(0, 10) : null;
+  tr.outcome_updated_at = nowIso;
   persist(STORE_T, tDb);
   if(typeof renderT === "function") renderT();
   renderA();
@@ -208,6 +212,7 @@ function setTreatmentAnimalOutcome(treatmentId, animalNums, newOutcome){
     .map(n => norm(n).toUpperCase())
     .filter(Boolean);
   const val = norm(newOutcome);
+  const nowIso = new Date().toISOString();
   if(allNums.length > 1 && targetNums.length){
     if(!tr.animalOutcomes || typeof tr.animalOutcomes !== "object") tr.animalOutcomes = {};
     for(const n of targetNums) tr.animalOutcomes[n] = val;
@@ -215,7 +220,8 @@ function setTreatmentAnimalOutcome(treatmentId, animalNums, newOutcome){
   } else {
     tr.outcome = val;
   }
-  tr.outcome_updated_at = new Date().toISOString();
+  tr.outcome_date = (tr.outcome && !/^gydom/i.test(tr.outcome)) ? nowIso.slice(0, 10) : null;
+  tr.outcome_updated_at = nowIso;
   persist(STORE_T, tDb);
   if(typeof renderT === "function") renderT();
   renderA();
@@ -322,19 +328,20 @@ function renderAnimalCard(animalKey){
   const history = treatmentsForAnimal(allTreats, animal);
   $("animal-card-treat-count").textContent = history.length ? `(${history.length})` : "";
 
-  // Active withdrawals banner
+  // Active withdrawals banner (pienui ir mėsai atskirai: MAX data + neišspręstos būsenos)
   const wBox = $("animal-card-active-withhold");
   wBox.textContent = "";
-  const activeLines = [];
   const nowMs = Date.now();
-  for(const t of history){
-    if(!isTreatmentWithdrawalFinished(t, nowMs)){
-      const wTxt = typeof formatTreatmentWithhold === "function" ? formatTreatmentWithhold(t) : (t.withhold || "išlauka galioja");
-      activeLines.push(`${t.date || ""} (Nr. ${t.seq_no || "?"}): ${wTxt}`);
+  const activeWhTreats = history.filter(t => !isTreatmentWithdrawalFinished(t, nowMs));
+  if(activeWhTreats.length){
+    const s1 = window.vetTreatmentStage1;
+    if(s1 && typeof s1.aggregateChainWithdrawals === "function"){
+      const agg = s1.aggregateChainWithdrawals(activeWhTreats);
+      msg(wBox, "warn", `Aktyvios išlaukos (${activeWhTreats.length} įr.): ${s1.formatChainWithdrawalSummary(agg, nowMs)}`);
+    } else {
+      const activeLines = activeWhTreats.map(t => `${t.date || ""} (Nr. ${t.seq_no || "?"}): ${typeof formatTreatmentWithhold === "function" ? formatTreatmentWithhold(t) : (t.withhold || "išlauka galioja")}`);
+      msg(wBox, "warn", `Aktyvios / nepasibaigusios išlaukos: ${activeLines.join(" | ")}`);
     }
-  }
-  if(activeLines.length){
-    msg(wBox, "warn", `Aktyvios / nepasibaigusios išlaukos: ${activeLines.join(" | ")}`);
   } else if(history.length){
     msg(wBox, "ok", "Šiuo metu aktyvių (nepasibaigusių) išlaukų nėra.");
   }
@@ -353,7 +360,7 @@ function renderAnimalCard(animalKey){
   for(const t of history){
     const tr = el("tr");
     tr.appendChild(el("td", t.date || ""));
-    tr.appendChild(el("td", t.seq_no ? String(t.seq_no) : "–"));
+    tr.appendChild(el("td", (t.seq_no ? String(t.seq_no) : "–") + (t.parent_treatment_id ? " ↻" : "")));
     tr.appendChild(el("td", [t.diag, t.state].filter(Boolean).join(" • ") || "–"));
     const medsTxt = typeof formatTreatmentMeds === "function" ? formatTreatmentMeds(t.meds, { omitWeight: true }) : "–";
     tr.appendChild(el("td", medsTxt));
@@ -377,6 +384,13 @@ function renderAnimalCard(animalKey){
         b.onclick = () => setTreatmentAnimalOutcome(t.id, [animal.number], lbl);
         btnRow.appendChild(b);
       });
+      if(window.vetTreatmentStage1?.startTreatmentContinuation){
+        const bCont = el("button", "↻ Tęsti", "sec");
+        bCont.type = "button";
+        bCont.style.cssText = "padding:2px 6px;font-size:.74rem;";
+        bCont.onclick = () => window.vetTreatmentStage1.startTreatmentContinuation(t.id, animal.number);
+        btnRow.appendChild(bCont);
+      }
       tdOut.appendChild(btnRow);
     }
     tr.appendChild(tdOut);
