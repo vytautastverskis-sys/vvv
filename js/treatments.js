@@ -410,7 +410,7 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
   });
 
   if(needsCowMilkWithdrawalWarning(norm($("t-species-sex")?.value), rules)){
-    const cowWarn=el("div","Dėmesio (karvei): šiam vaistui nenurodyta išlauka pienui — patikrink, ar jis nėra skirtas tik prieauglui arba draudžiamas melžiamoms karvėms.");
+    const cowWarn=el("div","Dėmesio (pieniniam gyvūnui): šiam vaistui nenurodyta išlauka pienui — patikrink, ar jis nėra skirtas tik prieauglui arba draudžiamas melžiamiems gyvūnams.");
     cowWarn.style.cssText="background:#fefce8;border:1px solid #f59e0b;color:#92400e;border-radius:5px;padding:6px 8px;font-size:.82rem;font-weight:600;margin:6px 0 2px;";
     box.appendChild(cowWarn);
   }
@@ -426,7 +426,9 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
 }
 
 function needsCowMilkWithdrawalWarning(speciesSexText, rules){
-  if(!/karv/i.test(String(speciesSexText || ""))) return false;
+  const s = String(speciesSexText || "").toLowerCase();
+  if(!/(?:karv|o[žz]k|av[iy]|ėriaved|kumel)/i.test(s)) return false;
+  if(/(?:buli|ver[šs]|tely[čc]|o[žz]y|o[žz]iuk|avin|ėriuk|er[žz]il|kumeliuk|kastrat)/i.test(s) && !/karv|ėriaved|kumel(?:ė|e)\b/i.test(s)) return false;
   if(!Array.isArray(rules) || !rules.length) return false;
   return !rules.some(r => /pien|milk/i.test(String(r?.production || "")));
 }

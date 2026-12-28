@@ -664,3 +664,7 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/ai-replaces-local-draft.test.cjs: pridėtas 5 testas.
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
 - Nepatikrinta: tikras DI skaitymas su PDF, CI. Į main nesujungta.
+
+## 2026-12-28 – Pieno išlaukos trūkumo įspėjimas praplėstas visiems pieniniams gyvūnams (šaka work/pieniniai-gyvunai-ispejimas-20261228, bazė main 245cb0b)
+- Pakeista: js/treatments.js (needsCowMilkWithdrawalWarning dabar apima karvę, ožką, avį/ėriavedę ir kumelę, išskyrus patinus ir prieauglį), vetas3.html (?v=20261228-islaukos5), tests/treatment-dosing-link.test.cjs (pridėti ožkos, avies, kumelės, avino ir ožiuko testai).
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.

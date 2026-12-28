@@ -144,9 +144,14 @@ const api = ctx.vetDosageCalculator;
   const fn = tCtx.needsCowMilkWithdrawalWarning;
 
   assert.equal(fn("Galvijas, Karvė", [{ production: "Mėsa", duration: "15" }]), true, "karvei be pieno eilutės turi įspėti");
+  assert.equal(fn("Ožka", [{ production: "Mėsa", duration: "15" }]), true, "ožkai be pieno eilutės turi įspėti");
+  assert.equal(fn("Avis, Ėriavedė", [{ production: "Mėsa", duration: "15" }]), true, "aviai/ėriavedei be pieno eilutės turi įspėti");
+  assert.equal(fn("Arklys, Kumelė", [{ production: "Mėsa", duration: "15" }]), true, "kumelei be pieno eilutės turi įspėti");
   assert.equal(fn("Galvijai, Karvė (2 gyv.)", [{ production: "Mėsa", duration: "15" }, { production: "Pienas", duration: "3" }]), false, "kai yra pieno eilutė – neįspėja");
   assert.equal(fn("Galvijas, Buliukas", [{ production: "Mėsa", duration: "15" }]), false, "buliukui neįspėja");
   assert.equal(fn("Galvijas, Telyčaitė", [{ production: "Mėsa", duration: "15" }]), false, "telyčaitei neįspėja");
+  assert.equal(fn("Avis, Avinas", [{ production: "Mėsa", duration: "15" }]), false, "avinui neįspėja");
+  assert.equal(fn("Ožka, Ožiukas", [{ production: "Mėsa", duration: "15" }]), false, "ožiukui neįspėja");
   assert.equal(fn("Galvijas, Karvė", []), false, "tuščiam sąrašui neįspėja (jau rodoma kita žinutė)");
 }
 
