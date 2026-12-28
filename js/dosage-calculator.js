@@ -469,10 +469,9 @@
       if (!lastCalc || typeof onApply !== "function") return;
       const outU = lastCalc.outputUnit || "ml";
       const qty = onlySingle ? lastCalc.groupSingleDose : lastCalc.groupCourseTotal;
-      const weightTxt = lastCalc.weightKg ? `, ~${lastCalc.weightKg} kg` : "";
       const doseDesc = lastCalc.animalCount > 1
-        ? `${lastCalc.perAnimalSingleDose} ${outU}/gyv. (${lastCalc.animalCount} gyv.${weightTxt})`
-        : `${lastCalc.perAnimalSingleDose} ${outU}${lastCalc.weightKg ? ` (${lastCalc.weightKg} kg)` : ""}`;
+        ? `${lastCalc.perAnimalSingleDose} ${outU}/gyv. (${lastCalc.animalCount} gyv.)`
+        : `${lastCalc.perAnimalSingleDose} ${outU}`;
       onApply({
         qty: String(round3(qty)),
         dose: doseDesc,

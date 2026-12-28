@@ -1232,7 +1232,15 @@ $("t-commit").onclick = () => {
   }
 };
 
-function formatTreatmentMeds(meds){
+function stripAnimalWeightForPrint(doseText){
+  return String(doseText || "")
+    .replace(/,\s*~?\d+(?:[.,]\d+)?\s*kg\b/gi, "")
+    .replace(/\s*\(\s*~?\d+(?:[.,]\d+)?\s*kg\s*\)/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function formatTreatmentMeds(meds, options = {}){
   if(!meds || !meds.length) return "–";
   return meds.map(m => {
     const status = m.narcoticStatus === "pending"
@@ -1249,7 +1257,8 @@ function formatTreatmentMeds(meds){
       ? `${m.courseDays} d., kas ${m.intervalHours||"?"} val.`
       : (m.course||"");
     const routePart = m.route ? `, ${m.route}` : "";
-    const detailParts = [m.dose, course].filter(Boolean).join(", ");
+    const dosePart = options && options.omitWeight ? stripAnimalWeightForPrint(m.dose) : m.dose;
+    const detailParts = [dosePart, course].filter(Boolean).join(", ");
     const totalPart = detailParts
       ? ` – ${detailParts} (iš viso ${fmtQ(m.qty)} ${m.unit})`
       : ` – ${fmtQ(m.qty)} ${m.unit}`;
@@ -1429,7 +1438,7 @@ $("tprint").onclick = () => {
       <td>${esc(t.state || "")}</td>
       <td>${esc(t.tests || "")}</td>
       <td>${esc(t.diag || "")}</td>
-      <td>${esc(formatTreatmentMeds(t.meds))}</td>
+      <td>${esc(formatTreatmentMeds(t.meds, { omitWeight: true }))}</td>
       <td>${esc(formatTreatmentWithhold(t))}</td>
       <td>${esc(t.outcome || "")}</td>
       <td>${esc(t.vet || "")}</td>
