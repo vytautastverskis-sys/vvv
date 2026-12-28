@@ -690,3 +690,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - vetas3.html: atnaujintas js/treatments.js?v=20261228-islaukos8.
   - tests/treatment-dosing-link.test.cjs: pridėtas 8 testas visoms kryptims ir apsaugai.
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.
+
+## 2026-12-28 – Vienkartinė dozė (kurso trukmė 0 arba 1): be valandų, užsibaigia „vieną kartą“ (šaka work/vienkartine-doze-be-valandu-20261228, bazė main 8b5b28c)
+- Pakeista:
+  - js/dosage-calculator.js: perkeliant vienkartinę dozę (kurso trukmė 0, 1 arba tuščia) nebeperkeliamos valandos, rašoma „vieną kartą“.
+  - js/treatments.js: kurso trukmė leidžia 0 arba 1 (išvalo tarpą valandomis, atnaujina aprašą į „vieną kartą“), gydymo žurnale ir suvestinėje neberašomos valandos nei „1 d.“.
+  - vetas3.html: atnaujinti ?v=20261228-islaukos9.
+  - tests/treatment-dosing-link.test.cjs: atnaujinti testai 0/1 kurso trukmei.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.

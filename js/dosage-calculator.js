@@ -492,15 +492,18 @@
       if (!lastCalc || typeof onApply !== "function") return;
       const outU = lastCalc.outputUnit || "ml";
       const qty = onlySingle ? lastCalc.groupSingleDose : lastCalc.groupCourseTotal;
+      const daysNum = Number(String(daysInp.value || "").replace(",", "."));
+      const isSingle = onlySingle || !(Number.isFinite(daysNum) && daysNum > 1) || lastCalc.dosesPerAnimal <= 1;
+      const freqWord = isSingle ? "vieną kartą" : "per kartą";
       const doseDesc = lastCalc.animalCount > 1
-        ? `${lastCalc.perAnimalSingleDose} ${outU}/gyv. per kartą (${lastCalc.animalCount} gyv.)`
-        : `${lastCalc.perAnimalSingleDose} ${outU} per kartą`;
+        ? `${lastCalc.perAnimalSingleDose} ${outU}/gyv. ${freqWord} (${lastCalc.animalCount} gyv.)`
+        : `${lastCalc.perAnimalSingleDose} ${outU} ${freqWord}`;
       onApply({
         qty: String(round3(qty)),
         dose: doseDesc,
         route: selRule?.route || "",
-        courseDays: daysInp.value ? String(daysInp.value) : "",
-        intervalHours: intervalInp.value ? String(intervalInp.value) : ""
+        courseDays: isSingle ? "" : (daysInp.value ? String(daysInp.value) : ""),
+        intervalHours: isSingle ? "" : (intervalInp.value ? String(intervalInp.value) : "")
       });
     };
 

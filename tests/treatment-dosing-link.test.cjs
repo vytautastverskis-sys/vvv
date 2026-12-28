@@ -126,12 +126,13 @@ const api = ctx.vetDosageCalculator;
     route: "",
     dose: "20 ml",
     courseDays: 1,
-    intervalHours: "",
+    intervalHours: "24",
     qty: 20,
     unit: "ml"
   }], { omitWeight: true });
-  assert.ok(!s2.includes("kas ? val."), "neturi būti kas ? val., gauta: " + s2);
-  assert.ok(s2.includes("1 d."), "turi būti 1 d., gauta: " + s2);
+  assert.ok(!s2.includes("val."), "vienkartinei dozei (1 d.) neturi būti valandų, gauta: " + s2);
+  assert.ok(!s2.includes("1 d."), "vienkartinei dozei neturi būti 1 d., gauta: " + s2);
+  assert.ok(s2.includes("20 ml vieną kartą"), "turi baigtis '20 ml vieną kartą', gauta: " + s2);
 }
 
 // 7. needsCowMilkWithdrawalWarning: warns for cows when only meat rule exists, silent for calves/bulls or when milk rule exists
@@ -187,6 +188,20 @@ const api = ctx.vetDosageCalculator;
   row.intervalHours = "12";
   assert.equal(sCtx.syncTreatmentDoseAndQty(row, "course", 1, "vnt"), true);
   assert.equal(row.qty, "140");
+
+  // Change courseDays to 1 => clears intervalHours, sets qty to 14 and dose to '14 vnt vieną kartą'
+  row.courseDays = "1";
+  assert.equal(sCtx.syncTreatmentDoseAndQty(row, "course", 1, "vnt"), true);
+  assert.equal(row.intervalHours, "");
+  assert.equal(row.qty, "14");
+  assert.equal(row.dose, "14 vnt vieną kartą");
+
+  // Change courseDays to 0 => same single-dose behavior
+  row.courseDays = "0";
+  row.intervalHours = "24";
+  assert.equal(sCtx.syncTreatmentDoseAndQty(row, "course", 1, "vnt"), true);
+  assert.equal(row.intervalHours, "");
+  assert.equal(row.dose, "14 vnt vieną kartą");
 
   // Group of 2 animals: change qty 80 (2 d., kas 12 val. = 4 dozės) => 10 vnt/gyv. per kartą (2 gyv.)
   const row2 = { qty: "80", dose: "", courseDays: "2", intervalHours: "12" };

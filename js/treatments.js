@@ -436,7 +436,7 @@ function needsCowMilkWithdrawalWarning(speciesSexText, rules){
 function calcTreatmentDosesCount(courseDays, intervalHours){
   const d = Number(String(courseDays ?? "").replace(",", "."));
   const h = Number(String(intervalHours ?? "").replace(",", "."));
-  if(Number.isFinite(d) && d > 0 && Number.isFinite(h) && h > 0){
+  if(Number.isFinite(d) && d > 1 && Number.isFinite(h) && h > 0){
     return Math.max(1, Math.ceil((d * 24) / h - 1e-9));
   }
   return 1;
@@ -451,23 +451,29 @@ function parseSingleDoseFromText(doseText){
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-function formatSingleDoseText(perAnimalSingle, unit, animalCount){
+function formatSingleDoseText(perAnimalSingle, unit, animalCount, dosesCount = 2){
   const u = String(unit || "ml").trim() || "ml";
+  const freqWord = dosesCount <= 1 ? "vieną kartą" : "per kartą";
   return animalCount > 1
-    ? `${perAnimalSingle} ${u}/gyv. per kartą (${animalCount} gyv.)`
-    : `${perAnimalSingle} ${u} per kartą`;
+    ? `${perAnimalSingle} ${u}/gyv. ${freqWord} (${animalCount} gyv.)`
+    : `${perAnimalSingle} ${u} ${freqWord}`;
 }
 
 function syncTreatmentDoseAndQty(row, changedField, animalCount, unit){
   if(!row) return false;
   const count = Number.isInteger(animalCount) && animalCount >= 1 ? animalCount : 1;
+  const dVal = Number(String(row.courseDays ?? "").replace(",", "."));
+  const isSingleCourse = String(row.courseDays ?? "").trim() === "" || (Number.isFinite(dVal) && dVal <= 1);
+  if(changedField === "course" && isSingleCourse){
+    row.intervalHours = "";
+  }
   const doses = calcTreatmentDosesCount(row.courseDays, row.intervalHours);
   if(changedField === "qty"){
     const q = Number(String(row.qty ?? "").replace(",", "."));
     if(!Number.isFinite(q) || q <= 0) return false;
     const perSingle = Math.round((q / (doses * count)) * 100) / 100;
     if(!(perSingle > 0)) return false;
-    row.dose = formatSingleDoseText(perSingle, unit, count);
+    row.dose = formatSingleDoseText(perSingle, unit, count, doses);
     return true;
   }
   if(changedField === "dose" || changedField === "course"){
@@ -476,6 +482,9 @@ function syncTreatmentDoseAndQty(row, changedField, animalCount, unit){
     const total = Math.round(perSingle * doses * count * 1000) / 1000;
     if(!(total > 0)) return false;
     row.qty = String(total);
+    if(changedField === "course"){
+      row.dose = formatSingleDoseText(perSingle, unit, count, doses);
+    }
     return true;
   }
   return false;
@@ -679,8 +688,11 @@ function renderTreatMedRows(){
     const updateExtraSummary = () => {
       const sumParts = [];
       if(norm(row.dose)) sumParts.push(norm(row.dose));
-      if(row.courseDays) sumParts.push(`${row.courseDays} d.`);
-      if(row.intervalHours) sumParts.push(`kas ${row.intervalHours} val.`);
+      const dNum = Number(String(row.courseDays ?? "").replace(",", "."));
+      if(Number.isFinite(dNum) && dNum > 1){
+        sumParts.push(`${row.courseDays} d.`);
+        if(row.intervalHours) sumParts.push(`kas ${row.intervalHours} val.`);
+      }
       if(row.usageType === "testinis") sumParts.push("perduota tęstiniam gydymui (43.9 p.)");
       extraSum.textContent = sumParts.length
         ? `Dozavimas / kursas: ${sumParts.join(" • ")} (spausk koreguoti)`
@@ -715,26 +727,30 @@ function renderTreatMedRows(){
     l3.appendChild(idose); extraGrid.appendChild(l3);
 
     const l5 = el("label"); l5.appendChild(el("span", "Kurso trukmė (paromis)"));
-    const idays = el("input"); idays.type="number"; idays.min="1"; idays.step="1"; idays.placeholder="tuščia = 1 dozė";
+    const idays = el("input"); idays.type="number"; idays.min="0"; idays.step="1"; idays.placeholder="0 arba 1 = vieną kartą";
     idays.value=row.courseDays??"";
-    idays.oninput=()=>{
-      row.courseDays=idays.value;
-      if(syncTreatmentDoseAndQty(row, "course", rowAnimalCount(), rowUnit())){
-        iq.value = row.qty || "";
-        updateVialPreview();
-        refreshCost();
-      }
-      updateExtraSummary();
-    };
     l5.appendChild(idays); extraGrid.appendChild(l5);
 
     const l6 = el("label"); l6.appendChild(el("span", "Tarpas tarp dozių (val.)"));
     const iinterval=el("input"); iinterval.type="number"; iinterval.min="0.01"; iinterval.step="0.01"; iinterval.placeholder="pvz. 24 arba 12";
     iinterval.value=row.intervalHours??"";
+    idays.oninput=()=>{
+      row.courseDays=idays.value;
+      const changed = syncTreatmentDoseAndQty(row, "course", rowAnimalCount(), rowUnit());
+      if(row.intervalHours === "") iinterval.value = "";
+      if(changed){
+        iq.value = row.qty || "";
+        idose.value = row.dose || "";
+        updateVialPreview();
+        refreshCost();
+      }
+      updateExtraSummary();
+    };
     iinterval.oninput=()=>{
       row.intervalHours=iinterval.value;
       if(syncTreatmentDoseAndQty(row, "course", rowAnimalCount(), rowUnit())){
         iq.value = row.qty || "";
+        idose.value = row.dose || "";
         updateVialPreview();
         refreshCost();
       }
@@ -932,14 +948,17 @@ $("t-to-review").onclick = () => {
     if(!b){ errs.push(`${idx+1} eilutėje nepasirinktas vaistas.`); return; }
     if((b.owner||VET_OWNER)!==VET_OWNER && b.owner!==farmId){errs.push("Partija nepriklauso pasirinktam ūkiui ar veterinaro sandėliui.");return;}
     if(!(q > 0)){ errs.push(`${idx+1} eilutėje nurodyk teisingą sunaudotą kiekį.`); return; }
-    const courseDaysText=String(r.courseDays||"").trim();
-    const intervalText=String(r.intervalHours||"").trim();
-    const courseDays=courseDaysText===""?null:Number(courseDaysText);
-    const intervalHours=intervalText===""?null:Number(intervalText);
-    if(courseDaysText!==""&&(!Number.isSafeInteger(courseDays)||courseDays<1)){
-      errs.push(`${idx+1} eilutėje kurso trukmė turi būti sveikas dienų skaičius, ne mažesnis už 1.`);return;
+    const courseDaysText=String(r.courseDays??"").trim();
+    const intervalText=String(r.intervalHours??"").trim();
+    const rawCourseDays=courseDaysText===""?null:Number(courseDaysText);
+    const rawIntervalHours=intervalText===""?null:Number(intervalText);
+    if(courseDaysText!==""&&(!Number.isSafeInteger(rawCourseDays)||rawCourseDays<0)){
+      errs.push(`${idx+1} eilutėje kurso trukmė turi būti sveikas dienų skaičius (0 arba 1 = vieną kartą).`);return;
     }
-    if(intervalText!==""&&(!Number.isFinite(intervalHours)||intervalHours<=0)){
+    const isSingleDoseCourse = rawCourseDays === null || rawCourseDays <= 1;
+    const courseDays = isSingleDoseCourse ? null : rawCourseDays;
+    const intervalHours = isSingleDoseCourse ? null : rawIntervalHours;
+    if(!isSingleDoseCourse && intervalText!==""&&(!Number.isFinite(intervalHours)||intervalHours<=0)){
       errs.push(`${idx+1} eilutėje tarpas tarp dozių turi būti didesnis už 0 valandų.`);return;
     }
     const openedAtIso = r.vialOpenedAt ? localDateTimeInputToIso(r.vialOpenedAt) : firstDoseAt;
@@ -1357,12 +1376,13 @@ function formatTreatmentMeds(meds, options = {}){
     const handoverTag = m.handoverToKeeper ? " [perduota tęstiniam gydymui]" : "";
     const cDays = Number(m.courseDays);
     const cIv = Number(m.intervalHours);
-    const course = m.courseDays
+    const isMultiDay = Number.isFinite(cDays) && cDays > 1;
+    const course = isMultiDay
       ? (m.intervalHours ? `${m.courseDays} d., kas ${m.intervalHours} val.` : `${m.courseDays} d.`)
       : (m.course||"");
     const routePart = m.route ? `, ${m.route}` : "";
     let dosePart = options && options.omitWeight ? stripAnimalWeightForPrint(m.dose) : String(m.dose || "").trim();
-    const dosesCount = Number.isFinite(cDays) && cDays > 0 && Number.isFinite(cIv) && cIv > 0
+    const dosesCount = isMultiDay && Number.isFinite(cIv) && cIv > 0
       ? Math.max(1, Math.ceil((cDays * 24) / cIv - 1e-9))
       : 1;
     const qtyNum = Number(m.qty);
@@ -1373,6 +1393,8 @@ function formatTreatmentMeds(meds, options = {}){
       if(doseMatchesTotal){
         dosePart = `${fmtQ(perDose)} ${m.unit} per kartą`;
       }
+    } else if(!isMultiDay && dosePart && /^\d+(?:[.,]\d+)?\s*(?:ml|vnt\.?|g|mg)$/i.test(dosePart)){
+      dosePart = `${dosePart} vieną kartą`;
     }
     const detailParts = [dosePart, course].filter(Boolean).join(", ");
     const totalPart = detailParts
