@@ -580,6 +580,12 @@ function farmDisplayName(f){
   return (f.holder || "") + (f.holding ? " (" + f.holding + ")" : "");
 }
 
+function shortAnimalNumber(raw){
+  const s = norm(raw || "");
+  if(!s) return "";
+  return s.replace(/\bLT0000(?=\d)/gi, "");
+}
+
 function abbreviateBreed(breed){
   const raw = norm(breed || "");
   if(!raw) return "";

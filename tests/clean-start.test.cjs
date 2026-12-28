@@ -80,10 +80,24 @@ const api = loadCleanStart();
   assert.ok(!html.includes('id="wipeM"'));
   assert.ok(!html.includes('id="wipeT"'));
   assert.ok(!html.includes('id="wipe-test-accounting"'));
-  assert.ok(html.includes('js/app-core.js?v=20261228-cost1'));
-  assert.ok(html.includes('js/animals.js?v=20261228-stage3-2'));
-  assert.ok(html.includes('js/treatments.js?v=20261228-stage3-2'));
+  assert.ok(html.includes('js/app-core.js?v=20261228-shortnum1'));
+  assert.ok(html.includes('js/animals.js?v=20261228-shortnum1'));
+  assert.ok(html.includes('js/treatments.js?v=20261228-shortnum1'));
   assert.ok(html.includes('js/settings-backup.js?v=20261228-clean2'));
+}
+
+// 4. shortAnimalNumber removes LT0000 prefix for on-screen compactness while preserving other formats
+{
+  const coreSrc = fs.readFileSync(path.join(ROOT, "js", "app-core.js"), "utf8");
+  const m = coreSrc.match(/function shortAnimalNumber\([\s\S]*?\n\}/);
+  assert.ok(m, "shortAnimalNumber turi būti apibrėžta js/app-core.js");
+  const c2 = vm.createContext({ norm: v => String(v ?? "").trim() });
+  vm.runInContext(m[0], c2);
+  assert.equal(c2.shortAnimalNumber("LT000012345678"), "12345678");
+  assert.equal(c2.shortAnimalNumber("LT000001234567"), "01234567");
+  assert.equal(c2.shortAnimalNumber("LT000012345678, LT000087654321"), "12345678, 87654321");
+  assert.equal(c2.shortAnimalNumber("LT123456789012"), "LT123456789012");
+  assert.equal(c2.shortAnimalNumber("Tvarto Nr. 2"), "Tvarto Nr. 2");
 }
 
 // 3. farmDisplayName & abbreviateBreed

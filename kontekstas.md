@@ -862,3 +862,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/animals.js: tas pats pritaikyta gyvulio kortelės gydymų istorijoje ir jos spausdinime.
   - vetas3.html, tests/*.test.cjs: atnaujinti `?v=20261228-stage3-2` ir pridėtas `createUdderMiniSvgHtml` testas.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Į `main` nesujungta.
+
+## 2026-12-28 – Trumpinti gyvulių numeriai ekrane (be `LT0000` priešdėlio), išlaikant pilnus numerius spausdinime ir DB (šaka work/trumpi-gyvuliu-numeriai-20261228, bazė main 488fa2a)
+- Pakeista:
+  - js/app-core.js: pridėta `shortAnimalNumber(raw)` (`LT000012345678` → `12345678`, veikia ir kelių numerių sąrašams, neliečia ne `LT0000` formatų).
+  - js/animals.js, js/treatments.js, js/narcotics.js: visose ekrano lentelėse, gyvulių pasirinkime, kortelės antraštėje, aktyviose išlaukose, aktyviuose gydymuose, tęsinio juostoje, kelių karvių tešmens kortelėse, po-importo peržiūroje ir narkotinių nurašymų lentelėje numeriai rodomi be `LT0000` (su pilnu oficialiu numeriu užvedus pelę `title`); duomenų bazėje ir visose spausdinamose PDF / VMVT / SAM ataskaitose išlieka pilni oficialūs numeriai.
+  - vetas3.html, tests/clean-start.test.cjs ir kiti testai: pridėti `shortAnimalNumber` vienetiniai testai ir atnaujinti `?v=20261228-shortnum1`.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Į `main` nesujungta.

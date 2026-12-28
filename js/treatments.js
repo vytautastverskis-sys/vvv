@@ -293,7 +293,9 @@ function renderMultiAnimalPicker(){
     const m = ageMonths(a.birth_date);
     const shortB = typeof abbreviateBreed === "function" ? abbreviateBreed(a.breed) : a.breed;
     const meta = [a.name, shortB, a.sex, m ? `${m} mėn.` : ""].filter(Boolean).join(" • ");
-    const txt = el("span", `${a.number}${meta ? " — " + meta : ""}`);
+    const dispNum = typeof shortAnimalNumber === "function" ? shortAnimalNumber(a.number) : (a.number || "");
+    const txt = el("span", `${dispNum}${meta ? " — " + meta : ""}`);
+    if(a.number) lbl.title = a.number;
     if(a.breed) txt.title = a.breed;
     txt.style.fontSize = ".85rem";
     lbl.appendChild(cb); lbl.appendChild(txt);
@@ -1733,7 +1735,7 @@ function renderActiveWithholds(){
       cells:[
         unknown?"Išlauka nežinoma":"Preliminari",
         (farms[treatment.farm_id]?.shortName) || ownerLabel(treatment.farm_id,farms) || treatment.holder_info || "",
-        treatment.animal_num||"–",
+        typeof shortAnimalNumber === "function" ? shortAnimalNumber(treatment.animal_num) || "–" : (treatment.animal_num||"–"),
         treatment.date||"",
         med.name||"Vaistas",
         details
@@ -1794,7 +1796,7 @@ function renderT(){
         (t.farm_id && farmsMap[t.farm_id]?.shortName) ? norm(farmsMap[t.farm_id].shortName) : (t.holder_info || ""),
         t.species_sex || "",
         t.age || "",
-        t.animal_num || "",
+        typeof shortAnimalNumber === "function" ? shortAnimalNumber(t.animal_num) : (t.animal_num || ""),
         t.onset || "",
         t.state || "",
         t.tests || "",
@@ -1814,6 +1816,7 @@ function renderT(){
     if(!tr) return;
     const tds = tr.children;
     if(tds[2] && t.holder_info) tds[2].title = t.holder_info;
+    if(tds[5] && t.animal_num) tds[5].title = t.animal_num;
     if(tds[5] && t.farm_id && t.animal_num && typeof openAnimalCard === "function"){
       const nums = (typeof splitAnimalNumbers === "function"
         ? splitAnimalNumbers(t.animal_num)
@@ -1826,8 +1829,8 @@ function renderT(){
           link.type = "button";
           link.className = "sec";
           link.style.cssText = "padding:2px 6px;font-size:.82rem;text-align:left;";
-          link.textContent = t.animal_num;
-          link.title = "Atidaryti gyvulio kortelę";
+          link.textContent = typeof shortAnimalNumber === "function" ? shortAnimalNumber(t.animal_num) : t.animal_num;
+          link.title = `${t.animal_num} — atidaryti gyvulio kortelę`;
           link.onclick = () => {
             if(typeof switchTab === "function") switchTab("animals");
             openAnimalCard(key);
@@ -2671,7 +2674,8 @@ function updateContinueBannerUI(){
     return;
   }
   box.classList.remove("hidden");
-  const who = tContinueTargetAnimalNum || parent.animal_num || "–";
+  const whoRaw = tContinueTargetAnimalNum || parent.animal_num || "–";
+  const who = typeof shortAnimalNumber === "function" ? shortAnimalNumber(whoRaw) : whoRaw;
   txt.textContent = `↻ Tęsiamas gydymas: Nr. ${parent.seq_no || "?"} (${parent.date || ""}, ${who}, ${parent.diag || "–"}). Išsaugojus šį tęsinį, ankstesnis etapas taps „Gydymas tęsiamas“.`;
 }
 
@@ -2763,7 +2767,9 @@ function renderActiveTreatments(){
     const tr = el("tr");
     const stageTag = t.parent_treatment_id ? " (tęsinys)" : "";
     tr.appendChild(el("td", `${t.date || ""} • Nr. ${t.seq_no || "?"}${stageTag}`));
-    tr.appendChild(el("td", t.animal_num || "–"));
+    const tdNum = el("td", typeof shortAnimalNumber === "function" ? (shortAnimalNumber(t.animal_num) || "–") : (t.animal_num || "–"));
+    if(t.animal_num) tdNum.title = t.animal_num;
+    tr.appendChild(tdNum);
     const tdDiag = el("td");
     const duMini = window.vetDiagnosesUdder;
     const activeQs = duMini ? duMini.normalizeUdderQuarters(t.udder_quarters || duMini.parseUdderQuartersFromDiagnosis(t.diag)) : [];
@@ -3300,7 +3306,9 @@ function renderUdderWidgetUi(){
 
     const meta = el("div");
     meta.style.cssText = "flex:1;min-width:150px;";
-    const numEl = el("div", `${animal.number}${animal.name ? " (" + animal.name + ")" : ""}`);
+    const dispNum = typeof shortAnimalNumber === "function" ? shortAnimalNumber(animal.number) : animal.number;
+    const numEl = el("div", `${dispNum}${animal.name ? " (" + animal.name + ")" : ""}`);
+    if(animal.number) numEl.title = animal.number;
     numEl.style.cssText = "font-weight:700;font-size:.86rem;";
     meta.appendChild(numEl);
     const qDesc = el("div", qs.length ? `${qs.join(", ")} — ${du.formatUdderQuartersText(qs)}` : "Nepažymėta (skaičiuojama po 1 vnt.)", "mut");

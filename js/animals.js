@@ -251,8 +251,10 @@ function fillTable(tbl,rows,flag,opts={}){
     SHOW.forEach(([k])=>{
       const td = el("td");
       if(k === "number" && opts.withHistory && aKey){
-        const btn = el("button", a.number || "", "sec");
+        const dispNum = typeof shortAnimalNumber === "function" ? shortAnimalNumber(a.number) : (a.number || "");
+        const btn = el("button", dispNum, "sec");
         btn.type = "button";
+        btn.title = a.number || "";
         btn.style.cssText = "padding:2px 7px;font-size:.82rem;font-weight:600;";
         btn.onclick = (e) => { e.stopPropagation(); openAnimalCard(aKey); };
         td.appendChild(btn);
@@ -261,6 +263,10 @@ function fillTable(tbl,rows,flag,opts={}){
           tag.style.fontSize = ".75rem";
           td.appendChild(tag);
         }
+      } else if(k === "number"){
+        const fullN = a.number || "";
+        td.textContent = typeof shortAnimalNumber === "function" ? shortAnimalNumber(fullN) : fullN;
+        if(fullN) td.title = fullN;
       } else if(k === "holder"){
         const shortH = a.farm_id && farmsMap[a.farm_id]?.shortName ? norm(farmsMap[a.farm_id].shortName) : "";
         const fullH = a.holder || "";
@@ -356,7 +362,9 @@ function renderAnimalCard(animalKey){
     return;
   }
   sec.classList.remove("hidden");
-  $("animal-card-title").textContent = `Gyvulio kortelė — ${animal.number}${animal.name ? " (" + animal.name + ")" : ""}`;
+  const shortNum = typeof shortAnimalNumber === "function" ? shortAnimalNumber(animal.number) : animal.number;
+  $("animal-card-title").textContent = `Gyvulio kortelė — ${shortNum}${animal.name ? " (" + animal.name + ")" : ""}`;
+  $("animal-card-title").title = animal.number || "";
 
   const metaBox = $("animal-card-meta");
   metaBox.textContent = "";
@@ -524,7 +532,8 @@ function renderPostImportOutcomeReview(farmId, importedNumbers){
       const row = el("div");
       row.style.cssText = "border:1px solid #fca5a5;background:#fef2f2;border-radius:6px;padding:7px 9px;margin:6px 0;font-size:.86rem;";
       const info = el("div");
-      info.appendChild(el("b", `${t.date || ""} (Nr. ${t.seq_no || "?"}) • Gyvulys: ${item.missingNums.join(", ")}`));
+      const missDisp = typeof shortAnimalNumber === "function" ? shortAnimalNumber(item.missingNums.join(", ")) : item.missingNums.join(", ");
+      info.appendChild(el("b", `${t.date || ""} (Nr. ${t.seq_no || "?"}) • Gyvulys: ${missDisp}`));
       info.appendChild(document.createTextNode(` • Diagnozė: ${t.diag || "–"} • Dabar: ${t.outcome || "nenurodyta"}`));
       row.appendChild(info);
 
@@ -567,7 +576,9 @@ function renderPostImportOutcomeReview(farmId, importedNumbers){
       const cb = el("input"); cb.type = "checkbox"; cb.checked = true;
       checks.push({ cb, id: t.id, nums: item.presentOpenNums });
       lbl.appendChild(cb);
-      lbl.appendChild(document.createTextNode(`${t.date || ""} (Nr. ${t.seq_no || "?"}) • ${(item.presentOpenNums || []).join(", ") || t.animal_num || "–"} • ${t.diag || "–"}`));
+      const presRaw = (item.presentOpenNums || []).join(", ") || t.animal_num || "–";
+      const presDisp = typeof shortAnimalNumber === "function" ? shortAnimalNumber(presRaw) : presRaw;
+      lbl.appendChild(document.createTextNode(`${t.date || ""} (Nr. ${t.seq_no || "?"}) • ${presDisp} • ${t.diag || "–"}`));
       ul.appendChild(lbl);
     }
     okBox.appendChild(ul);

@@ -339,7 +339,10 @@ function renderN(){
       const tr=el("tr",null,status==="pending"||status==="editing"?"warn":"");
       tr.appendChild(el("td",row.date||""));
       tr.appendChild(el("td",`Nr. ${row.seq_no||"?"}`));
-      tr.appendChild(el("td",`${row.animal_num||""} (${row.holder_info||""})`));
+      const numDisp = typeof shortAnimalNumber === "function" ? shortAnimalNumber(row.animal_num) : (row.animal_num || "");
+      const tdWho = el("td", `${numDisp} (${row.holder_info || ""})`);
+      if(row.animal_num) tdWho.title = `${row.animal_num} (${row.holder_info || ""})`;
+      tr.appendChild(tdWho);
       tr.appendChild(el("td",`${row.name||"Vaistas"} [ser. ${row.serial||"–"}]`));
       tr.appendChild(el("td",`${fmtQ(row.qty)} ${row.unit||""}`));
       tr.appendChild(el("td",statusText));
