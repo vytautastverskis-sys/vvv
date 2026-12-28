@@ -913,6 +913,7 @@ $("commit").onclick = async ()=>{
   if(typeof prepMissing==="function"&&prepMissing(db).length){
     const button=el("button","Papildyti trūkstamus vaistų aprašus","sec");button.type="button";
     button.onclick=()=>{
+      if($("medicine-card-details"))$("medicine-card-details").open=true;
       $("prep-details").open=true;
       $("medicine-card-section").scrollIntoView({block:"start"});
       $("prep-next").click();

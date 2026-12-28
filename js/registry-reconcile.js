@@ -479,6 +479,8 @@
       sel.value = medKey;
       sel.dispatchEvent(new root.Event("change"));
     }
+    const det = byId("medicine-card-details");
+    if (det) det.open = true;
     const sec = byId("medicine-card-section");
     if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -639,7 +641,7 @@
               feedback.appendChild(mk("div", "Pirmiausia išsaugok šios kortelės pakeitimus ir pakartok sutikrinimą.", "msg warn"));
               const open = mk("button", "Atidaryti kortelę", "sec");
               open.type = "button";
-              open.onclick = () => byId("medicine-card-section")?.scrollIntoView({ block: "start" });
+              open.onclick = () => { const det = byId("medicine-card-details"); if (det) det.open = true; byId("medicine-card-section")?.scrollIntoView({ block: "start" }); };
               feedback.appendChild(open);
               return;
             }

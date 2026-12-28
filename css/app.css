@@ -41,6 +41,17 @@
   .withdrawal-condition input,.withdrawal-condition select{width:100%}
   @media (max-width:760px){.med-line,.withdrawal-condition{grid-template-columns:1fr}}
 
+  .card-details>summary{cursor:pointer;font-size:1.05rem;font-weight:700;list-style:none;display:flex;align-items:center;gap:6px}
+  .card-details>summary::-webkit-details-marker{display:none}
+  .card-details>summary::before{content:"▸";font-size:.9rem;color:var(--mut);display:inline-block;width:14px;transition:transform .15s}
+  .card-details[open]>summary::before{content:"▾"}
+  .card-details[open]>summary{margin-bottom:8px}
+  .info-tip{display:inline-block;vertical-align:middle;margin-left:6px}
+  .info-tip>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;border:1px solid #94a3b8;background:#f8fafc;color:#475569;font-size:.75rem;font-weight:700;line-height:1;user-select:none}
+  .info-tip>summary::-webkit-details-marker{display:none}
+  .info-tip>summary:hover,.info-tip[open]>summary{background:#e2e8f0;color:#0f172a;border-color:#64748b}
+  .info-tip-body{margin:6px 0 8px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid var(--line);color:var(--mut);font-size:.86rem;font-weight:400;line-height:1.45}
+
   #print-sheet{display:none}
   @media print{
     @page{size:A4 landscape;margin:6mm}

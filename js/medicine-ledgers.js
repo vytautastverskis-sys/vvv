@@ -114,6 +114,7 @@ function emaReviewOpen(){
   if(!card){emaReviewKeys.shift();emaReviewDraw();if(emaReviewKeys.length)emaReviewOpen();return;}
   emaAutoStarted="";
   medicineCardKey=key;medicineCardDirty=false;emaReviewDraw();renderMedicineCards();
+  if($("medicine-card-details"))$("medicine-card-details").open=true;
   $("medicine-card-section")?.scrollIntoView({block:"start"});
 }
 function emaReviewStart(keys){
@@ -1545,6 +1546,7 @@ function renderM(){
       button.onclick=()=>{
         if(medicineCardDirty&&medKey!==medicineCardKey&&!confirm("Atmesti neišsaugotus išlaukų pakeitimus?"))return;
         if(medKey!==medicineCardKey){medicineCardKey=medKey;medicineCardDirty=false;renderMedicineCards();}
+        if($("medicine-card-details"))$("medicine-card-details").open=true;
         $("prep-details").open=true;
         $("medicine-card-section").scrollIntoView({block:"start"});
       };

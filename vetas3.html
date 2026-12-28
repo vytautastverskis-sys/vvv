@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Veterinarinė programėlė</title>
-<link rel="stylesheet" href="css/app.css?v=20261228-islaukos2">
+<link rel="stylesheet" href="css/app.css?v=20261228-medui1">
 <style>@media print { .private-cost { display:none !important; } }</style>
 </head>
 <body>
@@ -98,64 +98,67 @@
   <!-- ================= VAISTAI ================= -->
   <div id="tab-meds" class="hidden">
     <section class="card">
-      <h2>1. Nauja tiekėjo sąskaita</h2>
-      <div class="msg warn">Pasirinkus DI skaitymą, sąskaita siunčiama pasirinktai DI paslaugai. Paprastas skaitymas vyksta naršyklėje (pirmą kartą gali reikėti interneto bibliotekoms ir OCR modeliui įkelti). Gali užtamsinti pirkėjo ir kitus nereikalingus duomenis. Jei nori tiekėjo pasiūlymo, palik matomus pardavėjo pavadinimą ir įmonės kodą. Vaistų lentelės tamsinti nereikia; tiekėją vis tiek reikės pasirinkti iš katalogo.</div>
-      <div class="row">
-        <label class="btn" for="inv">Pasirinkti nuotrauką arba PDF</label>
-        <input id="inv" type="file" accept="image/*,.pdf,application/pdf">
-        <span class="mut" id="invname">Failas nepasirinktas</span>
-        <label style="margin-left:auto;display:inline-flex;align-items:center;gap:6px"><span class="mut">DI skaitytuvas:</span>
-          <select id="inv-ai-provider" style="width:auto">
-            <option value="claude">Claude (privatus)</option>
-            <option value="gemini">Gemini (nemokamas)</option>
-          </select>
-        </label>
-      </div>
-      <div id="redwrap" class="hidden" style="margin-top:12px">
-        <p class="mut" style="margin:0 0 6px">Nubrėžk pele (ar pirštu) stačiakampį ant to, ką reikia paslėpti.</p>
-        <canvas id="cv"></canvas>
-        <div class="row" style="margin-top:8px">
-          <button type="button" class="sec" id="undo">Atšaukti paskutinį</button>
-          <button type="button" id="read">Skaityti su DI</button>
-          <button type="button" class="sec" id="read-plain">Paprastas OCR</button>
-          <span class="mut" id="readinfo"></span>
+      <details id="invoice-upload-details" class="card-details">
+        <summary>1. Nauja tiekėjo sąskaita</summary>
+        <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;">
+          <label class="btn" for="inv">Pasirinkti nuotrauką arba PDF</label>
+          <input id="inv" type="file" accept="image/*,.pdf,application/pdf">
+          <span class="mut" id="invname">Failas nepasirinktas</span>
+          <details class="info-tip"><summary title="Paaiškinimas apie sąskaitos skaitymą" aria-label="Paaiškinimas">?</summary><div class="info-tip-body">Pasirinkus DI skaitymą, sąskaita siunčiama pasirinktai DI paslaugai. Paprastas skaitymas vyksta naršyklėje (pirmą kartą gali reikėti interneto bibliotekoms ir OCR modeliui įkelti). Gali užtamsinti pirkėjo ir kitus nereikalingus duomenis. Jei nori tiekėjo pasiūlymo, palik matomus pardavėjo pavadinimą ir įmonės kodą. Vaistų lentelės tamsinti nereikia; tiekėją vis tiek reikės pasirinkti iš katalogo.</div></details>
+          <label style="margin-left:auto;display:inline-flex;align-items:center;gap:6px"><span class="mut">DI skaitytuvas:</span>
+            <select id="inv-ai-provider" style="width:auto">
+              <option value="claude">Claude (privatus)</option>
+              <option value="gemini">Gemini (nemokamas)</option>
+            </select>
+          </label>
         </div>
-      </div>
-      <div id="pdfwrap" class="hidden" style="margin-top:12px">
-        <div class="msg warn">Naudojant DI, PDF failas siunčiamas toks, koks yra. Jei jame yra pirkėjo ar savininkų duomenų, geriau padaryk nuotrauką arba ekrano kopiją ir pasirink ją.</div>
-        <div class="row"><button type="button" id="readpdf">Skaityti PDF su DI</button><button type="button" class="sec" id="readpdf-plain">Paprastas PDF / OCR</button><span class="mut" id="readinfo2"></span></div>
-      </div>
-      <div id="plain-reader" class="hidden">
-        <p id="plain-read-status" class="mut" aria-live="polite"></p>
-        <label><span>Nuskaitytas tekstas (galima pataisyti / įklijuoti)</span><textarea id="plain-text" rows="8"></textarea></label>
-        <button type="button" class="sec" id="plain-import">Perkelti atpažintas eilutes</button>
-      </div>
-      <div id="invmsgs"></div>
+        <div id="redwrap" class="hidden" style="margin-top:12px">
+          <p class="mut" style="margin:0 0 6px">Nubrėžk pele (ar pirštu) stačiakampį ant to, ką reikia paslėpti.</p>
+          <canvas id="cv"></canvas>
+          <div class="row" style="margin-top:8px">
+            <button type="button" class="sec" id="undo">Atšaukti paskutinį</button>
+            <button type="button" id="read">Skaityti su DI</button>
+            <button type="button" class="sec" id="read-plain">Paprastas OCR</button>
+            <span class="mut" id="readinfo"></span>
+          </div>
+        </div>
+        <div id="pdfwrap" class="hidden" style="margin-top:12px">
+          <div class="msg warn">Naudojant DI, PDF failas siunčiamas toks, koks yra. Jei jame yra pirkėjo ar savininkų duomenų, geriau padaryk nuotrauką arba ekrano kopiją ir pasirink ją.</div>
+          <div class="row"><button type="button" id="readpdf">Skaityti PDF su DI</button><button type="button" class="sec" id="readpdf-plain">Paprastas PDF / OCR</button><span class="mut" id="readinfo2"></span></div>
+        </div>
+        <div id="plain-reader" class="hidden">
+          <p id="plain-read-status" class="mut" aria-live="polite"></p>
+          <label><span>Nuskaitytas tekstas (galima pataisyti / įklijuoti)</span><textarea id="plain-text" rows="8"></textarea></label>
+          <button type="button" class="sec" id="plain-import">Perkelti atpažintas eilutes</button>
+        </div>
+        <div id="invmsgs"></div>
+      </details>
     </section>
 
     <section class="card" id="paraiskos-section">
-      <h2>VVAIS veterinarinių vaistų paraiškos (B1-200 / B1-119) <span class="mut" id="paraiska-count"></span></h2>
-      <p class="mut" style="margin-top:0">Paraiškos įkėlimas <b>neprideda</b> vaistų į sandėlį – sandėlis užpajamuojamas tik vieną kartą iš tiekėjo sąskaitos. PDF skaitomas vietiniu naršyklės OCR (be išorinio DI). Galiojimo trukmė (5 ar 10 d.) skaitoma iš paraiškos teksto ir niekada nespėjama.</p>
-      <p class="mut" style="margin-top:0">Įkeltas PDF ar nuotrauka skirta tik nuskaityti ir peržiūrėti. Originalus failas neišsaugomas.</p>
-      <div class="row" style="margin-bottom:8px;flex-wrap:wrap;">
-        <label class="btn" for="paraiska-file">Įkelti VVAIS paraišką (PDF / nuotrauka)</label>
-        <input id="paraiska-file" type="file" accept=".pdf,application/pdf,image/*">
-        <div id="paraiska-source-preview" class="hidden" style="width:100%;margin-top:8px">
-          <div class="row"><b>Įkeltas dokumentas</b><a id="paraiska-source-open" target="_blank" rel="noopener noreferrer">Atidaryti atskirame lange</a></div>
-          <iframe id="paraiska-source-frame" title="Įkelto paraiškos PDF peržiūra" style="width:100%;height:min(70vh,700px);min-height:320px;border:1px solid var(--bd);border-radius:8px;background:#fff"></iframe>
+      <details id="paraiskos-details" class="card-details">
+        <summary>VVAIS veterinarinių vaistų paraiškos (B1-200 / B1-119) <span class="mut" id="paraiska-count" style="font-weight:400"></span></summary>
+        <div class="row" style="margin-bottom:8px;flex-wrap:wrap;align-items:center;">
+          <label class="btn" for="paraiska-file">Įkelti VVAIS paraišką (PDF / nuotrauka)</label>
+          <input id="paraiska-file" type="file" accept=".pdf,application/pdf,image/*">
+          <button type="button" class="sec" id="paraiska-new-manual">+ Įvesti paraišką ranka</button>
+          <select id="paraiska-owner"></select>
+          <details class="info-tip"><summary title="Paaiškinimas apie VVAIS paraiškas" aria-label="Paaiškinimas">?</summary><div class="info-tip-body">Paraiškos įkėlimas <b>neprideda</b> vaistų į sandėlį – sandėlis užpajamuojamas tik vieną kartą iš tiekėjo sąskaitos. PDF skaitomas vietiniu naršyklės OCR (be išorinio DI). Galiojimo trukmė (5 ar 10 d.) skaitoma iš paraiškos teksto ir niekada nespėjama. Įkeltas PDF ar nuotrauka skirta tik nuskaityti ir peržiūrėti — originalus failas neišsaugomas.</div></details>
+          <div id="paraiska-source-preview" class="hidden" style="width:100%;margin-top:8px">
+            <div class="row"><b>Įkeltas dokumentas</b><a id="paraiska-source-open" target="_blank" rel="noopener noreferrer">Atidaryti atskirame lange</a></div>
+            <iframe id="paraiska-source-frame" title="Įkelto paraiškos PDF peržiūra" style="width:100%;height:min(70vh,700px);min-height:320px;border:1px solid var(--bd);border-radius:8px;background:#fff"></iframe>
+          </div>
         </div>
-        <button type="button" class="sec" id="paraiska-new-manual">+ Įvesti paraišką ranka</button>
-        <select id="paraiska-owner"></select>
-      </div>
-      <details style="margin-bottom:8px;">
-        <summary class="mut" style="cursor:pointer;">Įklijuoti arba pataisyti nuskaitytą paraiškos tekstą</summary>
-        <textarea id="paraiska-raw-text" rows="5" style="width:100%;margin-top:6px;" placeholder="Čia atsiranda nuskaitytas paraiškos tekstas arba gali jį įklijuoti ranka…"></textarea>
-        <button type="button" class="sec" id="paraiska-parse-text" style="margin-top:6px;">Išanalizuoti tekstą</button>
+        <details style="margin-bottom:8px;">
+          <summary class="mut" style="cursor:pointer;">Įklijuoti arba pataisyti nuskaitytą paraiškos tekstą</summary>
+          <textarea id="paraiska-raw-text" rows="5" style="width:100%;margin-top:6px;" placeholder="Čia atsiranda nuskaitytas paraiškos tekstas arba gali jį įklijuoti ranka…"></textarea>
+          <button type="button" class="sec" id="paraiska-parse-text" style="margin-top:6px;">Išanalizuoti tekstą</button>
+        </details>
+        <div id="paraiska-msg" class="mut" style="margin-bottom:8px;"></div>
+        <div id="paraiska-review" class="hidden" style="padding:10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;margin-bottom:10px;"></div>
+        <div class="tw" style="max-height:320px"><table id="paraiska-table"></table></div>
+        <p class="mut" id="paraiska-empty">Įkeltų VVAIS paraiškų dar nėra.</p>
       </details>
-      <div id="paraiska-msg" class="mut" style="margin-bottom:8px;"></div>
-      <div id="paraiska-review" class="hidden" style="padding:10px;border:1px solid var(--bd);border-radius:8px;background:#f8fafc;margin-bottom:10px;"></div>
-      <div class="tw" style="max-height:320px"><table id="paraiska-table"></table></div>
-      <p class="mut" id="paraiska-empty">Įkeltų VVAIS paraiškų dar nėra.</p>
     </section>
 
     <section class="card hidden" id="review">
@@ -174,14 +177,14 @@
     </section>
 
     <section class="card">
-      <details id="registry-catalog-details">
+      <details id="registry-catalog-details" class="card-details">
         <summary>Oficialus vaistų katalogas (paieška be interneto)</summary>
-        <p class="mut">Katalogas atnaujinamas automatiškai kas 24 val., kai programa atidaryta ir yra internetas. Jei katalogo dar nėra, naudojama 2026-12-24 pradinė kopija (2361 įrašas). Galima atnaujinti ir rankiniu būdu. Tai informaciniai duomenys, o ne vaistų likučiai ar patvirtinti preparatų aprašai.</p>
-        <div class="row">
+        <div class="row" style="align-items:center;">
           <button type="button" id="registry-catalog-online-refresh">Atnaujinti katalogą internetu</button>
           <button type="button" class="sec" id="registry-catalog-refresh">Įkelti JSON failą rankiniu būdu</button>
           <a href="https://get.data.gov.lt/datasets/gov/vmvt/medikamentai/Medikamentas/:format/json" target="_blank" rel="noopener noreferrer">Atidaryti oficialų JSON</a>
           <input type="file" id="registry-catalog-file" accept=".json,application/json" hidden aria-label="Pasirinkti oficialų JSON katalogą">
+          <details class="info-tip"><summary title="Paaiškinimas apie VMVT katalogą" aria-label="Paaiškinimas">?</summary><div class="info-tip-body">Katalogas atnaujinamas automatiškai kas 24 val., kai programa atidaryta ir yra internetas. Jei katalogo dar nėra, naudojama 2026-12-24 pradinė kopija (2361 įrašas). Galima atnaujinti ir rankiniu būdu. Tai informaciniai duomenys (<a href="https://data.gov.lt/datasets/5343/" target="_blank" rel="noopener noreferrer">VMVT atviri duomenys</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), o ne vaistų likučiai ar patvirtinti preparatų aprašai. Išlaukas tikrink oficialioje kortelėje.</div></details>
           <span id="registry-catalog-status" aria-live="polite" class="mut"></span>
         </div>
         <form id="registry-catalog-form" class="row" style="margin-top:8px">
@@ -192,8 +195,8 @@
         <hr style="margin:12px 0;border:none;border-top:1px solid var(--bd)">
         <div id="registry-reconcile-section">
           <b>Visų vaistų sutikrinimas su VMVT katalogu</b>
-          <p class="mut" style="margin:4px 0">Palygina tavo vaistų korteles su įkeltu oficialiu VMVT katalogu (registracijos būsena, statusas, ATCvet, forma, pakuotė). Nieko automatiškai nekeičia; biocidai ir ūkio priemonės atskiriami pagal kategoriją.</p>
-          <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;">
+          <details class="info-tip"><summary title="Paaiškinimas apie sutikrinimą" aria-label="Paaiškinimas">?</summary><div class="info-tip-body">Palygina tavo vaistų korteles su įkeltu oficialiu VMVT katalogu (registracijos būsena, statusas, ATCvet, forma, pakuotė). Nieko automatiškai nekeičia; biocidai ir ūkio priemonės atskiriami pagal kategoriją.</div></details>
+          <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px;">
             <button type="button" id="registry-reconcile-btn">Sutikrinti visus vaistus su VMVT katalogu</button>
             <label class="mut" style="margin:0;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="registry-reconcile-only-diffs" checked style="width:auto;"> Rodyti tik neatitikimus ir neaiškumus</label>
           </div>
@@ -201,26 +204,29 @@
           <div id="registry-reconcile-feedback" role="status"></div>
           <div id="registry-reconcile-results" style="margin-top:8px;" aria-live="polite"></div>
         </div>
-        <p class="mut"><a href="https://data.gov.lt/datasets/5343/" target="_blank" rel="noopener noreferrer">VMVT atviri duomenys</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Programoje duomenų laukai pervardyti paieškai; klinikinės reikšmės nekeičiamos. Išlaukas tikrink oficialioje kortelėje.</p>
       </details>
     </section>
 
     <section class="card" id="medicine-card-section">
-      <h2>Preparato aprašas</h2>
-      <p class="mut" style="margin-top:0">Išlaukos trukmę įrašyk pagal oficialų preparato aprašą. Tuščia trukmė reiškia „nežinoma“, o 0 įrašyk tik tada, kai oficialiai nurodyta nulinė išlauka. Iš registro gautos reikšmės bus tik skaitomos.</p>
-      <div class="row" style="margin-bottom:8px;flex-wrap:wrap"><button type="button" class="sec" id="ema-review-check-catalog">Patikrinti VMVT pakeitimus ir EMA PDF</button><span id="ema-review-check-status" class="mut" role="status"></span></div>
-      <div id="ema-review-queue" class="msg warn hidden" style="margin-bottom:8px"><span id="ema-review-queue-status"></span><div class="row" style="margin-top:6px"><button type="button" class="sec" id="ema-review-return">Grįžti prie eilės vaisto</button><button type="button" class="sec" id="ema-review-skip">Praleisti šį vaistą</button><button type="button" class="sec" id="ema-review-stop">Baigti peržiūrą</button></div></div>
-      <div id="med-card-combo" style="position:relative;margin-bottom:8px">
-        <label style="display:block">
-          <span>Preparatas <span id="med-card-filter-count" class="mut" style="font-weight:normal"></span></span>
-          <input type="search" id="med-card-filter" autocomplete="off" placeholder="Paspausk arba rašyk bet kurias vaisto raides…" style="width:100%;box-sizing:border-box">
-        </label>
-        <div id="med-card-dropdown" class="hidden" style="position:absolute;left:0;right:0;top:100%;z-index:40;max-height:280px;overflow-y:auto;background:#fff;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);margin-top:2px"></div>
-        <select id="med-card-select" class="hidden" aria-hidden="true" tabindex="-1"></select>
-      </div>
-      <p class="mut" id="med-card-empty">Preparatų kortelių dar nėra. Kortelės atsiranda įvedus preparatą iš sąskaitos.</p>
-      <div id="med-card-editor" class="hidden">
-        <p id="med-card-name" class="mut"></p>
+      <details id="medicine-card-details" class="card-details">
+        <summary>Preparato aprašas ir išlaukos</summary>
+        <div class="row" style="margin-bottom:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="sec" id="ema-review-check-catalog">Patikrinti VMVT pakeitimus ir EMA PDF</button>
+          <details class="info-tip"><summary title="Paaiškinimas apie preparato aprašą" aria-label="Paaiškinimas">?</summary><div class="info-tip-body">Išlaukos trukmę įrašyk pagal oficialų preparato aprašą. Tuščia trukmė reiškia „nežinoma“, o 0 įrašyk tik tada, kai oficialiai nurodyta nulinė išlauka. Iš registro gautos reikšmės bus tik skaitomos.</div></details>
+          <span id="ema-review-check-status" class="mut" role="status"></span>
+        </div>
+        <div id="ema-review-queue" class="msg warn hidden" style="margin-bottom:8px"><span id="ema-review-queue-status"></span><div class="row" style="margin-top:6px"><button type="button" class="sec" id="ema-review-return">Grįžti prie eilės vaisto</button><button type="button" class="sec" id="ema-review-skip">Praleisti šį vaistą</button><button type="button" class="sec" id="ema-review-stop">Baigti peržiūrą</button></div></div>
+        <div id="med-card-combo" style="position:relative;margin-bottom:8px">
+          <label style="display:block">
+            <span>Preparatas <span id="med-card-filter-count" class="mut" style="font-weight:normal"></span></span>
+            <input type="search" id="med-card-filter" autocomplete="off" placeholder="Paspausk arba rašyk bet kurias vaisto raides…" style="width:100%;box-sizing:border-box">
+          </label>
+          <div id="med-card-dropdown" class="hidden" style="position:absolute;left:0;right:0;top:100%;z-index:40;max-height:280px;overflow-y:auto;background:#fff;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);margin-top:2px"></div>
+          <select id="med-card-select" class="hidden" aria-hidden="true" tabindex="-1"></select>
+        </div>
+        <p class="mut" id="med-card-empty">Preparatų kortelių dar nėra. Kortelės atsiranda įvedus preparatą iš sąskaitos.</p>
+        <div id="med-card-editor" class="hidden">
+          <p id="med-card-name" class="mut"></p>
         <details id="prep-details">
           <summary>Oficialus preparato aprašas ir dokumentai</summary>
           <div class="row" style="margin:10px 0">
@@ -298,6 +304,7 @@
         </div>
         <div id="med-card-msg"></div>
       </div>
+      </details>
     </section>
 
     <section class="card">
@@ -914,7 +921,7 @@
 <script src="js/app-core.js?v=20261228-cost1"></script>
 <script src="js/animals.js?v=20261228-cost1"></script>
 <script src="js/paraiskos.js?v=20261227-autofill1"></script>
-<script src="js/invoices.js?v=20261227-paraiska-status1"></script>
+<script src="js/invoices.js?v=20261228-medui1"></script>
 <script src="js/preparation-documents.js"></script>
 <script src="js/preparation-descriptions.js?v=20261226-vmvt2"></script>
 <script src="js/preparation-open-registry.js"></script>
@@ -922,9 +929,9 @@
 <script src="js/upd-api-documents.js?v=20261228-islaukos7"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
-<script src="js/medicine-ledgers.js?v=20261228-islaukos7"></script>
+<script src="js/medicine-ledgers.js?v=20261228-medui1"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
-<script src="js/registry-reconcile.js?v=20261227-save1"></script>
+<script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
 <script src="js/treatments.js?v=20261228-compact1"></script>

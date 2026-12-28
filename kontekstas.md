@@ -816,3 +816,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/animal-card.test.cjs ir kiti testai: pridėti `calculateAnimalMedicineSpend` vienetiniai testai (vienas gyvulys, grupinio gydymo padalinimas, nežinoma partijos kaina) ir atnaujintos `?v=` patikros.
 - Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – Kompaktiška „Vaistai“ skiltis: suskleidžiami įkėlimo blokai ir paaiškinimai po „?“ ženkliuku (šaka work/vaistu-skilties-kompaktiskumas-20261228, bazė main 01e749d)
+- Pakeista:
+  - css/app.css: pridėti `.card-details` (suskleidžiamos kortelės su `▸`/`▾` rodykle) ir `.info-tip` (mažas apvalus `?` paaiškinimo mygtukas su išskleidžiamu tekstu) stiliai.
+  - vetas3.html: „Vaistai“ skiltyje virš „Likučių“ esantys blokai (`1. Nauja tiekėjo sąskaita`, `VVAIS paraiškos`, `Oficialus vaistų katalogas`, `Preparato aprašas ir išlaukos`) pagal nutylėjimą suskleisti į `.card-details`, o ilgi paaiškinimų tekstai paslėpti po mažais `?` mygtukais; atnaujinti `?v=20261228-medui1` failams `css/app.css`, `js/invoices.js`, `js/medicine-ledgers.js`, `js/registry-reconcile.js`.
+  - js/medicine-ledgers.js, js/invoices.js, js/registry-reconcile.js: paspaudus „Aprašas“, „Papildyti EMA PDF“, „Papildyti trūkstamus vaistų aprašus“ ar atidarant kortelę iš VMVT sutikrinimo, `#medicine-card-details` automatiškai išsiskleidžia.
+- Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
