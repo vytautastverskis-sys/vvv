@@ -848,3 +848,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - tests/diagnoses-udder-stage3.test.cjs ir esami `?v=` testai: pridėti išsamūs III etapo vienetiniai testai.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – v3.0 III etapo patikslinimai: antimikrobiniai vaistai niekada nelaikomi profilaktika, kurso perskaičiavimas ir tęsinių ketvirčiai (šaka work/v3-etapas3-diagnozes-tesmuo-20261228)
+- Pakeista:
+  - js/treatments.js: `suggestInitialOutcome` ir `renderActiveTreatments` papildyti antibiotikų saugikliu — intramaminiai antibiotikai (pvz., užtrūkinimui) visada traktuojami kaip gydymas (`Gydoma` / `✓ Pasveiko`), o neantibiotiniai intramaminiai kamščiai lieka profilaktika (`Atlikta`); pataisytas `onCourseChange`, kad keičiant kurso trukmę intramaminiams švirkštukams perskaičiuotų pagal pažymėtų ketvirčių sumą; `startTreatmentContinuation` ir `cancelTreatmentContinuation` išvalo senus ir perima tęsiamo įrašo `udder_quarters`; kelioms karvėms su skirtingais ketvirčiais automatiškai parenkamas skaidymas į atskirus įrašus.
+  - tests/treatment-stage1.test.cjs: pridėti užtrūkinimo su kamščiu (`Atlikta`) vs intramaminiu antibiotiku (`Gydoma`) testai.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Į `main` nesujungta.

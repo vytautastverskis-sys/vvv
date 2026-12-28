@@ -827,6 +827,12 @@ function renderTreatMedRows(){
     iinterval.value=row.intervalHours??"";
     const onCourseChange = () => {
       l5Sp.textContent = row.courseMode === "doses" ? "Kartai (dozės)" : "Kurso trukmė (paromis)";
+      const duApi = window.vetDiagnosesUdder;
+      const isImmUdder = Boolean(duApi && !row._manualDoseOverride && duApi.isUdderDiagnosis($("t-diag")?.value || "") && duApi.isIntramammaryMedicine(medCard, medBatch, row.route));
+      if(isImmUdder && typeof syncIntramammaryDosesFromUdder === "function"){
+        syncIntramammaryDosesFromUdder();
+        return;
+      }
       const changed = syncTreatmentDoseAndQty(row, "course", rowAnimalCount(), rowUnit());
       if(row.intervalHours === "") iinterval.value = "";
       if(changed){
@@ -2271,9 +2277,15 @@ function updateTreatmentConditionAuto(){
   const tempC = isGroup ? null : parseBodyTemperature($("t-temp")?.value, `${$("t-tests")?.value || ""} ${$("t-state")?.value || ""}`);
   const diagVal = $("t-diag")?.value || "";
 
-  // Grupinio režimo numatytasis pasirinkimas: profilaktikai -> vienas bendras, gydymui / tęsimui -> po atskirą įrašą
+  // Grupinio režimo numatytasis pasirinkimas: profilaktikai -> vienas bendras, gydymui / tęsimui / skirtingiems ketvirčiams -> po atskirą įrašą
   if(isGroup && !tGroupModeManualOverride){
-    const isProph = !tContinueParentId && !hasAntimicrobial && isProphylaxisContext(diagVal, medTexts);
+    const duApi = window.vetDiagnosesUdder;
+    let hasDifferingUdderQuarters = false;
+    if(duApi && duApi.isUdderDiagnosis(diagVal)){
+      const sigs = new Set(tSelectedAnimals.map(k => duApi.normalizeUdderQuarters(tUdderQuartersByAnimal[k]).join(",")));
+      if(sigs.size > 1) hasDifferingUdderQuarters = true;
+    }
+    const isProph = !tContinueParentId && !hasAntimicrobial && !hasDifferingUdderQuarters && isProphylaxisContext(diagVal, medTexts);
     if(isProph){
       if($("t-group-mode-single")) $("t-group-mode-single").checked = true;
     } else {
@@ -2325,6 +2337,7 @@ function updateTreatmentConditionAuto(){
     const oRes = suggestInitialOutcome({
       diag: diagVal,
       medTexts,
+      hasAntimicrobial,
       plannedDosesCount: doses,
       isContinuation: Boolean(tContinueParentId)
     });
@@ -2575,9 +2588,13 @@ function formatChainWithdrawalSummary(agg, nowMs = Date.now()){
   return [m1, m2].filter(Boolean).join(" | ") || "–";
 }
 
-function suggestInitialOutcome({ diag = "", medTexts = [], plannedDosesCount = 1, isContinuation = false } = {}){
+function suggestInitialOutcome({ diag = "", medTexts = [], hasAntimicrobial = false, plannedDosesCount = 1, isContinuation = false } = {}){
   if(isContinuation) return { outcome: "Gydoma", reason: "tęsiamas gydymas" };
   if(Number(plannedDosesCount) > 1) return { outcome: "Gydoma", reason: "kelių dozių kursas" };
+  const medJoined = Array.isArray(medTexts) ? medTexts.join(" ") : String(medTexts || "");
+  if(Boolean(hasAntimicrobial) || isAntimicrobialTextOrCard(null, medJoined)){
+    return { outcome: "Gydoma", reason: "antimikrobinis gydymas" };
+  }
   if(isProphylaxisContext(diag, medTexts)) return { outcome: "Atlikta", reason: "vienkartinė profilaktinė procedūra" };
   return { outcome: "Gydoma", reason: "ligos gydymas" };
 }
@@ -2644,6 +2661,7 @@ function updateContinueBannerUI(){
 function cancelTreatmentContinuation(){
   tContinueParentId = null;
   tContinueTargetAnimalNum = null;
+  tUdderQuartersByAnimal = {};
   updateContinueBannerUI();
   updateTreatmentConditionAuto();
 }
@@ -2656,6 +2674,7 @@ function startTreatmentContinuation(parentId, targetAnimalNum = ""){
   }
   tContinueParentId = parent.id;
   tContinueTargetAnimalNum = targetAnimalNum ? norm(targetAnimalNum).toUpperCase() : null;
+  tUdderQuartersByAnimal = {};
   if(typeof switchTab === "function") switchTab("treat");
   if($("t-farm") && parent.farm_id){
     $("t-farm").value = parent.farm_id;
@@ -2677,6 +2696,14 @@ function startTreatmentContinuation(parentId, targetAnimalNum = ""){
     $("t-age").value = parent.age || "";
   }
   if($("t-diag")) $("t-diag").value = parent.diag || "";
+  const duApi = window.vetDiagnosesUdder;
+  if(duApi){
+    const pQs = duApi.normalizeUdderQuarters(parent.udder_quarters || duApi.parseUdderQuartersFromDiagnosis(parent.diag));
+    if(pQs.length){
+      const targetKey = keys.length === 1 ? keys[0] : "__single__";
+      tUdderQuartersByAnimal[targetKey] = pQs;
+    }
+  }
   if($("t-outcome")) $("t-outcome").value = "Gydoma";
   tOutcomeManualOverride = false;
   updateContinueBannerUI();
@@ -2744,7 +2771,9 @@ function renderActiveTreatments(){
     const tdAct = el("td");
     const bar = el("div");
     bar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;";
-    const isProc = isProphylaxisContext(t.diag, (t.meds || []).map(m => m.name || ""));
+    const medNames = (t.meds || []).map(m => m.name || "");
+    const hasAbx = isAntimicrobialTextOrCard(null, medNames.join(" "));
+    const isProc = !hasAbx && isProphylaxisContext(t.diag, medNames);
     const doneLabel = isProc ? "Atlikta" : "Pasveiko";
     const btnDone = document.createElement("button");
     btnDone.type = "button";
@@ -3163,6 +3192,7 @@ function toggleAnimalUdderQuarter(animalKey, quarter){
     $("t-diag").value = du.applyUdderQuartersToDiagnosis($("t-diag").value, next);
   }
   renderUdderWidgetUi();
+  if(isMulti) updateTreatmentConditionAuto();
   syncIntramammaryDosesFromUdder();
 }
 
@@ -3177,6 +3207,7 @@ function setAllFourUdderQuarters(animalKey){
     $("t-diag").value = du.applyUdderQuartersToDiagnosis($("t-diag").value, next);
   }
   renderUdderWidgetUi();
+  if(isMulti) updateTreatmentConditionAuto();
   syncIntramammaryDosesFromUdder();
 }
 

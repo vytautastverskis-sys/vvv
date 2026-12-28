@@ -111,6 +111,8 @@ const s1 = loadStage1();
   assert.equal(s1.suggestInitialOutcome({ diag: "Dehelmintizacija", plannedDosesCount: 3 }).outcome, "Gydoma");
   assert.equal(s1.suggestInitialOutcome({ diag: "Mastitas", plannedDosesCount: 1 }).outcome, "Gydoma");
   assert.equal(s1.suggestInitialOutcome({ diag: "Vakcinacija", plannedDosesCount: 1, isContinuation: true }).outcome, "Gydoma");
+  assert.equal(s1.suggestInitialOutcome({ diag: "Selektyvus užtrūkinimas (be antibiotikų)", medTexts: ["Orbeseal (bismuto subnitratas)"], hasAntimicrobial: false, plannedDosesCount: 1 }).outcome, "Atlikta");
+  assert.equal(s1.suggestInitialOutcome({ diag: "Užtrūkinimas", medTexts: ["Bovaclox DC"], hasAntimicrobial: true, plannedDosesCount: 1 }).outcome, "Gydoma");
 }
 
 // 5. Active treatment filter & needsOutcomeEvaluation (⏳)
