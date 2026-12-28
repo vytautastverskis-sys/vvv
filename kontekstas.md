@@ -675,3 +675,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - vetas3.html: atnaujintas js/medicine-ledgers.js?v=20261228-islaukos6.
 - Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS.
 - Nepatikrinta: gyvas NAXCEL atvejis naršyklėje, CI. Į main nesujungta.
+
+## 2026-12-28 – Pataisymas: EU/ registracijos numerių (pvz. NAXCEL EU/2/05/053/001-003) atpažinimas (šaka work/eu-reg-tapatybe-20261228, bazė main 09d51c6)
+- Pakeista:
+  - js/upd-api-documents.js: reg() dabar vienodai normalizuoja tiek LT/, tiek EU/ registracijos numerius su pakuočių numeriais ir intervalais (EU/2/05/053/001-003, EU/2/05/053/003 -> EU/2/05/053), todėl centralizuotai registruotiems ES vaistams nebekyla klaidingo tapatybės konflikto.
+  - js/medicine-ledgers.js: leidžiama išsaugoti naujai parinktą VMVT tapatybę net jei kortelė turėjo seną ne-openData aprašo įrašą.
+  - vetas3.html: atnaujinti ?v=20261228-islaukos7.
+  - tests/ai-replaces-local-draft.test.cjs: pridėtas 6 testas EU/ registracijos numeriams.
+- Testai: node --check js/*.js OK; 44/44 vietiniai .cjs testai PASS. Į main nesujungta.

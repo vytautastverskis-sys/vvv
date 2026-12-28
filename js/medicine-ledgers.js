@@ -1201,7 +1201,7 @@ $("med-card-save").onclick=async()=>{
   const originalDb = pendingEmaFile ? JSON.stringify(db) : "";
   const savingKey = medicineCardKey;
   if(!card){msg(box,"err","Pasirink galiojančią preparato kortelę.");return;}
-  if(card.preparationDescription?.record&&!card.preparationDescription.record.openData){msg(box,"warn","Oficialios išlaukos keičiamos tik atnaujinant registro įrašą.");return;}
+  if(!medicineCardVmvtIdentityDraft&&card.preparationDescription?.record&&!card.preparationDescription.record.openData){msg(box,"warn","Oficialios išlaukos keičiamos tik atnaujinant registro įrašą.");return;}
   const prepared=[];
   for(let i=0;i<medicineCardRules.length;i++){
     const rule=medicineCardRules[i];

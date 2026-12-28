@@ -6,8 +6,8 @@
   const hasPreview = (id, registration) => lastPreview?.identity === previewIdentity(id, registration);
   function reg(v){
     const s=String(v||"").trim().toUpperCase().replace(/\s*\/\s*/g,"/");
-    const lt=s.match(/^(LT\/\d+\/\d+\/\d+)(?:(?:\s+|\/)\d{3}(?:\s*[-–]\s*\d{3})?)?$/);
-    return lt?lt[1]:/^EU\/\d+\/\d+\/\d+(?:\/\d+)?$/.test(s)?s:"";
+    const m=s.match(/^((?:LT|EU)\/\d+\/\d+\/\d+)(?:(?:\s+|\/)\d{1,3}(?:\s*[-–,]\s*(?:(?:LT|EU)\/\d+\/\d+\/\d+\/)?\d{1,3})*)?$/);
+    return m?m[1]:"";
   }
   async function invoke(body){
     if(!root.vetSupabase)throw Error("Prisijunk prie debesies.");

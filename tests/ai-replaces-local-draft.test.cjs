@@ -164,4 +164,18 @@ assert.ok(renderCount > 0, "lentelė perpiešta");
   assert.ok(aiGenericZero.withdrawalDraft.every((r) => r.duration === 0 && r.route === "Leisti į raumenis"));
 }
 
+// 6. EU/ registration normalization with pack suffixes and ranges (e.g., NAXCEL EU/2/05/053/001-003)
+{
+  const updCode = fs.readFileSync(path.join(ROOT, "js", "upd-api-documents.js"), "utf8");
+  const updCtx = vm.createContext({ console });
+  vm.runInContext(updCode, updCtx);
+  const reg = updCtx.vetEmaDocuments.reg;
+  assert.equal(reg("EU/2/05/053/003"), "EU/2/05/053");
+  assert.equal(reg("EU/2/05/053/001-003"), "EU/2/05/053");
+  assert.equal(reg("EU/2/05/053/001–003"), "EU/2/05/053");
+  assert.equal(reg("EU/2/05/053/001, EU/2/05/053/003"), "EU/2/05/053");
+  assert.equal(reg("LT/2/07/1769/001-003"), "LT/2/07/1769");
+  assert.equal(reg("netinkamas"), "");
+}
+
 console.log("PASS ai-replaces-local-draft");
