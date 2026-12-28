@@ -85,12 +85,12 @@
     const bu = String(batchUnit || "").trim().toLowerCase();
     if (/vnt\s*\/\s*gyv|tabl\w*\s*\/\s*gyv|[šs]virk[šs]t|bolius|spen/.test(u)) return "vnt/gyv";
     if (/vnt|tabl|kaps/.test(u)) return "vnt/kg";
-    if (/^g\s*\/\s*kg/.test(u)) return "g/kg";
-    if (/^mg\s*\/\s*kg/.test(u)) return "mg/kg";
-    if (/^ml\s*\/\s*kg/.test(u)) return "ml/kg";
     if (/[šs]virk[šs]t|spen|bolius/.test(txt) && !/kg/.test(txt)) return "vnt/gyv";
     if (/tabl|vnt/.test(txt)) return /kg/.test(txt) ? "vnt/kg" : "vnt/gyv";
     if (/vnt|tabl|[šs]virk[šs]t|bolius/.test(bu)) return /kg/.test(txt) ? "vnt/kg" : "vnt/gyv";
+    if (/^g\s*\/\s*kg/.test(u)) return "g/kg";
+    if (/^mg\s*\/\s*kg/.test(u)) return "mg/kg";
+    if (/^ml\s*\/\s*kg/.test(u)) return "ml/kg";
     if (/^g\.?$/.test(bu)) return "g/kg";
     return "ml/kg";
   }

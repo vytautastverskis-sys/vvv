@@ -30,9 +30,9 @@ const api = ctx.vetDosageCalculator;
   assert.equal(cowIm[0].route, "Leisti į raumenis", "atitinkantis būdas pirmas");
 }
 
-// 2. Tablet dosing: vnt/kg (e.g., Trimerazin)
+// 2. Tablet dosing: vnt/kg (e.g., Trimerazin, even if older card saved dose_unit="ml/kg")
 {
-  const unit = api.inferDoseUnit({ dose_text: "1 tabletė / 50 kg" }, "vnt.");
+  const unit = api.inferDoseUnit({ dose_text: "1 tabletė 15 kg kūno svorio", dose_unit: "ml/kg" }, "vnt");
   assert.equal(unit, "vnt/kg");
   const calc = api.calculateDosage({
     weightKg: 500,
