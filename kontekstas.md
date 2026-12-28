@@ -831,3 +831,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - vetas3.html: atnaujintas `js/medicine-ledgers.js?v=20261228-stockcol1`.
 - Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
 - Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.
+
+## 2026-12-28 – Bendras sąsajos vaizdo tvarkymas: suskleidžiami blokai, vienodi stiliai, kompaktiški tarpai ir tamsios temos `?` (šaka work/bendras-vaizdo-tvarkymas-20261228, bazė main ba3b410)
+- Pakeista:
+  - vetas3.html: „Gyvuliai“ skiltyje VIC Word importas suskleistas į `#animal-upload-details` (`.card-details`) su `?` paaiškinimu; „Vaistai“ skilties apačioje esantys „Užpajamavimo žurnalas“, „Žurnalas pagal vaistą“ ir „Medicininių atliekų žurnalas (B1-562)“ suskleisti į `.card-details` su `?` paaiškinimais; „Gydymai“ skiltyje „Aktyvios ir preliminarios išlaukos“ ir „Aktyvūs gydymai“ suvienodinti su `.card-details` stiliumi; atnaujinti `?v=20261228-ui2` failams `css/app.css` ir `js/medicine-ledgers.js`.
+  - js/medicine-ledgers.js: paspaudus „Atidaryti atliekų žurnalą“ įspėjimo juostoje automatiškai išskleidžiamas `#medical-waste-details`.
+  - css/app.css: sumažinti kortelių ir antraščių tarpai, pridėtas švelnus lentelių eilučių paryškinimas užvedus pelę (`tbody tr:hover td`), `.info-tip` spalvos perkeltos į CSS kintamuosius (veikia ir tamsioje temoje).
+- Testai: `node --check js/*.js` OK; **49/49** vietiniai `.cjs` testai PASS (be `*live*` ir `*browser*`).
+- Nepatikrinta: tikras naršyklės vaizdas, CI. Į `main` nesujungta.

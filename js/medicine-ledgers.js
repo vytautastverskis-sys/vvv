@@ -1488,7 +1488,7 @@ function renderM(){
       wBar.appendChild(el("span",`Nurašytos atliekos, laukiančios perdavimo tvarkytojui (B1-562): ${pendingWaste.length} įr.${overdueCnt?` (viršyta laikymo riba: ${overdueCnt})`:""}.`));
       const goWaste=el("button","Atidaryti atliekų žurnalą","sec");
       goWaste.type="button";
-      goWaste.onclick=()=>$("medical-waste-section")?.scrollIntoView({behavior:"smooth",block:"start"});
+      goWaste.onclick=()=>{if($("medical-waste-details"))$("medical-waste-details").open=true;$("medical-waste-section")?.scrollIntoView({behavior:"smooth",block:"start"});};
       wBar.appendChild(goWaste);
       expiredAlertBox.appendChild(wBar);
     }
