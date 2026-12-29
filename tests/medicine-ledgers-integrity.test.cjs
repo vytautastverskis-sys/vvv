@@ -145,4 +145,28 @@ const ctx = loadLedgerHelpers();
   assert.equal(mPeriod.get(r3).balance, 190);
 }
 
-console.log("PASS: biocide loss/correction ledger rows and non-duplicated repeated-receipt monthly/period sums.");
+// 3. Narcotic withdrawal cancellation (returned unused to stock) restores ledger balance and net usage
+{
+  const rN = { id: "rN", type: "užpajamavimas", received_at: "2026-12-01", at: "2026-12-01T08:00:00Z", batch: "bNarc", kind: "narkotinis", qty: 20, unit: "ml" };
+  const uN = { id: "uN", type: "nurašymas", received_at: "2026-12-10", at: "2026-12-10T10:00:00Z", batch: "bNarc", kind: "narkotinis", qty: -13, unit: "ml" };
+  const db = { movements: [rN, uN] };
+
+  ctx.loadN = () => ({ corrections: [] });
+  assert.equal(ctx.usedBatchInMonth(db, "bNarc", "2026-12"), 13);
+  assert.equal(ctx.batchBalanceUpToMonth(db, "bNarc", "2026-12"), 7);
+
+  ctx.loadN = () => ({
+    corrections: [
+      { id: "c1", date: "2026-12-12", batchId: "bNarc", movement_id: "uN", qty: 13, unit: "ml", reason: "Atšauktas nurašymas Nr. 1: klaida" }
+    ]
+  });
+  assert.equal(ctx.usedBatchInMonth(db, "bNarc", "2026-12"), 0);
+  assert.equal(ctx.usedBatchInPeriod(db, "bNarc", "2026-12", "2026-12"), 0);
+  assert.equal(ctx.batchBalanceUpToMonth(db, "bNarc", "2026-12"), 20);
+  const mNarc = ctx.buildReceiptLedgerMetrics(db, [rN], "month");
+  assert.equal(mNarc.get(rN).used, 0);
+  assert.equal(mNarc.get(rN).balance, 20);
+  delete ctx.loadN;
+}
+
+console.log("PASS: biocide loss/correction ledger rows, narcotic return corrections, and non-duplicated repeated-receipt monthly/period sums.");

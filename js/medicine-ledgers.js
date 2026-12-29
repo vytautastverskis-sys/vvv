@@ -7,13 +7,39 @@ function usedInMonth(db, owner, medK, ym){
       u += Math.abs(x.qty);
     }
   }
-  return Math.round(u*1000)/1000;
+  if(typeof loadN === "function"){
+    const corrs = loadN()?.corrections;
+    if(Array.isArray(corrs)){
+      for(const c of corrs){
+        const b = db.batches?.[c?.batchId] || {};
+        const cOwn = b.owner || VET_OWNER;
+        const cKey = b.med_key || c?.med_key || key(c?.name || "");
+        if(c && c.movement_id && Number(c.qty) > 0 && cOwn === owner && cKey === medK && (c.date || "").slice(0,7) === ym){
+          u -= Number(c.qty);
+        }
+      }
+    }
+  }
+  return Math.max(0, Math.round(u*1000)/1000);
 }
 function balanceUpToMonth(db, owner, medK, ym){
   let s = 0;
   for(const x of db.movements){
     if((x.owner||VET_OWNER)===owner && ((db.batches[x.batch]||{}).med_key||key(x.name))===medK && (x.received_at||"").slice(0,7)<=ym){
       s += x.qty;
+    }
+  }
+  if(typeof loadN === "function"){
+    const corrs = loadN()?.corrections;
+    if(Array.isArray(corrs)){
+      for(const c of corrs){
+        const b = db.batches?.[c?.batchId] || {};
+        const cOwn = b.owner || VET_OWNER;
+        const cKey = b.med_key || c?.med_key || key(c?.name || "");
+        if(c && Number.isFinite(Number(c.qty)) && cOwn === owner && cKey === medK && (c.date || "").slice(0,7) <= ym){
+          s += Number(c.qty);
+        }
+      }
     }
   }
   return Math.round(s*1000)/1000;
@@ -25,7 +51,18 @@ function usedBatchInMonth(db, batchId, ym){
       u += Math.abs(x.qty);
     }
   }
-  return Math.round(u*1000)/1000;
+  for(const c of narcCorrectionsForBatch(batchId)){
+    if(c.movement_id && Number(c.qty) > 0 && (c.date || "").slice(0,7) === ym){
+      u -= Number(c.qty);
+    }
+  }
+  return Math.max(0, Math.round(u*1000)/1000);
+}
+function narcCorrectionsForBatch(batchId){
+  if(!batchId || typeof loadN !== "function") return [];
+  const list = loadN()?.corrections;
+  if(!Array.isArray(list) || !list.length) return [];
+  return list.filter(c => c && c.batchId === batchId && Number.isFinite(Number(c.qty)));
 }
 function usedBatchInPeriod(db, batchId, fromYm, toYm){
   let u = 0;
@@ -35,13 +72,24 @@ function usedBatchInPeriod(db, batchId, fromYm, toYm){
       u += Math.abs(x.qty);
     }
   }
-  return Math.round(u*1000)/1000;
+  for(const c of narcCorrectionsForBatch(batchId)){
+    const ym = (c.date || "").slice(0,7);
+    if(c.movement_id && Number(c.qty) > 0 && ym >= fromYm && ym <= toYm){
+      u -= Number(c.qty);
+    }
+  }
+  return Math.max(0, Math.round(u*1000)/1000);
 }
 function batchBalanceUpToMonth(db, batchId, ym){
   let s = 0;
   for(const x of db.movements){
     if(x.batch === batchId && (x.received_at || "").slice(0,7)<=ym){
       s += x.qty;
+    }
+  }
+  for(const c of narcCorrectionsForBatch(batchId)){
+    if((c.date || "").slice(0,7) <= ym){
+      s += Number(c.qty);
     }
   }
   return Math.round(s*1000)/1000;

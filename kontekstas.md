@@ -901,3 +901,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/app-core.js: `renderPills()` neberodo `Biocidai` filtro mygtuko vaistų skiltyje, paliekant `GROUPS` ir `matchGroup(..., "biocides")` klasifikacijai ir testams.
   - vetas3.html, tests/clean-start.test.cjs, tests/animal-card.test.cjs: pridėta kortelė `#bio-stock-card` virš biocidų panaudojimo formos `#tab-biocides` skiltyje, atnaujinti `?v=20261228-biosep1` ir pridėtos sąsajos patikros.
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.
+
+## 2026-12-28 – Narkotinių vaistų atšaukimo (grąžinimo) korekcijų įskaitymas sandėlio žurnaluose ir išrašuose (šaka work/narkotiniu-grazinimas-likuciuose-20261228, bazė main 3563f27)
+- Pakeista:
+  - js/medicine-ledgers.js: `usedBatchInMonth`, `usedBatchInPeriod`, `batchBalanceUpToMonth`, `usedInMonth` ir `balanceUpToMonth` dabar įskaito `loadN().corrections` (grąžintus nepanaudotų narkotinių nurašymų korekcinius įrašus bei likučio tikslinimus), todėl po narkotinio nurašymo atšaukimo sandėlio išrašuose ir žurnaluose likutis bei sunaudotas kiekis sutampa su realiu partijos likučiu, išlaikant pirminių įrašų atsekamumą.
+  - vetas3.html, tests/clean-start.test.cjs, tests/medicine-ledgers-integrity.test.cjs: atnaujintas `js/medicine-ledgers.js?v=20261228-narcbal1` ir pridėtas vienetinis testas atšaukto narkotinio nurašymo grąžinimui (20 ml − 13 ml + 13 ml = 20 ml, sunaudota 0 ml).
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.
