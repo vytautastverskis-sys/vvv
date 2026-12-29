@@ -714,6 +714,13 @@ Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to ats
 - Atpažįstama „vienas, du“, „vienas trys“, „pirmas ir ketvirtas“, „13“, „1234“, sujungiami per pauzes pasakyti ketvirčiai (pvz., „1“, tada „3“ -> KP, KU), o lietuviškas „du“ visada reiškia 2 (DP), ne DU.
 - Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
 
+2026-12-29 – balso vedlio 5 skaitmenys nuo galo, „visas numeris“ ir keli gyvūnai (bandomoji šaka draft-confirm-tikrai-taip, dar nesujungta į main)
+- Vedlys pagal nutylėjimą sako tik 5 paskutinius gyvulio numerio skaitmenis (po vieną skaitmenį, kad išliktų priekiniai nuliai; formoje lieka pilnas LT numeris).
+- Pridėta komanda „visas numeris“ pilnam numeriui perskaityti (veikia ir pasirenkant iš kelių panašių gyvulių).
+- Keli gyvūnai į bendrą gydymą įvedami viena fraze („4567 ir 8910“), per „pridėti gyvulį [Nr.]“ / „pridėk [Nr.]“ arba pasakius „pridėti gyvulį“ ir tada numerį.
+- Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
+
+
 
 
 

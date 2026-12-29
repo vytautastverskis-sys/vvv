@@ -1117,6 +1117,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
 - Liko: Vyto patvirtinimas sujungti abudu šakos `draft-confirm-tikrai-taip` pakeitimus („tikrai taip“ ir ketvirčiai `1–4`) į `main` (su `backup-main-...` kopija) ir gyvas bandymas telefone.
 
+## 2026-12-29 – Balso vedlio 5 skaitmenys nuo galo, „visas numeris“ ir keli gyvūnai (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
+- Pakeista: `js/voice-treatment.js` (`formatAnimalNumberShort`, `formatAnimalNumberForSpeech`, `splitMultiAnimalQueries`, komanda `visas numeris`, papildytas `add_animal` ir daugiagyvulio įvedimas), `vetas3.html` (`?v=20261229-guide4`), `tests/voice-treatment.test.cjs`.
+- Įgyvendinta: vedlys garsiai ir atsakymuose pagal nutylėjimą naudoja tik 5 paskutinius gyvulio numerio skaitmenis (garsiai skaitant po vieną skaitmenį, kad išliktų priekiniai nuliai; formoje `#t-animal-num` visada lieka pilnas `LT...`), komanda **`visas numeris`** perskaito pilną (-us) numerį (-ius), o kelis gyvūnus į bendrą gydymą galima įvesti viena fraze (`4567 ir 8910`), per `pridėti gyvulį [Nr.]` / `pridėk [Nr.]` arba atskiru žingsniu pasakius `pridėti gyvulį`.
+- Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
+- Liko: Vyto patvirtinimas sujungti šakos `draft-confirm-tikrai-taip` pakeitimus („tikrai taip“, ketvirčiai `1–4`, 5 skaitmenys + `visas numeris` + keli gyvūnai) į `main` (su `backup-main-...` kopija).
+
+
 
 
 

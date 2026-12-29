@@ -434,6 +434,15 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
 - **Teisės aktai:** šiame techniniame patogumo etape teisės aktų redakcijos nekeistos; B1-457 gydymo duomenų struktūra ir vaistų nurašymo saugikliai išlaikyti.
 - **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
 
+### 2026-12-29 — Balso vedlio 5 paskutinių skaitmenų įgarsinimas, „visas numeris“ ir keli gyvūnai (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
+- **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide4`, `tests/voice-treatment.test.cjs`):**
+  - **5 skaitmenys nuo galo pagal nutylėjimą:** vedlys atsakymuose, pasirinkimo sąraše ir santraukoje rodo bei garsiai po vieną skaitmenį perskaito tik paskutinius 5 gyvulio numerio skaitmenis (pvz., `LT000012300421` → `00421`, garsiai `0 0 4 2 1`, todėl nenukandami priekiniai nuliai ir nesakomi šimtai tūkstančių). Pačioje gydymo formoje (`#t-animal-num`) visada išlieka pilnas oficialus VMVT/ŽUDC numeris.
+  - **Komanda `visas numeris`** (taip pat `pilnas numeris`, `visi numeriai`): bet kuriuo metu garsiai perskaito visą pilną gyvulio (-ių) numerį (įskaitant atvejus, kai laukiama pasirinkimo tarp kelių panašių gyvulių).
+  - **Keli gyvūnai į vieną grupinį gydymą:** galima pasakyti kelis numerius iš karto (`4567 ir 8910`, `4567, 8910`), pridėti papildomą gyvulį komanda `pridėti gyvulį 8910` / `pridėk 8910` arba pasakius tik `pridėti gyvulį` (vedlys paprašo kito numerio ir jį prijungia prie jau pasirinktų).
+- **Teisės aktai:** šiame techniniame patogumo etape teisės aktų redakcijos nekeistos; gydymo apskaitos, oficialios pilnos numeracijos ir vaistų nurašymo saugikliai išlaikyti.
+- **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
+
+
 
 
 
