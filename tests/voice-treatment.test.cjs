@@ -170,6 +170,13 @@ assert.equal(vt.parseLithuanianNumber("du ir pusė"), 2.5);
 assert.equal(vt.parseLithuanianNumber("pusantro"), 1.5);
 assert.deepEqual([...vt.parseUdderQuarters("kairys užpakalinis ir dešinys priekinis")], ["DP", "KU"]);
 assert.deepEqual([...vt.parseUdderQuarters("visi keturi")], ["KP", "DP", "KU", "DU"]);
+assert.deepEqual([...vt.parseUdderQuarters("1 3")], ["KP", "KU"]);
+assert.deepEqual([...vt.parseUdderQuarters("vienas, du")], ["KP", "DP"]);
+assert.deepEqual([...vt.parseUdderQuarters("vienas trys")], ["KP", "KU"]);
+assert.deepEqual([...vt.parseUdderQuarters("pirmas ir ketvirtas")], ["KP", "DU"]);
+assert.deepEqual([...vt.parseUdderQuarters("13")], ["KP", "KU"]);
+assert.deepEqual([...vt.parseUdderQuarters("1234")], ["KP", "DP", "KU", "DU"]);
+assert.deepEqual([...vt.parseUdderQuarters("24")], ["DP", "DU"]);
 
 const refNow = new Date(2026, 11, 29, 9, 15, 0);
 assert.equal(vt.parseLithuanianDate("šiandien", refNow), "2026-12-29");
@@ -262,7 +269,15 @@ r = ctrl.handleCommand("mastitas toliau");
 assert.equal(nodes.get("t-diag").value, "Klinikinis mastitas");
 assert.equal(r.stepId, "udder_quarters");
 
-r = ctrl.handleCommand("kairys užpakalinis toliau");
+// Multi-pause numeric udder quarters: "1" then "3" merges to KP + KU, clear resets, then "3 toliau" selects KU
+r = ctrl.handleCommand("1");
+assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], ["KP"]);
+assert.equal(r.stepId, "udder_quarters");
+r = ctrl.handleCommand("3");
+assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], ["KP", "KU"]);
+ctrl.handleCommand("išvalyk");
+assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], []);
+r = ctrl.handleCommand("3 toliau");
 assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], ["KU"]);
 assert.equal(r.stepId, "med_batch");
 
@@ -353,6 +368,6 @@ assert.ok(html.includes('id="t-voice-panel"'));
 assert.ok(html.includes('id="t-vguide-bar"'));
 assert.ok(html.includes('id="t-vguide-auto"'));
 assert.ok(html.includes('js/voice-input.js?v=20261229-voice3'));
-assert.ok(html.includes('js/voice-treatment.js?v=20261229-guide2'));
+assert.ok(html.includes('js/voice-treatment.js?v=20261229-guide3'));
 
 console.log("PASS: voice-treatment (26 fields, steady pace) — short prompts, no premature jump, multi-pause append, trailing toliau, udder quarters, 🎤 badge, stale-review & narcotic safety.");

@@ -425,5 +425,15 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
 - **Teisės aktai:** šiame techniniame apsaugos etape teisės aktų redakcijos nekeistos; chronologinės VMVT numeracijos ir mėnesio archyvo taisyklės išlaikytos.
 - **Testai:** `node --check js/*.js` OK; `tests/treatment-stage1.test.cjs` (įsk. `isDraftConfirmPhraseValid` ir pilną `#t-drafts-confirm-box` eigą) PASS; **54/54** ne-naršyklės Node testai PASS.
 
+### 2026-12-29 — Balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
+- **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide3`, `tests/voice-treatment.test.cjs`):**
+  - Tešmens ketvirčių žingsnyje pridėtas aiškus rinkimas skaičiais pagal esamą programos eiliškumą nuo priekinio kairio: **`1` = `KP` (kairys priekinis)**, **`2` = `DP` (dešinys priekinis)**, **`3` = `KU` (kairys užpakalinis)**, **`4` = `DU` (dešinys užpakalinis)**.
+  - Atpažįstami skaitmenys ir žodžiai: `1 3`, `vienas, du`, `vienas trys`, `pirmas ir ketvirtas`, sujungti skaitmenys (`13`, `24`, `1234`), taip pat ankstesni žodiniai pavadinimai (`kairys priekinis`, `visi keturi` ir t. t.).
+  - Ištaisyta lietuviška dviprasmybė: žodis **`du`** (skaičius 2) visada parenka **`DP`**, o ne ketvirtį **`DU`** (kuriam skirtas `4` / `keturi` / `dešinys užpakalinis` / didžiosios `DU`).
+  - Jei tame pačiame žingsnyje ketvirčiai pasakomi su pauze (pvz., `1`, tada `3`), programa abu sujungia (`KP, KU`), o komanda `išvalyk` juos nuima; pasakius `3 toliau` iškart pereinama į kitą lauką.
+- **Teisės aktai:** šiame techniniame patogumo etape teisės aktų redakcijos nekeistos; B1-457 gydymo duomenų struktūra ir vaistų nurašymo saugikliai išlaikyti.
+- **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
+
+
 
 

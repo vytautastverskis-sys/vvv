@@ -1111,6 +1111,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: `node --check js/*.js` OK; `tests/treatment-stage1.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
 - Liko: Vyto patvirtinimas sujungti į `main` (su `backup-main-...` kopija) ir gyvas bandymas naršyklėje.
 
+## 2026-12-29 – Balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
+- Pakeista: `js/voice-treatment.js` (`parseUdderQuarters`, `udder_quarters` žingsnio daugiapauzis sujungimas), `vetas3.html` (`?v=20261229-guide3`, špargalkė `[1=KP, 2=DP, 3=KU, 4=DU]`), `tests/voice-treatment.test.cjs`.
+- Įgyvendinta: tešmens ketvirčių žingsnyje pridėtas rinkimas skaičiais pagal esamą tvarką nuo priekinio kairio: **`1` = `KP`**, **`2` = `DP`**, **`3` = `KU`**, **`4` = `DU`** (skaitmenys `1 3`, `13`, `1234`, žodžiai `vienas, du`, `pirmas ir ketvirtas`, sujungimas per pauzes tame pačiame žingsnyje, `išvalyk`, `3 toliau`); pašalinta lietuviška `du` (2 = `DP`) ir `DU` (4) kolizija.
+- Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
+- Liko: Vyto patvirtinimas sujungti abudu šakos `draft-confirm-tikrai-taip` pakeitimus („tikrai taip“ ir ketvirčiai `1–4`) į `main` (su `backup-main-...` kopija) ir gyvas bandymas telefone.
+
+
 
 
 

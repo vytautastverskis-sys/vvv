@@ -268,14 +268,37 @@
   }
 
   function parseUdderQuarters(text){
-    const folded = cleanCommand(text);
+    const raw = String(text || "");
+    const folded = cleanCommand(raw);
     if(!folded) return [];
     if(/\b(?:visi|visus|visos)\s*(?:4|keturi|keturis)?\b/.test(folded)) return ["KP", "DP", "KU", "DU"];
     const found = new Set();
     if(/\bkp\b|kair\w*\s+priek\w*/.test(folded)) found.add("KP");
     if(/\bdp\b|desin\w*\s+priek\w*/.test(folded)) found.add("DP");
     if(/\bku\b|kair\w*\s+(?:uzpak|galin)\w*/.test(folded)) found.add("KU");
-    if(/\bdu\b|desin\w*\s+(?:uzpak|galin)\w*/.test(folded)) found.add("DU");
+    // Lietuviškas skaičius „du“ reiškia 2 (DP), todėl santrumpą DU atpažįstame tik didžiosiomis raidėmis arba kartu su KP/DP/KU
+    if(/\bDU\b/.test(raw) || /desin\w*\s+(?:uzpak|galin)\w*/.test(folded) || (/\b(?:kp|dp|ku)\b/.test(folded) && /\bdu\b/.test(folded))){
+      found.add("DU");
+    }
+
+    // Skaitinė ketvirčių numeracija: 1 = KP (kairys priekinis), 2 = DP, 3 = KU, 4 = DU
+    const numToQuarter = { "1": "KP", "2": "DP", "3": "KU", "4": "DU" };
+    const wordToQuarter = {
+      vienas: "KP", viena: "KP", vieno: "KP", pirmas: "KP", pirma: "KP", pirmoji: "KP",
+      du: "DP", dvi: "DP", dvieju: "DP", antras: "DP", antra: "DP", antroji: "DP",
+      trys: "KU", tris: "KU", triju: "KU", trecias: "KU", trecia: "KU", trecioji: "KU",
+      keturi: "DU", keturios: "DU", keturis: "DU", keturiu: "DU", ketvirtas: "DU", ketvirta: "DU", ketvirtoji: "DU"
+    };
+    const isCodeList = /\b(?:KP|DP|KU|DU)\b/.test(raw) || /\b(?:kp|dp|ku)\b/.test(folded);
+    const tokens = folded.split(/[\s,.;:/+-]+/).filter(Boolean);
+    for(const tok of tokens){
+      if(tok === "du" && isCodeList) continue;
+      if(Object.prototype.hasOwnProperty.call(wordToQuarter, tok)){
+        found.add(wordToQuarter[tok]);
+      } else if(/^[1-4]{1,4}$/.test(tok)){
+        for(const ch of tok) found.add(numToQuarter[ch]);
+      }
+    }
     return ["KP", "DP", "KU", "DU"].filter(q => found.has(q));
   }
 
@@ -934,9 +957,11 @@
           if(!qs.length){
             return emit(`Ketvirčių neatpažinau: „${text}“.`);
           }
-          if(typeof api.setUdderQuarters === "function") api.setUdderQuarters(qs);
-          markVoice(`ketvirčiai: ${qs.join(", ")}`);
-          return finishField(`Ketvirčiai: ${qs.join(", ")}.`);
+          const existing = (state.fieldDictated && typeof api.getUdderQuarters === "function") ? api.getUdderQuarters() : [];
+          const merged = ["KP", "DP", "KU", "DU"].filter(q => existing.includes(q) || qs.includes(q));
+          if(typeof api.setUdderQuarters === "function") api.setUdderQuarters(merged);
+          markVoice(`ketvirčiai: ${merged.join(", ")}`);
+          return finishField(`Ketvirčiai: ${merged.join(", ")}.`);
         }
         case "med_batch": {
           if(/^(?:be vaistu|nera vaistu|be vaisto|nenaudojau)$/.test(folded)){

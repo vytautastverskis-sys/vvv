@@ -709,5 +709,11 @@ Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to ats
 - Paspaudus „Patvirtinti žurnalui iki datos“ arba „Patvirtinti pažymėtus“, atsidaro patvirtinimo laukelis, kuriame prieš suteikiant VMVT numerius reikia įrašyti „tikrai taip“ ir paspausti „Patvirtinti galutinai“.
 - Testai: JS sintaksė OK, tests/treatment-stage1.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
 
+2026-12-29 – balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (bandomoji šaka draft-confirm-tikrai-taip, dar nesujungta į main)
+- Tešmens ketvirčių žingsnyje pridėtas rinkimas skaičiais pagal esamą tvarką nuo priekinio kairio: 1 = KP (kairys priekinis), 2 = DP (dešinys priekinis), 3 = KU (kairys užpakalinis), 4 = DU (dešinys užpakalinis).
+- Atpažįstama „vienas, du“, „vienas trys“, „pirmas ir ketvirtas“, „13“, „1234“, sujungiami per pauzes pasakyti ketvirčiai (pvz., „1“, tada „3“ -> KP, KU), o lietuviškas „du“ visada reiškia 2 (DP), ne DU.
+- Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
+
+
 
 
