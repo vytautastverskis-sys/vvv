@@ -1089,3 +1089,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
     - `startBrowserDictation()` įjungtas `continuous = true` ir `interimResults = true` (žodžiai rodomi gyvai), ignoruojama laikina `no-speech` pauzė ir automatiškai atnaujinamas klausymasis po naršyklės pauzės (`keepDictating = true`), kol vartotojas pats nepaspaudžia **„⏹ Sustabdyti ir užpildyti“**.
 - Testai: `node --check js/*.js` OK; **52/52** vietiniai `.cjs` testai PASS. Sujungta į `main`.
 
+## 2026-12-29 – Balso vedlys po visus 26 gydymo laukus (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-balso-laukus`, bazė `main` `8de8f7f`)
+- Pakeista:
+  - `js/voice-treatment.js` (naujas), `js/treatments.js` (`window.vetTreatmentFormApi` ir `data-med-*` žymos, `?v=20261229-guide1`), `vetas3.html` (`#t-vguide-bar` esamo `#t-voice-panel` viduje), `css/app.css` (`?v=20261229-guide1`), `tests/voice-treatment.test.cjs` (naujas) ir 6 esamų testų `treatments.js` versijos žymos.
+  - Įgyvendinta: žingsninis balso vedlys visiems **26 gydymo laukams** (įsk. `#t-condition`, `#t-state`, `#t-temp`, `#t-udder-wrap` ketvirčius, `courseMode` paros/kartai, `<select id="t-outcome">`) arba **12 pagrindinių laukų** greituoju režimu; veikia be išorinio DI (naršyklės `lt-LT` balsas + įgarsinimas + komandų laukelis); globalios komandos (`toliau`, `atgal`, `pakartok`, `perskaityk viską`, `išvalyk`, `pridėti vaistą`, `pridėti gyvulį`, `stop`, tiesioginis peršokimas su/be reikšmės); lietuviški skaičiai/datos/laikai ir fonetinė vaistų paieška tik iš realių sandėlio partijų; suderintas mikrofonas su `#t-voice-rec-btn` ir nustatymų jungikliu `#voice-enable-chk`; nustato `input_source: "voice"` (juodraščių `🎤 Balsu` žymai ir filtrui); pataisius lauką uždaro pasenusią peržiūrą, o patvirtina tik atidarius `peržiūra` ir pasakius `patvirtinu ir nurašau` (narkotikų atskira eilė išlaikyta).
+- Testai: `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
+- Liko: gyvas bandymas POCO X6 Pro telefone su mikrofonu (offline ir online).
+
+
