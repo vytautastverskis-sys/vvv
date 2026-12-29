@@ -430,6 +430,7 @@
   function buildMedicineConflictProposal(conflict) {
     const local = conflict.local_payload && typeof conflict.local_payload === "object" ? conflict.local_payload : {};
     const remote = conflict.remote_payload && typeof conflict.remote_payload === "object" ? conflict.remote_payload : {};
+    for(const field of ["biocideCredentials","supplyExpenses"]){if(!sameJson(local[field]||[],remote[field]||[]))return {blockedReason:"Skiriasi dokumentų arba sąskaitų išlaidų įrašai. Atsisiųsk abi versijas ir suderink jas, automatinis likučių sujungimas išjungtas.",affectedBatches:[],mergedPayload:null};}
     const catalog = { ...(remote.catalog || {}), ...(local.catalog || {}) };
 
     const localMvs = Array.isArray(local.movements) ? local.movements : [];
@@ -437,6 +438,9 @@
     const remoteMvIds = new Set(remoteMvs.map(m => m && m.id).filter(Boolean));
     const localMvIds = new Set(localMvs.map(m => m && m.id).filter(Boolean));
 
+    const invoiceIdentity=m=>m?.type==="užpajamavimas"&&m.invoice?.number&&m.invoice_line?JSON.stringify([String(m.invoice.supplier_code||m.invoice.supplier_id||m.invoice.supplier||"").toLowerCase(),String(m.invoice.number).trim().toLowerCase(),m.invoice_line]):null;
+    const otherReceipts=new Set(remoteMvs.filter(m=>m.id&&!localMvIds.has(m.id)).map(invoiceIdentity).filter(Boolean));
+    if(localMvs.some(m=>m.id&&!remoteMvIds.has(m.id)&&otherReceipts.has(invoiceIdentity(m))))return {blockedReason:"Abiejuose įrenginiuose aptikta ta pati sąskaitos eilutė. Nepajamuok antrą kartą; suderink dokumentą ir likutį.",affectedBatches:[],mergedPayload:null};
     const mergedMvs = [];
     const seenMv = new Set();
     for (const m of [...remoteMvs, ...localMvs]) {
@@ -500,7 +504,7 @@
     }
 
     return {
-      mergedPayload: { catalog, batches: mergedBatches, movements: mergedMvs },
+      mergedPayload: { catalog, batches: mergedBatches, movements: mergedMvs, ...(local.biocideCredentials||remote.biocideCredentials?{biocideCredentials:local.biocideCredentials||remote.biocideCredentials}:{}), ...(local.supplyExpenses||remote.supplyExpenses?{supplyExpenses:local.supplyExpenses||remote.supplyExpenses}:{}) },
       affectedBatches
     };
   }

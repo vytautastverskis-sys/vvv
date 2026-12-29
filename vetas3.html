@@ -428,6 +428,10 @@
   <!-- ================= BIOCIDŲ APSKAITOS ŽURNALAS ================= -->
   <div id="tab-biocides" class="hidden">
     <section class="card" id="bio-stock-card">
+      <div id="bio-credential-alerts" role="status"></div>
+      <details id="bio-credentials" hidden><summary>Kvalifikacijos ir leidimai</summary>
+      <div class="kv"><label>Reikalavimas<select id="bio-cred-requirement"></select></label><label>Dokumento turėtojas<select id="bio-cred-holder-type"><option>Asmuo</option><option>Įmonė</option></select></label><label>Vardas / įmonė<input id="bio-cred-holder"></label><label>Dokumento numeris<input id="bio-cred-number"></label><label>Išduotas<input id="bio-cred-from" type="date"></label><label>Galioja iki<input id="bio-cred-until" type="date"></label><label><input id="bio-cred-indefinite" type="checkbox"> Neterminuotas</label></div>
+      <label><input id="bio-cred-confirm" type="checkbox"> Patikrinau, kad dokumentas suteikia teisę pagal konkretų reikalavimą ir sandėlį.</label><button type="button" class="sec" id="bio-cred-save">Pridėti dokumentą</button><div id="bio-cred-message"></div><div id="bio-cred-list"></div></details>
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
         <h2 style="margin:0;">Biocidų likučiai <span class="mut" id="bio-stock-count"></span></h2>
         <label class="mut" style="margin:0;font-size:.86rem;"><input type="checkbox" id="bio-stock-zero" style="width:auto;"> rodyti ir tuščias partijas</label>
@@ -502,7 +506,7 @@
         <label><input type="checkbox" id="bio-ok"> Patvirtinu panaudojimą ir nurašymą iš pasirinktos partijos</label>
         <button type="button" id="bio-save" disabled>Įrašyti panaudojimą</button>
       </div>
-      <div id="bio-msg"></div>
+      <p id="bio-credential-use-status" class="mut" role="status"></p><div id="bio-msg"></div>
     </section>
 
     <section class="card">
@@ -1003,10 +1007,10 @@
 
 <div id="print-sheet"></div>
 
-<script src="js/app-core.js?v=20261228-pdfname1"></script>
+<script src="js/app-core.js?v=20261229-bio2"></script>
 <script src="js/animals.js?v=20261228-shortnum1"></script>
 <script src="js/paraiskos.js?v=20261227-autofill1"></script>
-<script src="js/invoices.js?v=20261228-supplies1"></script>
+<script src="js/invoices.js?v=20261229-bio2"></script>
 <script src="js/preparation-documents.js"></script>
 <script src="js/preparation-descriptions.js?v=20261226-vmvt2"></script>
 <script src="js/preparation-open-registry.js"></script>
@@ -1014,8 +1018,8 @@
 <script src="js/upd-api-documents.js?v=20261228-islaukos7"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
-<script src="js/medicine-ledgers.js?v=20261229-bio1"></script>
-<script src="js/biocide-assist.js?v=20261229-bio1"></script>
+<script src="js/medicine-ledgers.js?v=20261229-bio2"></script>
+<script src="js/biocide-assist.js?v=20261229-bio2"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
@@ -1027,7 +1031,7 @@
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
 <script src="js/monthly-archive.js?v=20261228-pdfname1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/supabase.js?v=20261226reset1"></script>
+<script src="js/supabase.js?v=20261229-bio2"></script>
 <script src="js/r2-storage-checks.js"></script>
 <script src="js/cloud-backup.js"></script>
 <script src="js/auto-backup.js"></script>

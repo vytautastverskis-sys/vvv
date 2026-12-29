@@ -572,7 +572,9 @@ function loadM(){
     movements: m.movements || [],
     wasteLog: Array.isArray(m.wasteLog) ? m.wasteLog : [],
     paraiskos: Array.isArray(m.paraiskos) ? m.paraiskos : [],
-    monthlyArchives: Array.isArray(m.monthlyArchives) ? m.monthlyArchives : []
+    monthlyArchives: Array.isArray(m.monthlyArchives) ? m.monthlyArchives : [],
+    supplyExpenses: Array.isArray(m.supplyExpenses) ? m.supplyExpenses : [],
+    biocideCredentials: Array.isArray(m.biocideCredentials) ? m.biocideCredentials : []
   };
 }
 function loadT(){

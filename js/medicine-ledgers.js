@@ -2091,7 +2091,7 @@ function renderBio(){
     if($("bio-stock-count")) $("bio-stock-count").textContent=bioBatches.length?`(${bioBatches.length} part.)`:"";
     if($("bio-stock-empty")) $("bio-stock-empty").classList.toggle("hidden",bioBatches.length>0);
     bioStockTbl.classList.toggle("hidden",bioBatches.length===0);
-    tableOf(bioStockTbl,["Sandėlis","Laisva","Biocidas","Rūšis","Serija","Pagaminimo data","Galioja iki","Pakuotė"],
+    tableOf(bioStockTbl,["Sandėlis","Laisva","Biocidas","Rūšis","Naudotojo kategorija","Serija","Pagaminimo data","Galioja iki","Pakuotė"],
       bioBatches.map(b=>{
         const freeVal = fmtQ(availableQty(b)) + (b.unit ? " " + b.unit : "");
         return {
@@ -2100,6 +2100,7 @@ function renderBio(){
             freeVal,
             b.name,
             b.kind || "–",
+            window.vetBiocideAssist?.stockCategory(db.catalog[b.med_key],today).text||"Nepatikrinta",
             b.serial || "–",
             b.manufacture_date || "–",
             b.expiry || "be galiojimo",
@@ -2113,6 +2114,7 @@ function renderBio(){
     if(bioHeadFree) bioHeadFree.style.cssText = "white-space:nowrap;width:1%;text-align:right;";
     bioStockTbl.querySelectorAll("tbody tr").forEach(row=>{
       if(row.cells[1]) row.cells[1].style.cssText = "white-space:nowrap;width:1%;text-align:right;font-weight:700;";
+      const idx=Array.from(row.parentNode?.children||[]).indexOf(row);const badge=window.vetBiocideAssist?.stockCategory(db.catalog[bioBatches[idx]?.med_key],today);if(badge&&row.cells[4]){row.cells[4].style.color=badge.color;row.cells[4].style.fontWeight="600";}
     });
   }
   const owner=$("bio-owner").value||$("active-farm").value||VET_OWNER;
@@ -2167,6 +2169,8 @@ $("bio-save").onclick=()=>{
   if(!$("bio-ok").checked||!(q>0)||q>availableQty(b)||!$("bio-date").value||!norm($("bio-purpose").value)||!norm($("bio-user").value)){
     msg(box,"err","Patikrink datą, paskirtį, asmenį ir kiekį; kiekis negali viršyti partijos likučio.");return;
   }
+  const qualification=window.vetBiocideAssist?.currentQualification?.();
+  if(qualification?.state==="missing"){msg(box,"err","Trūksta galiojančio dokumento: "+qualification.missing.join("; "));return;}
   const ov=window.vetOpenedVials;
   const bioAt=localDateTimeToIso($("bio-date").value,$("bio-time").value);
   const evalMs=Date.parse(bioAt);
