@@ -944,3 +944,8 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `js/biocide-assist.js`, `vetas3.html`: `cleanSearchName()` dabar nuima pakuotės dydžius ir be tarpo (`28kg`) bei tipinius sąskaitų aprašomuosius žodžius (`šarminis`, `ploviklis`, `dezinfekantas` ir t. t.), tad pvz. „Farm Extra šarminis ploviklis 28kg“ tampa „Farm Extra“; pridėta `bestRegistryQuery()` (jei tiksli frazė nieko neranda, automatiškai patrumpina nuo galo iki randamo pavadinimo NVSC kataloge); atnaujintas `?v=20261229-bio4`.
   - `tests/biocide-assist.test.cjs`: pridėti „Farm Extra šarminis ploviklis 28kg“ ir `bestRegistryQuery` vienetiniai testai.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Aiškus PDF įkėlimo mygtukas biocido kortelėje ir tuščio „Atidaryti išsaugotą PDF“ paslėpimas (šaka work/biocidu-pdf-mygtukas-20261229, bazė main dfffbc0)
+- Pakeista:
+  - `vetas3.html`, `js/biocide-assist.js`: vietoje paprasto failo įvesties laukelio pridėtas aiškus mygtukas **„📄 Įkelti oficialų PDF (DI)“** (`#bio-pdf-btn`, su būsena „⏳ Nuskaitomas PDF…“ vykdymo metu), o mygtukas **„Atidaryti išsaugotą PDF“** (`#bio-pdf-open`) rodomas tik tada, kai kortelėje jau yra išsaugotas PDF (`p?.pdfKey`); atnaujintas `?v=20261229-bio5`.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.

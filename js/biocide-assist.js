@@ -224,6 +224,7 @@
     if($("bio-calc-section"))$("bio-calc-section").hidden=!b;
     if(!b&&!card){selectedKey="";return;}
     const p=card?.biocideProfile;
+    if($("bio-pdf-open"))$("bio-pdf-open").hidden=!p?.pdfKey;
     if(selectedKey!==k){
       invalidateApplied();selectedKey=k;draftFile=null;$("bio-profile-json").value=p?JSON.stringify(p,null,2):"";$("bio-profile-confirm").checked=false;drawEditor();$("bio-scenario").value="";
       $("bio-place").value="";$("bio-calc-amount").value="";$("bio-calc-rate").value="";$("bio-calc-result").textContent="";
@@ -299,6 +300,7 @@
   async function extract(file){
     const {k,card}=current();if(!k||!card)return;
     $("bio-pdf").disabled=true;
+    if($("bio-pdf-btn")){$("bio-pdf-btn").disabled=true;$("bio-pdf-btn").textContent="⏳ Nuskaitomas PDF…";}
     try{
       if(file.size>20*1024*1024||await file.slice(0,5).text()!=="%PDF-")throw Error("Pasirink PDF iki 20 MB.");
       if(current().k!==k)return;
@@ -324,7 +326,7 @@
         const safeMsg=str(e?.message).replace(/AIza[0-9A-Za-z_-]+|sk-ant-[0-9A-Za-z_-]+/g,"[REDACTED]")||"Klaida skaitant PDF.";
         status(safeMsg+" Esama kortelė nepakeista; patikrintus duomenis gali įvesti ranka.");
       }
-    }finally{$("bio-pdf").disabled=false;$("bio-pdf").value="";}
+    }finally{$("bio-pdf").disabled=false;$("bio-pdf").value="";if($("bio-pdf-btn")){$("bio-pdf-btn").disabled=false;$("bio-pdf-btn").textContent="📄 Įkelti oficialų PDF (DI)";}}
   }
   function drawEditor(){
     const box=$("bio-profile-editor");box.replaceChildren();
@@ -433,6 +435,7 @@
     $("bio-calc-by-scope").onchange=()=>{invalidateApplied();clearConfirm();showScenario(false);};
     for(const id of ["bio-place","bio-calc-amount","bio-calc-rate"])$(id).oninput=()=>{invalidateApplied();clearConfirm();$("bio-calc-result").textContent="";};
     $("bio-calc-apply").onclick=apply;
+    if($("bio-pdf-btn"))$("bio-pdf-btn").onclick=()=>$("bio-pdf").click();
     $("bio-pdf").onchange=e=>{if(e.target.files[0])extract(e.target.files[0]);};
     $("bio-profile-save").onclick=saveProfile;
     $("bio-save").addEventListener("click",()=>{if(!$("bio-qty").value&&!$("bio-purpose").value){lastApplied=null;appliedBatch="";$("bio-calc-amount").value="";$("bio-calc-result").textContent="";}});
