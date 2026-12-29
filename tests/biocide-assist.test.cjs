@@ -38,4 +38,13 @@ assert.equal(cleanSearchName("Virkon S (1 kg)"),"Virkon S");
 assert.equal(bestRegistryQuery([{id:"1",name:"Farm Extra",description:"",authorizations:[]}],"Farm Extra kažkoks aprašymas 28kg"),"Farm Extra");
 assert.equal(regMatches("PNO4600","(10-14 17.5Mr)BPR-123(A-04PNO4600-25-1)"),true);
 assert.equal(regMatches("PNO4600","PNO9999"),false);
-console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, tablet rounding guard, manual mode, expiry, scenario formatting, registry status, regMatches and smart search cleanup.");
+// Documented density volume <-> mass conversion (e.g. Farm Extra ml norm -> kg stock)
+const farmEx={...s,min:50,max:100,per:10,basis:"l vandens",productUnit:"ml"};
+assert.throws(()=>calculate(farmEx,{amount:100,rate:50},"kg"),/tankį/i);
+const dRes=calculate(farmEx,{amount:100,rate:50},"kg",{densityGPerMl:1.2});
+assert.equal(dRes.product,500);
+assert.equal(dRes.stock,0.6);
+assert.equal(dRes.densityUsed,1.2);
+const dRev=calculate({...s,productUnit:"g",min:600,max:600,per:10},{amount:10,rate:600},"l",{densityGPerMl:1.2});
+assert.equal(dRev.stock,0.5);
+console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, documented density conversion, tablet rounding guard, manual mode, expiry, scenario formatting, registry status, regMatches and smart search cleanup.");

@@ -996,3 +996,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
     - Paspaudus ant kito biocido — iškart perjungiama į jo kortelę; paspaudus ant to paties dar kartą — kortelė uždaroma.
     - Atnaujinti `?v=20261229-bio10` ir `tests/clean-start.test.cjs`.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Dokumentuoto tankio (g/ml arba kg/l) tūrio↔masės konversija biocidų skaičiuoklėje (šaka work/biocidu-tankio-konversija-20261229, bazė main 7f72f2e)
+- Pakeista:
+  - `js/biocide-assist.js`, `vetas3.html`:
+    - Biocido kortelėje pridėti neprivalomi laukai **`Tankis (g/ml arba kg/l)`** (`densityGPerMl`, patikra `0.3–5.0`) ir **`Tankio šaltinis`** (`densitySource`, pvz. SDL 9 sk.); DI promptas papildytas ištraukti `densityGPerMl` tik jei aiškiai nurodytas PDF (niekada nespėjant).
+    - `convert()` ir `calculate()` dabar leidžia perskaičiuoti `ml`/`l` ↔ `g`/`kg` **tik** tada, kai kortelėje įvestas ir patvirtintas dokumentuotas tankis (pvz., *Farm Extra* `500 ml × 1,2 g/ml = 0,6 kg`), o skaičiuoklės rezultatas aiškiai parodo abu dydžius ir pritaikytą tankį. Jei tankis neįvestas – konversija lieka užblokuota su aiškia nuoroda į kortelės tankio lauką.
+    - Tankis taip pat rodomas kompaktiškoje biocido kortelėje po „Biocidų likučiais“; atnaujintas `?v=20261229-bio11`.
+  - `tests/biocide-assist.test.cjs`: pridėti `ml→kg` ir `g→l` konversijos bei blokuojamo trūkstamo tankio vienetiniai testai.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
