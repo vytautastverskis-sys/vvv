@@ -171,7 +171,101 @@
     return dateOK(d)&&d>t?d:t;
   };
   const clearConfirm=()=>{$("bio-ok").checked=false;updateBioSave();};
-  let selectedKey="",manualCardKey="",draftFile=null,previewUrl="",appliedBatch="",lastApplied=null,registry=null;
+  let selectedKey="",manualCardKey="",activeStockBatchId="",draftFile=null,previewUrl="",appliedBatch="",lastApplied=null,registry=null;
+  function formatCompactNorm(s){
+    if(!s||s.mode==="manual")return "Rankinis";
+    const r=number(s.min)===number(s.max)?String(s.min):(s.min+"–"+s.max);
+    let txt=r+" "+s.productUnit+" / "+s.per+" "+s.basis;
+    if(s.mode==="coverage"&&positive(s.coverage)&&s.scopeUnit)txt+=" ("+s.coverage+" "+s.basis+"/"+s.scopeUnit+")";
+    return txt;
+  }
+  function renderStockDetail(){
+    const box=$("bio-stock-detail"),tbl=$("bio-stock-table");
+    if(!box||!tbl)return;
+    tbl.querySelectorAll("tbody tr").forEach(tr=>tr.classList.toggle("bio-stock-selected",Boolean(activeStockBatchId&&tr.dataset.batchId===activeStockBatchId)));
+    if(!activeStockBatchId){box.hidden=true;box.replaceChildren();return;}
+    const db=loadM(),b=db.batches?.[activeStockBatchId];
+    if(!b){activeStockBatchId="";box.hidden=true;box.replaceChildren();return;}
+    const mk=b.med_key||key(b.name),card=db.catalog?.[mk]||null;
+    const p=card?.biocideProfile,linked=card?.biocideRegistry;
+    const refDate=effectiveCheckDate(),regState=evaluateRegistryStatus(card,p,registry,refDate);
+    const isVerified=validProfile(p,refDate)&&regState.ok;
+    box.replaceChildren();
+    const hdr=make("div");hdr.className="row";hdr.style.cssText="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
+    const titleWrap=make("div");
+    const title=make("strong",card?.name||b.name);
+    const metaBits=[];
+    if(p?.registration||linked?.authorization)metaBits.push("Liudijimas: "+(p?.registration||linked?.authorization));
+    if(p?.validUntil)metaBits.push("galioja iki "+p.validUntil);
+    if(isVerified)metaBits.push("patvirtinta");
+    else if(p)metaBits.push("reikia patikros");
+    else metaBits.push("kortelė nesukurta");
+    const meta=make("div",metaBits.join(" · "));meta.className="mut";meta.style.fontSize=".82rem";
+    titleWrap.append(title,meta);
+    const btns=make("div");btns.className="row";btns.style.cssText="gap:6px;flex-wrap:wrap;";
+    if(availableQty(b)>0){
+      const useBtn=make("button","Naudoti / skaičiuoti");useBtn.type="button";useBtn.className="sec";useBtn.style.cssText="padding:3px 9px;font-size:.82rem;";
+      useBtn.onclick=()=>{
+        const bOwner=b.owner||"vet";
+        if($("bio-owner")&&$("bio-owner").value!==bOwner){$("bio-owner").value=bOwner;if(typeof renderBio==="function")renderBio();}
+        manualCardKey="";$("bio-batch").value=b.id;clearConfirm();refresh();
+        $("bio-assist").scrollIntoView({block:"start"});
+      };
+      btns.append(useBtn);
+    }
+    const editBtn=make("button",p?"Redaguoti kortelę":"Sukurti / įkelti PDF");editBtn.type="button";editBtn.className="sec";editBtn.style.cssText="padding:3px 9px;font-size:.82rem;";
+    editBtn.onclick=()=>{
+      const hasOpt=Array.from($("bio-batch").options).some(o=>o.value===b.id);
+      if(hasOpt){manualCardKey="";$("bio-batch").value=b.id;}
+      else{invalidateApplied();$("bio-batch").value="";manualCardKey=mk;}
+      clearConfirm();refresh();
+      const details=$("bio-assist").querySelector("details");
+      if(details)details.open=true;
+      $("bio-assist").scrollIntoView({block:"start"});
+    };
+    btns.append(editBtn);
+    if(p?.pdfKey){
+      const pdfBtn=make("button","Atidaryti PDF");pdfBtn.type="button";pdfBtn.className="sec";pdfBtn.style.cssText="padding:3px 9px;font-size:.82rem;";
+      pdfBtn.onclick=async()=>{try{const d=await prepDocumentGet(p.pdfKey);if(!d?.blob)throw Error("PDF šiame įrenginyje nėra.");const url=URL.createObjectURL(d.blob),a=make("a");a.href=url;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){status(e.message);}};
+      btns.append(pdfBtn);
+    }
+    const closeBtn=make("button","✕");closeBtn.type="button";closeBtn.className="sec";closeBtn.title="Uždaryti";closeBtn.style.cssText="padding:3px 8px;font-size:.82rem;";
+    closeBtn.onclick=()=>{activeStockBatchId="";renderStockDetail();};
+    btns.append(closeBtn);
+    hdr.append(titleWrap,btns);
+    box.append(hdr);
+    const regDesc=str(linked?.record?.description);
+    if(regDesc){
+      const descEl=make("div",regDesc);descEl.className="mut";descEl.style.cssText="margin-top:6px;font-size:.84rem;";
+      box.append(descEl);
+    }
+    if(p&&Array.isArray(p.scenarios)&&p.scenarios.length){
+      const tWrap=make("div");tWrap.className="tw";
+      const mt=make("table");
+      const thead=make("thead"),hr=make("tr");
+      for(const h of ["Kam skirta (paskirtis)","Norma / koncentracija","Sąlygos, ekspozicija, apribojimai","PDF p."])hr.append(make("th",h));
+      thead.append(hr);mt.append(thead);
+      const tbody=make("tbody");
+      for(const sc of p.scenarios){
+        if(!sc||typeof sc!=="object")continue;
+        const tr=make("tr");
+        tr.append(make("td",str(sc.purpose)||"–"));
+        const normTd=make("td",formatCompactNorm(sc));normTd.style.whiteSpace="nowrap";normTd.style.fontWeight="600";
+        tr.append(normTd);
+        const condTxt=[str(sc.conditions),str(sc.restrictions)].filter(Boolean).join(" · ")||"–";
+        tr.append(make("td",condTxt));
+        const pgTd=make("td",sc.page?"p. "+sc.page:"–");pgTd.style.whiteSpace="nowrap";
+        tr.append(pgTd);
+        tbody.append(tr);
+      }
+      mt.append(tbody);tWrap.append(mt);box.append(tWrap);
+    }else{
+      const empty=make("div","Šio biocido naudojimo instrukcijos lentelė dar nesukurta. Paspausk „Sukurti / įkelti PDF“.");
+      empty.className="mut";empty.style.cssText="margin-top:6px;font-size:.85rem;";
+      box.append(empty);
+    }
+    box.hidden=false;
+  }
   function clearPdfPreview(){
     if(previewUrl){try{URL.revokeObjectURL(previewUrl);}catch{}previewUrl="";}
     if($("bio-pdf-frame"))$("bio-pdf-frame").src="about:blank";
@@ -210,6 +304,7 @@
     }
   }
   function refresh(){
+    renderStockDetail();
     const {db,b,k,card}=current(),id=b?.id||"",refDate=effectiveCheckDate();
     if(b)manualCardKey="";
     const cards=Object.entries(db.catalog).filter(([,c])=>c&&isBiocideKind(c.kind));
@@ -508,6 +603,15 @@
   }
   function init(){
     if(!$("bio-assist"))return;
+    if($("bio-stock-table")){
+      $("bio-stock-table").addEventListener("click",e=>{
+        const tr=e.target?.closest?.("tbody tr");
+        const bid=tr?.dataset?.batchId;
+        if(!bid)return;
+        activeStockBatchId=activeStockBatchId===bid?"":bid;
+        renderStockDetail();
+      });
+    }
     $("bio-batch").addEventListener("change",()=>{manualCardKey="";refresh();});
     $("bio-owner").addEventListener("change",()=>{manualCardKey="";invalidateApplied();refresh();});
     $("bio-date").addEventListener("change",()=>{invalidateApplied();refresh();});

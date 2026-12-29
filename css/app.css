@@ -61,6 +61,10 @@
   #bio-calc-info{background:var(--surface-2,rgba(148,163,184,.1));padding:8px 10px;border-radius:6px;font-size:.86rem;line-height:1.4}
   #bio-assist details{min-width:0;max-width:100%}
   #bio-assist .row{gap:8px;align-items:center}
+  #bio-stock-table tbody tr.bio-stock-selected{background:rgba(37,99,235,.12)!important}
+  #bio-stock-detail table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:6px}
+  #bio-stock-detail th,#bio-stock-detail td{padding:4px 7px;border-bottom:1px solid var(--line,#cbd5e1);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+  #bio-stock-detail th{font-weight:700;font-size:.8rem;color:var(--mut,#64748b)}
 
   #print-sheet{display:none}
   @media print{

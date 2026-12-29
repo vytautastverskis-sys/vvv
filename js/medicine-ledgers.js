@@ -2111,7 +2111,14 @@ function renderBio(){
       r=>({cls:(r.exp && r.exp < today) ? "bad" : ""}));
     const bioHeadFree = bioStockTbl.querySelector("thead th:nth-child(2)");
     if(bioHeadFree) bioHeadFree.style.cssText = "white-space:nowrap;width:1%;text-align:right;";
-    bioStockTbl.querySelectorAll("tbody tr").forEach(row=>{
+    bioStockTbl.querySelectorAll("tbody tr").forEach((row, idx)=>{
+      const b = bioBatches[idx];
+      if(b){
+        row.dataset.batchId = b.id;
+        row.dataset.medKey = b.med_key || key(b.name);
+        row.style.cursor = "pointer";
+        row.title = "Paspausk, kad peržiūrėtum biocido instrukcijų lentelę";
+      }
       if(row.cells[1]) row.cells[1].style.cssText = "white-space:nowrap;width:1%;text-align:right;font-weight:700;";
     });
   }

@@ -987,3 +987,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
     - Atnaujintas `?v=20261229-bio9`.
   - `tests/biocide-assist.test.cjs`: pridėti `regMatches` vienetiniai testai.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Kompaktiška biocido kortelė paspaudus ant eilutės „Biocidų likučiuose“ (šaka work/biocidu-likuciu-kompaktiska-lentele-20261229, bazė main b2d8532)
+- Pakeista:
+  - `vetas3.html`, `css/app.css`, `js/medicine-ledgers.js`, `js/biocide-assist.js`:
+    - Kiekviena `#bio-stock-table` („Biocidų likučiai“) eilutė tapo paspaudžiama (`data-batch-id`, `cursor: pointer`).
+    - Paspaudus ant bet kurio biocido (pvz., *Farm Extra*), po lentele iškart atsiveria kompaktiška kortelė (`#bio-stock-detail`) su liudijimu, galiojimu, trumpu NVSC aprašymu ir paskirčių / koncentracijų / sąlygų / PDF puslapių lentele bei greitais mygtukais (*Naudoti / skaičiuoti*, *Redaguoti kortelę*, *Atidaryti PDF*, *✕*).
+    - Paspaudus ant kito biocido — iškart perjungiama į jo kortelę; paspaudus ant to paties dar kartą — kortelė uždaroma.
+    - Atnaujinti `?v=20261229-bio10` ir `tests/clean-start.test.cjs`.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
