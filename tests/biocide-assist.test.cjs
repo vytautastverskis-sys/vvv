@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {calculate,validate,convert,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,bestRegistryQuery}=require("../js/biocide-assist.js");
+const {calculate,validate,convert,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,bestRegistryQuery,regMatches}=require("../js/biocide-assist.js");
 const s={purpose:"Bandomasis objektas",quote:"Sintetinis dokumento pavyzdys",page:1,mode:"dilution",basis:"l vandens",productUnit:"ml",min:20,max:40,per:10};
 assert.equal(calculate(s,{amount:20,rate:30},"ml").stock,60);
 assert.equal(calculate(s,{amount:20,rate:30},"l").stock,0.06);
@@ -36,4 +36,6 @@ assert.equal(cleanSearchName("Farm Extra 20 l"),"Farm Extra");
 assert.equal(cleanSearchName("Farm Extra šarminis ploviklis 28kg"),"Farm Extra");
 assert.equal(cleanSearchName("Virkon S (1 kg)"),"Virkon S");
 assert.equal(bestRegistryQuery([{id:"1",name:"Farm Extra",description:"",authorizations:[]}],"Farm Extra kažkoks aprašymas 28kg"),"Farm Extra");
-console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, tablet rounding guard, manual mode, expiry, scenario formatting, registry status and smart search cleanup.");
+assert.equal(regMatches("PNO4600","(10-14 17.5Mr)BPR-123(A-04PNO4600-25-1)"),true);
+assert.equal(regMatches("PNO4600","PNO9999"),false);
+console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, tablet rounding guard, manual mode, expiry, scenario formatting, registry status, regMatches and smart search cleanup.");

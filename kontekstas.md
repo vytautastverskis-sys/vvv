@@ -978,3 +978,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `js/treatments.js`: `availableBatchesForFarm()` dabar išfiltruoja biocidus (`!isBiocideKind(b.kind)`), todėl registruojant gydymą biocidai neberodomi vaistų pasirinkimo sąraše (jie nurašomi tik atskirai Biocidų žurnale).
   - `vetas3.html`, `tests/*.test.cjs`: atnaujintas `js/treatments.js?v=20261229-nobio1`.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Biocido kortelės patvirtinimo klaidų rodymas ir pilno NVSC liudijimo Nr. atpažinimas (šaka work/biocidu-patvirtinimo-klaida-20261229, bazė main fc353d2)
+- Pakeista:
+  - `vetas3.html`, `js/biocide-assist.js`:
+    - Prie pat mygtuko **„Patvirtinti ir išsaugoti kortelę“** pridėtas ryškus raudonas klaidos blokas `#bio-profile-err` (`role="alert"`), o jei klaida yra konkrečiame scenarijuje – nurodomas jo numeris/pavadinimas ir jis automatiškai išskleidžiamas.
+    - Pridėta `regMatches(a, b)`: atpažįsta atvejus, kai NVSC turi pilną ilgą liudijimo numerį (pvz. `(10-14 17.5Mr)BPR-...(A-04PNO4600-...)`), o PDF – trumpąjį kodą (`PNO4600`), kartu vis tiek griežtai blokuojant skirtingus liudijimus.
+    - Atnaujintas `?v=20261229-bio9`.
+  - `tests/biocide-assist.test.cjs`: pridėti `regMatches` vienetiniai testai.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.

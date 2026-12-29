@@ -73,6 +73,14 @@
     return records.filter(r=>!q||[r.name,r.description,r.id,...r.authorizations.map(a=>a.number)].join(" ").toLocaleLowerCase("lt").includes(q));
   }
   const normReg = v => str(v).replace(/\s+/g,"").toUpperCase();
+  function regMatches(a, b){
+    const na=normReg(a), nb=normReg(b);
+    if(!na||!nb)return false;
+    if(na===nb)return true;
+    const short=na.length<=nb.length?na:nb;
+    const long=na.length<=nb.length?nb:na;
+    return short.length>=5 && /[A-Z0-9]{5,}/.test(short) && long.includes(short);
+  }
   function dateOK(d){
     if(typeof d!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;
     const t=Date.parse(d+"T00:00:00Z");return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===d;
@@ -117,8 +125,8 @@
     if(!rec){
       return {ok:false,code:"missing",note:"Susietas produktas nerastas naujausiame galiojančių NVSC eksporte – reikia patikros; automatinis skaičiavimas sustabdytas."};
     }
-    const targetReg=normReg(p?.registration||linked.authorization);
-    const activeAuth=rec.authorizations.find(a=>normReg(a.number)===targetReg&&a.active==="1"&&dateOK(a.to)&&a.to>=refDate);
+    const targetReg=p?.registration||linked.authorization;
+    const activeAuth=rec.authorizations.find(a=>regMatches(a.number,targetReg)&&a.active==="1"&&dateOK(a.to)&&a.to>=refDate);
     if(!activeAuth){
       return {ok:false,code:"expired_or_mismatch",note:"NVSC liudijimas nebegalioja, neaktyvus arba nesutampa su kortelės liudijimu – reikia patikros."};
     }
@@ -149,7 +157,7 @@
     }
     return base;
   }
-  const api={calculate,validate,convert,parseXML,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,bestRegistryQuery,NVSC};
+  const api={calculate,validate,convert,parseXML,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,bestRegistryQuery,regMatches,NVSC};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   root.vetBiocideAssist=api;
   if(!root.document)return;
@@ -337,7 +345,7 @@
       if(!Array.isArray(parsed.scenarios)||!parsed.scenarios.length)throw Error("Nepavyko išgauti scenarijų.");
       const draft={...parsed,source:file.name,verified:false};draftFile=file;
       $("bio-profile-json").value=JSON.stringify(draft,null,2);$("bio-profile-confirm").checked=false;drawEditor();
-      const regMismatch=card.biocideRegistry&&str(draft.registration)&&normReg(card.biocideRegistry.authorization)!==normReg(draft.registration);
+      const regMismatch=card.biocideRegistry&&str(draft.registration)&&!regMatches(card.biocideRegistry.authorization,draft.registration);
       status(regMismatch
         ?"Dėmesio: PDF liudijimo Nr. ("+draft.registration+") nesutampa su susietu NVSC registru ("+card.biocideRegistry.authorization+") – patvirtinimas blokuojamas, kol nesutikrinsi."
         :"Juodraštis paruoštas. Sutikrink tapatybę, kiekvieną normą, sąlygą ir PDF puslapį.");
@@ -419,15 +427,34 @@
     const add=make("button","Pridėti paskirtį");add.type="button";add.className="sec";add.onclick=()=>{p.scenarios.push({mode:"manual",purpose:"",page:null,quote:""});sync();drawEditor();};box.append(add);
   }
   async function saveProfile(){
+    const showErr=msg=>{
+      status(msg);
+      const box=$("bio-profile-err");
+      if(box){box.textContent=msg||"";box.hidden=!msg;if(msg)box.scrollIntoView({block:"nearest"});}
+    };
+    showErr("");
     try{
       const {k,card}=current();if(!card||!k)throw Error("Pasirink produkto kortelę.");
-      if(!$("bio-profile-confirm").checked)throw Error("Pirma sutikrink ir patvirtink visą instrukciją.");
+      if(!$("bio-profile-confirm").checked)throw Error("Pirma pažymėk varnelę „Sutikrinau produkto tapatybę…“.");
       const p=JSON.parse($("bio-profile-json").value);
-      if(!str(p.registration)||!str(p.source)||!str(p.version)||!str(p.productName)||!dateOK(p.validUntil)||p.validUntil<today()||!Array.isArray(p.scenarios)||!p.scenarios.length)throw Error("Trūksta galiojančio dokumento tapatybės arba scenarijų.");
-      if(card.biocideRegistry&&normReg(card.biocideRegistry.authorization)!==normReg(p.registration))throw Error("PDF liudijimo numeris nesutampa su susietu registru.");
+      if(!str(p.productName))throw Error("Trūksta produkto pavadinimo PDF.");
+      if(!str(p.registration))throw Error("Trūksta liudijimo numerio.");
+      if(!str(p.version))throw Error("Trūksta dokumento redakcijos.");
+      if(!str(p.source))throw Error("Trūksta PDF failo / šaltinio pavadinimo.");
+      if(!dateOK(p.validUntil))throw Error("Neteisinga „Galioja iki“ data (turi būti MMMM-MM-DD).");
+      if(p.validUntil<today())throw Error("Instrukcijos galiojimo data („Galioja iki“) jau pasibaigusi.");
+      if(!Array.isArray(p.scenarios)||!p.scenarios.length)throw Error("Pridėk bent vieną leidžiamą paskirtį (scenarijų).");
+      if(card.biocideRegistry&&!regMatches(card.biocideRegistry.authorization,p.registration))throw Error("PDF liudijimo Nr. („"+p.registration+"“) nesutampa su susietu NVSC registru („"+card.biocideRegistry.authorization+"“).");
       const regState=evaluateRegistryStatus(card,p,registry,today());
       if(!regState.ok)throw Error(regState.note);
-      p.scenarios.forEach(validate);
+      const scenarioEls=Array.from($("bio-profile-editor")?.querySelectorAll(":scope > details")||[]);
+      p.scenarios.forEach((sc,idx)=>{
+        try{validate(sc);}
+        catch(err){
+          if(scenarioEls[idx])scenarioEls[idx].open=true;
+          throw Error("Scenarijus #"+(idx+1)+" („"+(str(sc?.purpose)||"be pavadinimo")+"“): "+err.message);
+        }
+      });
       if(!confirm("Patvirtini, kad "+p.productName+" ("+p.registration+") atitinka "+card.name+" ir visos taisyklės sutikrintos su oficialiu dokumentu?"))return;
       if(draftFile){
         const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await draftFile.arrayBuffer())),b=>b.toString(16).padStart(2,"0")).join("");
@@ -439,7 +466,7 @@
       if(old){const history=Array.isArray(latest.card.biocideProfileHistory)?latest.card.biocideProfileHistory:[];latest.card.biocideProfileHistory=[...history,old];}
       latest.card.biocideProfile=p;persist(STORE_M,latest.db);
       $("bio-profile-confirm").checked=false;draftFile=null;selectedKey="";refresh();status("Patvirtinta instrukcija išsaugota produkto kortelėje. PDF kopija, jei įkelta, saugoma šiame įrenginyje.");
-    }catch(e){status(e.message);}
+    }catch(e){showErr(e.message);}
   }
   async function catalogDB(){
     return new Promise((resolve,reject)=>{const r=indexedDB.open("vet-nvsc-biocides-v1",1);r.onupgradeneeded=()=>r.result.createObjectStore("catalog");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
