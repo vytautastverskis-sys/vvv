@@ -67,6 +67,15 @@
   #bio-stock-detail th{font-weight:700;font-size:.8rem;color:var(--mut,#64748b)}
   tr.cancelled-row td{text-decoration:line-through;opacity:.72}
 
+  .voice-guide-box{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(2,132,199,.35)}
+  .voice-guide-box.listening{box-shadow:inset 0 0 0 2px var(--acc);border-radius:6px;padding:8px}
+  .voice-guide-status{font-weight:600;color:var(--acc);font-size:.88rem;margin:6px 0 3px}
+  .voice-guide-heard{font-size:.82rem;color:var(--mut);min-height:1.1em}
+  .voice-active-field{outline:3px solid var(--acc)!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(47,111,79,.18)!important;border-radius:6px}
+  .voice-step-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+  .voice-step-pills button{padding:3px 8px;font-size:.76rem;border-radius:99px;background:var(--card);color:var(--mut);border:1px solid var(--line)}
+  .voice-step-pills button.on{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+
   #print-sheet{display:none}
   @media print{
     @page{size:A4 landscape;margin:6mm}

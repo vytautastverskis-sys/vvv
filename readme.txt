@@ -693,3 +693,10 @@ Preparatų kortelės: VMVT rekvizitai pirmiausia išsaugomi pasirinktoje kortel�
 VVAIS paraiškos: iš nustatymų paimami veterinaro rekvizitai, iš ūkio ir tiekėjo kortelių – gavėjo ir tiekėjo duomenys. Nuskaityti laukai peržiūrimi prieš išsaugojimą. Užpajamavimo žurnale rodomos susietos paraiškos ir yra nesusietų sąskaitų filtras. Paraiškos atskirai nepildo sandėlio. Sąskaitų failų R2 archyvas ir datų ZIP eksportas yra atskira funkcija nuo preparatų PDF ir nuo paslėpto seno VMVT ZIP paketo.
 
 Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to atskirai projektuoti gydymo žurnalo laukų pasiūlymus pagal preparato kortelę. Išsamus perdavimas ir patikrų ribos – kontekstas.md.
+
+2026-12-29 – balso vedlys po visus 26 gydymo laukus (sujungta į main, atsarginė šaka backup-main-2026-12-29-pries-balso-laukus)
+- Prie esamo atjungiamo balso skydelio (#t-voice-panel / js/voice-input.js) prijungtas vietinis balso vedlys (js/voice-treatment.js, saugi sąsaja js/treatments.js, paryškinimas css/app.css), veikiantis be išorinio DI (naršyklės lt-LT balsas + įgarsinimas + komandų laukelis).
+- Leidžia judėti per visus 26 gydymo laukus (įsk. būklę, komentarą, temperatūrą, tešmens ketvirčius, kurso paros/kartai pasirinkimą, baigtį) arba 12 pagrindinių greituoju režimu; palaiko „toliau“, „atgal“, „pakartok“, „perskaityk viską“, „išvalyk“, „pridėti vaistą“, „pridėti gyvulį ...“, peršokimą į bet kurį lauką, lietuvišką fonetinę realių sandėlio partijų paiešką ir žymėjimą „🎤 Balsu“ juodraščiuose.
+- Nurašymas vyksta tik atidarius peržiūrą ir paspaudus mygtuką arba pasakius tikslią frazę „patvirtinu ir nurašau“ (narkotikų atskira eilė išlaikyta).
+- Testai: JS sintaksė OK, tests/voice-input.test.cjs PASS, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai). Liko gyvas bandymas telefone.
+

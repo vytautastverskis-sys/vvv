@@ -591,10 +591,13 @@ function renderTreatMedRows(){
 
   tMedRows.forEach((row, idx) => {
     const wrap = el("div", null, "med-line");
+    wrap.dataset.medRowIndex = String(idx);
     let updateVialPreview = () => {};
 
     const l1 = el("label"); l1.appendChild(el("span", "Vaistas ir partija (iš ūkio arba Mano sandėlio)"));
     const s = el("select");
+    s.dataset.medRowIndex = String(idx);
+    s.dataset.medField = "batchId";
     s.appendChild(el("option", "— pasirink vaistą —")).value = "";
     for(const b of batches){
       const reserved = pendingNarcQty(b.id, nPending);
@@ -618,6 +621,8 @@ function renderTreatMedRows(){
     const l2 = el("label"); l2.appendChild(el("span", "Sunaudotas kiekis"));
     const qWrap = el("div"); qWrap.className = "row"; qWrap.style.cssText = "gap:4px;align-items:center;";
     const iq = el("input"); iq.type = "number"; iq.step = "0.001"; iq.min = "0"; iq.placeholder = "pvz. 15"; iq.value = row.qty || "";
+    iq.dataset.medRowIndex = String(idx);
+    iq.dataset.medField = "qty";
     iq.style.flex = "1";
     let syncFromQty = () => {};
     iq.oninput = () => { row.qty = iq.value; row._manualDoseOverride = true; syncFromQty(); updateVialPreview(); refreshCost(); };
@@ -710,6 +715,8 @@ function renderTreatMedRows(){
     routes.forEach(route=>{const option=el("option");option.value=route;routeList.appendChild(option);});
     const l4 = el("label"); l4.appendChild(el("span", "Vaisto naudojimo būdas"));
     const iroute = el("input"); iroute.type="text"; iroute.setAttribute("list",routeListId); iroute.placeholder="pvz. i/m (į raumenis)"; iroute.value=row.route||"";
+    iroute.dataset.medRowIndex = String(idx);
+    iroute.dataset.medField = "route";
     iroute.oninput = () => { row.route=iroute.value; };
     iroute.onchange = () => { row.route=iroute.value; row.withdrawalRulesDraft=null; renderTreatMedRows(); };
     l4.appendChild(iroute);
@@ -791,6 +798,8 @@ function renderTreatMedRows(){
     }
 
     const extraDet = document.createElement("details");
+    extraDet.dataset.medRowIndex = String(idx);
+    extraDet.dataset.medExtra = "1";
     extraDet.style.cssText = "grid-column:1 / -1;border:1px dashed #cbd5e1;border-radius:6px;padding:6px 8px;background:#f8fafc;";
     const extraSum = document.createElement("summary");
     extraSum.style.cssText = "cursor:pointer;font-size:.84rem;color:#475569;";
@@ -814,6 +823,8 @@ function renderTreatMedRows(){
     extraGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px;";
     const l3 = el("label"); l3.appendChild(el("span", "Dozavimas (aprašas)"));
     const idose = el("input"); idose.type = "text"; idose.placeholder = "pvz. 14 vnt. per kartą"; idose.value = row.dose || "";
+    idose.dataset.medRowIndex = String(idx);
+    idose.dataset.medField = "dose";
     const rowAnimalCount = () => {
       const c = typeof getTreatmentAnimalContext === "function" ? getTreatmentAnimalContext().count : 1;
       return Number.isInteger(c) && c >= 1 ? c : 1;
@@ -841,6 +852,8 @@ function renderTreatMedRows(){
     l5.appendChild(l5Sp);
     const cRow = el("div"); cRow.style.cssText = "display:flex;gap:4px;";
     const idays = el("input"); idays.type="number"; idays.min="0"; idays.step="1"; idays.placeholder="0/1 = 1 k.";
+    idays.dataset.medRowIndex = String(idx);
+    idays.dataset.medField = "courseDays";
     idays.style.flex = "1";
     idays.value=row.courseDays??"";
     const icmode = el("select"); icmode.style.width = "82px";
@@ -851,6 +864,8 @@ function renderTreatMedRows(){
 
     const l6 = el("label"); l6.appendChild(el("span", "Tarpas tarp dozių (val.)"));
     const iinterval=el("input"); iinterval.type="number"; iinterval.min="0.01"; iinterval.step="0.01"; iinterval.placeholder="pvz. 24 arba 12";
+    iinterval.dataset.medRowIndex = String(idx);
+    iinterval.dataset.medField = "intervalHours";
     iinterval.value=row.intervalHours??"";
     const onCourseChange = () => {
       l5Sp.textContent = row.courseMode === "doses" ? "Kartai (dozės)" : "Kurso trukmė (paromis)";
@@ -877,6 +892,8 @@ function renderTreatMedRows(){
 
     const l7 = el("label"); l7.appendChild(el("span", "Panaudojimo pobūdis (B1-457)"));
     const iusage = el("select");
+    iusage.dataset.medRowIndex = String(idx);
+    iusage.dataset.medField = "usageType";
     const optUse = el("option", "Sunaudota gydytojo gydymui"); optUse.value = "sunaudota";
     const optHand = el("option", "Perduota laikytojui tęstiniam gydymui (43.9 p.)"); optHand.value = "testinis";
     iusage.appendChild(optUse); iusage.appendChild(optHand);
@@ -4294,6 +4311,214 @@ window.vetTreatmentStage3 = Object.freeze({
   setAllFourUdderQuarters,
   syncIntramammaryDosesFromUdder
 });
+
+window.vetTreatmentFormApi = {
+  getFarms(){
+    const farms = loadA().farms || {};
+    return Object.values(farms).map(f => ({
+      id: f.id,
+      holder: f.holder || "",
+      holding: f.holding || "",
+      address: f.address || ""
+    }));
+  },
+  setFarm(farmId){
+    const sel = $("t-farm");
+    if(!sel) return false;
+    sel.value = farmId || "";
+    if(typeof sel.onchange === "function") sel.onchange();
+    else {
+      tSelectedAnimals = [];
+      if(typeof syncTreatForm === "function") syncTreatForm();
+    }
+    return sel.value === (farmId || "");
+  },
+  getFarmAnimals(farmId){
+    return getFarmAnimals(farmId || $("t-farm")?.value || "");
+  },
+  getSelectedAnimals(){
+    return tSelectedAnimals.slice();
+  },
+  selectAnimal(animalKey, opts){
+    const append = Boolean(opts && opts.append);
+    if(!animalKey) return false;
+    const aDb = loadA();
+    if(!aDb.animals || !aDb.animals[animalKey]) return false;
+    if(append){
+      if(!tSelectedAnimals.includes(animalKey)) tSelectedAnimals.push(animalKey);
+    } else {
+      tSelectedAnimals = [animalKey];
+    }
+    if(typeof applySelectedAnimalsToForm === "function") applySelectedAnimalsToForm();
+    if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
+    return true;
+  },
+  clearSelectedAnimals(){
+    tSelectedAnimals = [];
+    tUdderQuartersByAnimal = {};
+    if($("t-animal-num")) $("t-animal-num").value = "";
+    if($("t-species-sex")) $("t-species-sex").value = "";
+    if($("t-withhold-species")) $("t-withhold-species").value = "";
+    if($("t-age")) $("t-age").value = "";
+    if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
+    if(typeof renderUdderWidgetUi === "function") renderUdderWidgetUi();
+    if(typeof renderTreatMedRows === "function") renderTreatMedRows();
+  },
+  getUdderQuarters(){
+    const duApi = window.vetDiagnosesUdder;
+    const k = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
+    const qs = tUdderQuartersByAnimal[k] || [];
+    return duApi && typeof duApi.normalizeUdderQuarters === "function" ? duApi.normalizeUdderQuarters(qs) : qs.slice();
+  },
+  setUdderQuarters(quarters){
+    const duApi = window.vetDiagnosesUdder;
+    const qs = duApi && typeof duApi.normalizeUdderQuarters === "function"
+      ? duApi.normalizeUdderQuarters(quarters)
+      : (Array.isArray(quarters) ? quarters.slice() : []);
+    const k = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
+    tUdderQuartersByAnimal[k] = qs;
+    if(typeof renderUdderWidgetUi === "function") renderUdderWidgetUi();
+    if(typeof syncIntramammaryDosesFromUdder === "function") syncIntramammaryDosesFromUdder();
+    return qs;
+  },
+  markVoiceSourced(note){
+    tVoiceSourced = true;
+    if(note){
+      const cur = norm(tVoiceTranscript || "");
+      const add = norm(note);
+      if(add && !cur.includes(add)) tVoiceTranscript = cur ? `${cur}; ${add}` : add;
+    }
+  },
+  getMedRows(){
+    return tMedRows;
+  },
+  getAvailableBatches(farmId){
+    const fId = farmId || $("t-farm")?.value || "";
+    const mDb = loadM(), nPending = loadN().pending, farms = loadA().farms;
+    const ov = window.vetOpenedVials, evalMs = currentTreatmentEvalTimeMs();
+    const species = norm($("t-withhold-species")?.value || "");
+    const spMatch = typeof normalizeWithdrawalSpecies === "function" ? normalizeWithdrawalSpecies : normalizeWithdrawalMatch;
+    return availableBatchesForFarm(fId).map(b => {
+      const card = mDb.catalog[b.med_key] || {};
+      const freeUsable = ov ? ov.usableAvailableQty(b, card, nPending, evalMs) : availableQty(b, nPending);
+      const routes = [...new Set((card.withdrawalRules || [])
+        .filter(rule => !species || spMatch(rule.species) === spMatch(species))
+        .map(rule => norm(rule.route)).filter(Boolean))];
+      return {
+        id: b.id,
+        med_key: b.med_key,
+        name: b.name || "",
+        serial: b.serial || "",
+        expiry: b.expiry || "",
+        kind: b.kind || "",
+        unit: b.unit || "",
+        owner: b.owner || VET_OWNER,
+        ownerLabel: ownerLabel(b.owner, farms),
+        freeUsable,
+        routes
+      };
+    });
+  },
+  ensureMedRow(index){
+    const target = Math.max(0, Number(index) || 0);
+    while(tMedRows.length <= target){
+      tMedRows.push({ batchId: "", qty: "", dose: "", route: "", vialChoice: "auto", vialOpenedAt: "", courseDays: "", courseMode: "days", intervalHours: "", usageType: "sunaudota", withdrawalRulesDraft: null });
+    }
+    renderTreatMedRows();
+    return target;
+  },
+  addMedRow(){
+    tMedRows.push({ batchId: "", qty: "", dose: "", route: "", vialChoice: "auto", vialOpenedAt: "", courseDays: "", courseMode: "days", intervalHours: "", usageType: "sunaudota", withdrawalRulesDraft: null });
+    renderTreatMedRows();
+    return tMedRows.length - 1;
+  },
+  removeMedRow(index){
+    const idx = Number(index);
+    if(!Number.isInteger(idx) || idx < 0 || idx >= tMedRows.length) return false;
+    tMedRows.splice(idx, 1);
+    renderTreatMedRows();
+    return true;
+  },
+  updateMedRow(index, patch){
+    const idx = this.ensureMedRow(index);
+    const row = tMedRows[idx];
+    if(!row || !patch) return null;
+    if(Object.prototype.hasOwnProperty.call(patch, "batchId")){
+      row.batchId = patch.batchId || "";
+      row.route = "";
+      row.dose = "";
+      row.courseDays = "";
+      row.courseMode = "days";
+      row.intervalHours = "";
+      row._dosingAppliedCtx = "";
+      row._manualDoseOverride = false;
+      row.vialChoice = "auto";
+      row.vialOpenedAt = "";
+      row.withdrawalRulesDraft = null;
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, "qty")){
+      row.qty = patch.qty === null || patch.qty === undefined ? "" : String(patch.qty);
+      row._manualDoseOverride = true;
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, "route")){
+      row.route = patch.route || "";
+      row.withdrawalRulesDraft = null;
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, "dose")){
+      row.dose = patch.dose || "";
+      row._manualDoseOverride = true;
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, "courseMode")){
+      row.courseMode = patch.courseMode === "doses" ? "doses" : "days";
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, "courseDays")){
+      row.courseDays = patch.courseDays === null || patch.courseDays === undefined ? "" : String(patch.courseDays);
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, "intervalHours")){
+      row.intervalHours = patch.intervalHours === null || patch.intervalHours === undefined ? "" : String(patch.intervalHours);
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, "usageType")){
+      row.usageType = patch.usageType === "testinis" ? "testinis" : "sunaudota";
+    }
+    if(Object.prototype.hasOwnProperty.call(patch, "vialChoice")){
+      row.vialChoice = patch.vialChoice || "auto";
+    }
+    renderTreatMedRows();
+    if(Object.prototype.hasOwnProperty.call(patch, "batchId") && typeof syncIntramammaryDosesFromUdder === "function"){
+      syncIntramammaryDosesFromUdder();
+    }
+    return row;
+  },
+  isReviewOpen(){
+    const card = $("t-review-card");
+    return Boolean(tDraft && card && !card.classList.contains("hidden"));
+  },
+  getDraft(){
+    return tDraft;
+  },
+  openReview(){
+    const btn = $("t-to-review");
+    if(btn && typeof btn.onclick === "function") btn.onclick();
+    return {
+      ok: this.isReviewOpen(),
+      message: norm($("t-msgs")?.textContent || "")
+    };
+  },
+  closeReview(){
+    const btn = $("t-cancel");
+    if(btn && typeof btn.onclick === "function") btn.onclick();
+  },
+  commitReview(){
+    if(!this.isReviewOpen()) return { ok: false, message: "Pirmiausia atidaryk gydymo peržiūrą." };
+    const btn = $("t-commit");
+    if(btn && typeof btn.onclick === "function") btn.onclick();
+    return {
+      ok: !this.isReviewOpen(),
+      message: norm($("t-msgs")?.textContent || "")
+    };
+  }
+};
+
 
 
 

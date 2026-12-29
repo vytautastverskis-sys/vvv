@@ -1,0 +1,1474 @@
+/* Balso vedlys po visus gydymo įrašo laukus (veikia naršyklėje, be išorinio DI, tinka ir offline Android „lt-LT“) */
+(function(){
+  const FULL_STEPS = [
+    { id: "farm", label: "Ūkis / laikytojas", elId: "t-farm", prompt: "Pasakyk ūkio pavadinimą arba „toliau“.", aliases: ["ukis", "uki", "ukio", "laikytojas", "laikytojo", "sandelis"] },
+    { id: "date", label: "Gydymo data", elId: "t-date", prompt: "Pasakyk gydymo datą, pavyzdžiui „šiandien“, „vakar“ arba datą, arba „toliau“.", aliases: ["data", "gydymo data", "diena"] },
+    { id: "dose_time", label: "Pirmos dozės laikas", elId: "t-dose-time", prompt: "Pasakyk pirmos dozės laiką, pavyzdžiui „dabar“ arba „8:30“, arba „toliau“.", aliases: ["laikas", "dozes laikas", "pirmos dozes laikas", "valanda"] },
+    { id: "animal", label: "Gyvulio ženklinimo Nr.", elId: "t-animal-num", prompt: "Pasakyk gyvulio numerį, paskutinius skaitmenis arba gardo numerį.", aliases: ["gyvulys", "gyvulis", "gyvunas", "gyvulio numeris", "zenklinimo numeris", "ausies numeris"] },
+    { id: "species_sex", label: "Rūšis ir lytis", elId: "t-species-sex", prompt: "Pasakyk rūšį ir lytį arba „toliau“.", aliases: ["rusis ir lytis", "lytis", "rusis lytis"] },
+    { id: "withhold_species", label: "Gyvūno rūšis kortelei", elId: "t-withhold-species", prompt: "Pasakyk gyvūno rūšį vaisto kortelei arba „toliau“.", aliases: ["rusis", "gyvuno rusis", "korteles rusis", "islaukos rusis"] },
+    { id: "animal_category", label: "Gyvūno kategorija (B1-457)", elId: "t-animal-category", prompt: "Pasakyk kategoriją, pavyzdžiui „pieniniai“, „mėsiniai“, „veršelis“ arba „automatiškai“.", aliases: ["kategorija", "gyvuno kategorija", "etapas"] },
+    { id: "age", label: "Amžius", elId: "t-age", prompt: "Pasakyk amžių, pavyzdžiui „36 mėnesiai“, arba „toliau“.", aliases: ["amzius"] },
+    { id: "onset", label: "Pirmųjų ligos požymių data", elId: "t-onset", prompt: "Pasakyk pirmųjų ligos požymių datą arba „toliau“.", aliases: ["pozymiu data", "ligos pozymiu data", "pirmuju pozymiu data", "susirgimo data"] },
+    { id: "condition", label: "Sveikatos būklė (pasirinkimas)", elId: "t-condition", prompt: "Pasakyk būklę: „patenkinama“, „vidutinė“, „sunki“, „kliniškai sveikas“ arba „toliau“.", aliases: ["bukle", "sveikatos bukle"] },
+    { id: "state", label: "Būklės komentaras", elId: "t-state", prompt: "Pasakyk būklės komentarą, pavyzdžiui „vangi, prastas apetitas“, arba „toliau“.", aliases: ["komentaras", "bukles komentaras", "pozymiai"] },
+    { id: "temp", label: "Temperatūra (°C)", elId: "t-temp", prompt: "Pasakyk temperatūrą, pavyzdžiui „39,8“, arba „toliau“.", aliases: ["temperatura", "temp"] },
+    { id: "tests", label: "Tyrimai ir rezultatai", elId: "t-tests", prompt: "Pasakyk tyrimus ir rezultatus arba „toliau“.", aliases: ["tyrimai", "tyrimai ir rezultatai"] },
+    { id: "diagnosis", label: "Diagnozė", elId: "t-diag", prompt: "Pasakyk diagnozę.", aliases: ["diagnoze"] },
+    { id: "udder_quarters", label: "Tešmens ketvirčiai", elId: "t-udder-wrap", prompt: "Pasakyk tešmens ketvirčius, pvz. „kairys užpakalinis“, „visi keturi“ arba „toliau“.", aliases: ["ketvirciai", "ketvirtis", "tesmens ketvirciai", "tesmuo"] },
+    { id: "med_batch", label: "Vaistas ir partija", medField: "batchId", prompt: "Pasakyk vaisto pavadinimą iš sandėlio arba „toliau“, jei be vaistų.", aliases: ["vaistas", "preparatas", "partija", "vaistai"] },
+    { id: "med_qty", label: "Sunaudotas kiekis", medField: "qty", prompt: "Pasakyk sunaudotą kiekį skaičiumi, pavyzdžiui „20“ arba „15,5“.", aliases: ["kiekis", "sunaudotas kiekis"] },
+    { id: "med_route", label: "Naudojimo būdas", medField: "route", prompt: "Pasakyk naudojimo būdą, pavyzdžiui „į raumenis“, „po oda“, „į veną“, „į tešmenį“.", aliases: ["budas", "naudojimo budas", "suleidimo budas", "vartojimo budas"] },
+    { id: "med_dose", label: "Dozavimas (aprašas)", medField: "dose", prompt: "Pasakyk dozavimo aprašą arba „toliau“.", aliases: ["doze", "dozavimas", "dozes aprasas"] },
+    { id: "med_course_days", label: "Kurso trukmė (paros / kartai)", medField: "courseDays", prompt: "Pasakyk kurso trukmę, pvz. „3 dienos“, „3 kartai“ arba „viena dozė“.", aliases: ["kursas", "kurso trukme"] },
+    { id: "med_interval_hours", label: "Tarpas tarp dozių (val.)", medField: "intervalHours", prompt: "Pasakyk tarpą tarp dozių valandomis, pavyzdžiui „24“ arba „12“.", aliases: ["intervalas", "tarpas", "tarpas tarp doziu"] },
+    { id: "med_usage_type", label: "Panaudojimo pobūdis (43.9 p.)", medField: "usageType", prompt: "Pasakyk „sunaudota“ arba „perduota tęstiniam gydymui“, arba „toliau“.", aliases: ["pobudis", "panaudojimo pobudis", "perdavimas"] },
+    { id: "withhold_note", label: "Išlauka / papildoma pastaba", elId: "t-withhold", prompt: "Pasakyk papildomą išlaukos pastabą arba „toliau“.", aliases: ["islauka", "pastaba", "islaukos pastaba", "papildoma pastaba"] },
+    { id: "outcome", label: "Ligos baigtis", elId: "t-outcome", prompt: "Pasakyk ligos baigtį: „gydoma“, „atlikta“, „pasveiko“, „nugaišo“ arba „toliau“.", aliases: ["baigtis", "ligos baigtis"] },
+    { id: "vet", label: "Veterinarijos gydytojas", elId: "t-vet", prompt: "Patikrink gydytojo vardą ir pavardę arba sakyk „toliau“.", aliases: ["gydytojas", "veterinaras", "veterinarijos gydytojas"] },
+    { id: "review", label: "Peržiūra prieš įrašant", elId: "t-to-review", prompt: "Atidariau peržiūrą. Patikrink ekrane ir spausk mygtuką arba sakyk „patvirtinu ir nurašau“.", aliases: ["perziura", "patvirtinimas", "patvirtinti", "uzbaigti", "pabaiga"] }
+  ];
+
+  const QUICK_STEP_IDS = [
+    "farm", "animal", "condition", "temp", "diagnosis", "udder_quarters",
+    "med_batch", "med_qty", "med_route", "med_course_days", "med_interval_hours",
+    "review"
+  ];
+
+  const CONDITION_RULES = [
+    { value: "Patenkinama", words: ["patenkinama", "patenkinamas", "normali", "gera"] },
+    { value: "Kliniškai sveikas", words: ["kliniskai sveikas", "sveikas", "sveika", "profilaktika"] },
+    { value: "Vidutinė", words: ["vidutine", "vidutinis", "vidutiniska"] },
+    { value: "Sunki", words: ["sunki", "sunkus", "bloga", "kritine", "silpna"] },
+    { value: "Įvairi", words: ["ivairi", "ivairus", "skirtinga"] }
+  ];
+
+  const OUTCOME_RULES = [
+    { value: "Gydoma", words: ["gydoma", "gydomas", "testi", "aktyvus"] },
+    { value: "Atlikta", words: ["atlikta", "atliktas", "vienkartine", "uzbaigta"] },
+    { value: "Pasveiko", words: ["pasveiko", "isgijo", "sveika", "sveikas"] },
+    { value: "Nugaišo", words: ["nugaiso", "krito", "mire"] },
+    { value: "Išvežtas į skerdyklą", words: ["skerdykla", "isveztas", "isvezta", "brokuota"] }
+  ];
+
+  const CATEGORY_RULES = [
+    { value: "", words: ["automatiskai", "auto", "pagal rusi"] },
+    { value: "cattle_under_1y", words: ["verselis", "verseliai", "versis", "telycaite", "jaunesni nei 1", "iki metu", "iki 1 metu"] },
+    { value: "cattle_dairy", words: ["pieniniai", "pieninis", "pienine", "karve", "karves", "melziama"] },
+    { value: "cattle_beef", words: ["mesiniai", "mesinis", "mesine", "bulius", "buliai", "galvijai mesiniai"] },
+    { value: "pigs_fattening", words: ["penimos kiaules", "penima kiaule", "penimi"] },
+    { value: "pigs_other", words: ["kiaules", "kiaule", "parsavede", "parseliai", "kuilys"] },
+    { value: "chickens_broilers", words: ["broileriai", "broileris"] },
+    { value: "chickens_layers", words: ["dedekles", "dedekle"] },
+    { value: "chickens_other", words: ["vistos", "vista", "gaidys"] },
+    { value: "turkeys_fattening", words: ["mesiniai kalakutai"] },
+    { value: "turkeys_other", words: ["kalakutai", "kalakutas"] },
+    { value: "poultry_ducks_geese", words: ["antys", "zasys", "pauksciai"] },
+    { value: "sheep", words: ["avys", "avis", "eriukas", "avinas"] },
+    { value: "goats", words: ["ozkos", "ozka", "oziukas"] },
+    { value: "finfish", words: ["zuvys", "zuvis"] },
+    { value: "equines", words: ["arkliai", "arklys", "kumelys", "kumele", "zirgas"] },
+    { value: "rabbits_food", words: ["triusiai", "triusis"] },
+    { value: "dogs", words: ["sunys", "suo"] },
+    { value: "cats", words: ["kates", "kate", "katinas"] },
+    { value: "fur_animals", words: ["kailiniai", "audines", "lapes"] }
+  ];
+
+  const ROUTE_CANONICAL = [
+    { canonical: "į raumenis (i/m)", keys: ["i raumenis", "raumenis", "raumeny", "raumeninis", "i/m", "im", "intramuskulinis", "intramuskuliniai"] },
+    { canonical: "į veną (i/v)", keys: ["i vena", "vena", "veno", "veninis", "i/v", "iv", "intraveninis"] },
+    { canonical: "po oda (s/c)", keys: ["po oda", "poodinis", "poodi", "s/c", "sc", "subkutaninis"] },
+    { canonical: "į tešmenį (i/mam)", keys: ["i tesmeni", "tesmeni", "tesmens", "i speni", "speni", "i/mam", "imam", "intramamarinis"] },
+    { canonical: "per burną (p/o)", keys: ["per burna", "i burna", "burna", "oralinis", "geriamas", "p/o", "po"] },
+    { canonical: "į gimdą (i/u)", keys: ["i gimda", "gimda", "gimdos", "i/u", "iu", "intrauterininis"] },
+    { canonical: "išoriškai", keys: ["isoriskai", "ant odos", "ant nugaros", "uzpilti", "pour on", "pour-on"] }
+  ];
+
+  const LT_MONTHS = {
+    sausio: 1, sausis: 1, vasario: 2, vasaris: 2, kovo: 3, kovas: 3,
+    balandzio: 4, balandis: 4, geguzes: 5, geguze: 5, birzelio: 6, birzelis: 6,
+    liepos: 7, liepa: 7, rugpjucio: 8, rugpjutis: 8, rugsejo: 9, rugsejis: 9,
+    spalio: 10, spalis: 10, lapkricio: 11, lapkritis: 11, gruodzio: 12, gruodis: 12
+  };
+
+  const LT_UNITS = {
+    nulis: 0, nulio: 0,
+    vienas: 1, viena: 1, vieno: 1, vienos: 1, pirma: 1, pirmas: 1,
+    du: 2, dvi: 2, dvieju: 2, antras: 2, antra: 2,
+    trys: 3, triju: 3, trecias: 3, trecia: 3,
+    keturi: 4, keturios: 4, keturiu: 4, ketvirtas: 4, ketvirta: 4,
+    penki: 5, penkios: 5, penkiu: 5, penktas: 5, penkta: 5,
+    sesi: 6, sesios: 6, sesiu: 6, sestas: 6, sesta: 6,
+    septyni: 7, septynios: 7, septyniu: 7, septintas: 7, septinta: 7,
+    astuoni: 8, astuonios: 8, astuoniu: 8, astuntas: 8, astunta: 8,
+    devyni: 9, devynios: 9, devyniu: 9, devintas: 9, devinta: 9,
+    desimt: 10, desimtas: 10, desimta: 10,
+    vienuolika: 11, dvylika: 12, trylika: 13, keturiolika: 14, penkiolika: 15,
+    sesiolika: 16, septyniolika: 17, astuoniolika: 18, devyniolika: 19
+  };
+
+  const LT_TENS = {
+    dvidesimt: 20, trisdesimt: 30, keturiasdesimt: 40, penkiasdesimt: 50,
+    sesiasdesimt: 60, septyniasdesimt: 70, astuoniasdesimt: 80, devyniasdesimt: 90
+  };
+
+  const LT_ORDINAL_CHOICE = {
+    pirmas: 0, pirma: 0, pirmoji: 0, "1": 0,
+    antras: 1, antra: 1, antroji: 1, "2": 1,
+    trecias: 2, trecia: 2, trecioji: 2, "3": 2,
+    ketvirtas: 3, ketvirta: 3, "4": 3,
+    penktas: 4, penkta: 4, "5": 4
+  };
+
+  function foldLt(str){
+    return String(str || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[„“"'`]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function cleanCommand(str){
+    return foldLt(str).replace(/^[.,!?;:\s]+|[.,!?;:\s]+$/g, "");
+  }
+
+  function wordsToInt(tokens){
+    let total = 0, current = 0, found = false;
+    for(const raw of tokens){
+      const w = foldLt(raw).replace(/[^a-z0-9]/g, "");
+      if(!w) continue;
+      if(/^\d+$/.test(w)){
+        current += Number(w);
+        found = true;
+      } else if(w === "simtas" || w === "simtai" || w === "simtu"){
+        current = (current || 1) * 100;
+        found = true;
+      } else if(Object.prototype.hasOwnProperty.call(LT_TENS, w)){
+        current += LT_TENS[w];
+        found = true;
+      } else if(Object.prototype.hasOwnProperty.call(LT_UNITS, w)){
+        current += LT_UNITS[w];
+        found = true;
+      }
+    }
+    total += current;
+    return found ? total : null;
+  }
+
+  function parseLithuanianNumber(text){
+    const raw = String(text || "").trim();
+    if(!raw) return null;
+    const folded = cleanCommand(raw);
+    if(folded === "puse" || folded === "pus") return 0.5;
+    if(folded.startsWith("pusantro") || folded.startsWith("pusantros")) return 1.5;
+
+    const digitMatch = raw.match(/(\d+(?:[.,]\d+)?)/);
+    if(digitMatch){
+      let val = Number(digitMatch[1].replace(",", "."));
+      if(Number.isFinite(val)){
+        if(/\bir\s+pus[eė]/.test(folded) && Number.isInteger(val)) val += 0.5;
+        return val;
+      }
+    }
+
+    const sepMatch = folded.match(/^(.+?)\s+(?:kablelis|taskas|koma)\s+(.+)$/);
+    if(sepMatch){
+      const intPart = wordsToInt(sepMatch[1].split(/\s+/));
+      const fracTokens = sepMatch[2].split(/\s+/).filter(Boolean);
+      const fracPart = wordsToInt(fracTokens);
+      if(intPart !== null && fracPart !== null){
+        return Number(`${intPart}.${String(fracPart)}`);
+      }
+    }
+
+    const halfMatch = folded.match(/^(.+?)\s+ir\s+puse\b/);
+    if(halfMatch){
+      const intPart = wordsToInt(halfMatch[1].split(/\s+/));
+      if(intPart !== null) return intPart + 0.5;
+    }
+
+    return wordsToInt(folded.split(/\s+/));
+  }
+
+  function pad2(n){ return String(n).padStart(2, "0"); }
+
+  function formatIsoDateLocal(d){
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  function parseLithuanianDate(text, refDate){
+    const now = (refDate && typeof refDate.getTime === "function") ? new Date(refDate.getTime()) : new Date();
+    const folded = cleanCommand(text);
+    if(!folded) return null;
+    if(/\bsiandien\b/.test(folded)) return formatIsoDateLocal(now);
+    if(/\buzvakar\b/.test(folded)){
+      now.setDate(now.getDate() - 2);
+      return formatIsoDateLocal(now);
+    }
+    if(/\bvakar\b/.test(folded)){
+      now.setDate(now.getDate() - 1);
+      return formatIsoDateLocal(now);
+    }
+    const ago = folded.match(/pries\s+(\d+|vien[aą]|du|dvi|tris|trys|keturias|keturis|penkias|penkis|sesias|septynias)\s+dien/);
+    if(ago){
+      const days = parseLithuanianNumber(ago[1]);
+      if(days && days > 0){
+        now.setDate(now.getDate() - Math.round(days));
+        return formatIsoDateLocal(now);
+      }
+    }
+    const iso = folded.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+    if(iso){
+      const y = Number(iso[1]), m = Number(iso[2]), d = Number(iso[3]);
+      if(m >= 1 && m <= 12 && d >= 1 && d <= 31) return `${y}-${pad2(m)}-${pad2(d)}`;
+    }
+    const dmy = folded.match(/(\d{1,2})[-./](\d{1,2})[-./](\d{4})/);
+    if(dmy){
+      const d = Number(dmy[1]), m = Number(dmy[2]), y = Number(dmy[3]);
+      if(m >= 1 && m <= 12 && d >= 1 && d <= 31) return `${y}-${pad2(m)}-${pad2(d)}`;
+    }
+    for(const [mWord, mNum] of Object.entries(LT_MONTHS)){
+      if(folded.includes(mWord)){
+        const yearMatch = folded.match(/\b(20\d{2})\b/);
+        const year = yearMatch ? Number(yearMatch[1]) : now.getFullYear();
+        const withoutYear = folded.replace(/\b20\d{2}\b/g, " ").replace(mWord, " ");
+        const day = parseLithuanianNumber(withoutYear);
+        if(day && day >= 1 && day <= 31) return `${year}-${pad2(mNum)}-${pad2(Math.round(day))}`;
+      }
+    }
+    return null;
+  }
+
+  function parseLithuanianTime(text, refDate){
+    const now = (refDate && typeof refDate.getHours === "function") ? refDate : new Date();
+    const folded = cleanCommand(text);
+    if(!folded) return null;
+    if(/\bdabar\b/.test(folded)) return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    const hm = folded.match(/\b(\d{1,2})\s*[:.]\s*(\d{1,2})\b/);
+    if(hm){
+      const h = Number(hm[1]), m = Number(hm[2]);
+      if(h >= 0 && h <= 23 && m >= 0 && m <= 59) return `${pad2(h)}:${pad2(m)}`;
+    }
+    const valMin = folded.match(/\b(\d{1,2})\s*(?:val|valand[aou]|h)[a-z]*\s*(\d{1,2})?\b/);
+    if(valMin){
+      const h = Number(valMin[1]), m = valMin[2] ? Number(valMin[2]) : 0;
+      if(h >= 0 && h <= 23 && m >= 0 && m <= 59) return `${pad2(h)}:${pad2(m)}`;
+    }
+    const tokens = folded.split(/\s+/).filter(Boolean);
+    if(tokens.length >= 1 && tokens.length <= 3){
+      const h = wordsToInt([tokens[0]]);
+      if(h !== null && h >= 0 && h <= 23){
+        const m = tokens.length > 1 ? wordsToInt(tokens.slice(1)) : 0;
+        if(m !== null && m >= 0 && m <= 59) return `${pad2(h)}:${pad2(m)}`;
+      }
+    }
+    return null;
+  }
+
+  function parseUdderQuarters(text){
+    const folded = cleanCommand(text);
+    if(!folded) return [];
+    if(/\b(?:visi|visus|visos)\s*(?:4|keturi|keturis)?\b/.test(folded)) return ["KP", "DP", "KU", "DU"];
+    const found = new Set();
+    if(/\bkp\b|kair\w*\s+priek\w*/.test(folded)) found.add("KP");
+    if(/\bdp\b|desin\w*\s+priek\w*/.test(folded)) found.add("DP");
+    if(/\bku\b|kair\w*\s+(?:uzpak|galin)\w*/.test(folded)) found.add("KU");
+    if(/\bdu\b|desin\w*\s+(?:uzpak|galin)\w*/.test(folded)) found.add("DU");
+    return ["KP", "DP", "KU", "DU"].filter(q => found.has(q));
+  }
+
+  function extractSpokenDigits(text){
+    const folded = cleanCommand(text);
+    const digitMap = {
+      nulis: "0", nulio: "0", vienas: "1", viena: "1", du: "2", dvi: "2",
+      trys: "3", keturi: "4", keturios: "4", penki: "5", penkios: "5",
+      sesi: "6", sesios: "6", septyni: "7", septynios: "7",
+      astuoni: "8", astuonios: "8", devyni: "9", devynios: "9"
+    };
+    const parts = folded.split(/\s+/).map(w => {
+      if(/^\d+$/.test(w)) return w;
+      if(Object.prototype.hasOwnProperty.call(digitMap, w)) return digitMap[w];
+      return w;
+    });
+    return parts.join("").replace(/[^0-9]/g, "");
+  }
+
+  function levenshtein(a, b){
+    const m = a.length, n = b.length;
+    if(!m) return n;
+    if(!n) return m;
+    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for(let i = 0; i <= m; i++) dp[i][0] = i;
+    for(let j = 0; j <= n; j++) dp[0][j] = j;
+    for(let i = 1; i <= m; i++){
+      for(let j = 1; j <= n; j++){
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      }
+    }
+    return dp[m][n];
+  }
+
+  function phoneticFold(str){
+    return foldLt(str)
+      .replace(/ph/g, "f")
+      .replace(/x/g, "ks")
+      .replace(/c(?=[eiy])/g, "s")
+      .replace(/c/g, "k")
+      .replace(/q/g, "k")
+      .replace(/w/g, "v")
+      .replace(/y/g, "i")
+      .replace(/([a-z])\1+/g, "$1");
+  }
+
+  function fuzzyScore(query, target){
+    const q = foldLt(query);
+    const t = foldLt(target);
+    if(!q || !t) return 0;
+    if(q === t) return 100;
+    if(t.startsWith(q)) return 92;
+    if(t.includes(q)) return 84;
+    const qp = phoneticFold(q);
+    const tp = phoneticFold(t);
+    if(qp === tp) return 96;
+    if(tp.startsWith(qp)) return 90;
+    if(tp.includes(qp)) return 82;
+    const qTokens = qp.split(/[^a-z0-9]+/).filter(w => w.length >= 2);
+    const tTokens = tp.split(/[^a-z0-9]+/).filter(w => w.length >= 2);
+    if(!qTokens.length || !tTokens.length) return 0;
+    let total = 0;
+    for(const qt of qTokens){
+      let best = 0;
+      for(const tt of tTokens){
+        if(tt === qt){ best = 1; break; }
+        if(tt.startsWith(qt) || qt.startsWith(tt)){ best = Math.max(best, 0.88); continue; }
+        if(tt.includes(qt)){ best = Math.max(best, 0.78); continue; }
+        const maxLen = Math.max(qt.length, tt.length);
+        if(maxLen >= 4){
+          const dist = levenshtein(qt, tt);
+          const sim = 1 - dist / maxLen;
+          if(sim >= 0.65) best = Math.max(best, sim * 0.85);
+        }
+      }
+      total += best;
+    }
+    return Math.round((total / qTokens.length) * 82);
+  }
+
+  function matchFarm(text, farms){
+    if(!farms || !farms.length) return { matches: [] };
+    const q = cleanCommand(text);
+    const scored = farms.map(f => {
+      const s1 = fuzzyScore(q, f.holder);
+      const s2 = fuzzyScore(q, f.holding);
+      const s3 = fuzzyScore(q, `${f.holder} ${f.holding}`);
+      return { farm: f, score: Math.max(s1, s2, s3) };
+    }).filter(x => x.score >= 55).sort((a, b) => b.score - a.score);
+    if(!scored.length) return { matches: [] };
+    const top = scored[0].score;
+    return { matches: scored.filter(x => x.score >= top - 8).map(x => x.farm), bestScore: top };
+  }
+
+  function matchAnimal(text, animals){
+    const raw = String(text || "").trim();
+    const q = cleanCommand(raw);
+    const digits = extractSpokenDigits(raw);
+    if(!animals || !animals.length) return { matches: [], digits };
+
+    const exact = animals.filter(a => foldLt(a.number) === q || (digits.length >= 6 && String(a.number || "").replace(/[^0-9]/g, "") === digits));
+    if(exact.length) return { matches: exact, digits };
+
+    if(digits.length >= 3){
+      const suffix = animals.filter(a => String(a.number || "").replace(/[^0-9]/g, "").endsWith(digits));
+      if(suffix.length) return { matches: suffix, digits };
+      const contains = animals.filter(a => String(a.number || "").replace(/[^0-9]/g, "").includes(digits));
+      if(contains.length) return { matches: contains, digits };
+    }
+
+    const byName = animals.filter(a => a.name && fuzzyScore(q, a.name) >= 75);
+    if(byName.length) return { matches: byName, digits };
+
+    return { matches: [], digits };
+  }
+
+  function matchBatch(text, batches){
+    if(!batches || !batches.length) return { matches: [] };
+    const q = cleanCommand(text);
+    const serialHintMatch = q.match(/serij[a-z]*\s+([a-z0-9-]+)/);
+    const serialHint = serialHintMatch ? serialHintMatch[1] : "";
+    const nameQuery = serialHintMatch ? q.replace(serialHintMatch[0], " ").trim() : q;
+
+    const scored = batches.map(b => {
+      let score = nameQuery ? Math.max(fuzzyScore(nameQuery, b.name), fuzzyScore(nameQuery, `${b.name} ${b.serial}`)) : 0;
+      if(serialHint && foldLt(b.serial).includes(serialHint)) score = Math.max(score + 20, 88);
+      if(!nameQuery && serialHint && foldLt(b.serial).includes(serialHint)) score = 95;
+      return { batch: b, score };
+    }).filter(x => x.score >= 52).sort((a, b) => b.score - a.score);
+
+    if(!scored.length) return { matches: [] };
+    const top = scored[0].score;
+    return { matches: scored.filter(x => x.score >= top - 6).map(x => x.batch), bestScore: top };
+  }
+
+  function matchRoute(text, catalogRoutes){
+    const q = cleanCommand(text);
+    if(!q) return "";
+    if(Array.isArray(catalogRoutes) && catalogRoutes.length){
+      for(const r of catalogRoutes){
+        if(fuzzyScore(q, r) >= 72) return r;
+      }
+      for(const group of ROUTE_CANONICAL){
+        if(group.keys.some(k => q === k || q.includes(k))){
+          const catMatch = catalogRoutes.find(r => {
+            const rf = foldLt(r);
+            return group.keys.some(k => rf.includes(k));
+          });
+          if(catMatch) return catMatch;
+          return group.canonical;
+        }
+      }
+    }
+    for(const group of ROUTE_CANONICAL){
+      if(group.keys.some(k => q === k || q.includes(k))) return group.canonical;
+    }
+    return String(text || "").trim();
+  }
+
+  function matchByRules(text, rules){
+    const q = cleanCommand(text);
+    if(!q) return null;
+    for(const rule of rules){
+      if(rule.words.some(w => q === w || q.includes(w))) return rule.value;
+    }
+    return null;
+  }
+
+  function matchCategory(text){ return matchByRules(text, CATEGORY_RULES); }
+  function matchCondition(text){ return matchByRules(text, CONDITION_RULES); }
+  function matchOutcome(text){ return matchByRules(text, OUTCOME_RULES); }
+
+  function matchUsageType(text){
+    const q = cleanCommand(text);
+    if(!q) return null;
+    if(/perduot|laikytoj|testin|paliek|43[.,]?9/.test(q)) return "testinis";
+    if(/sunaudot|gydytoj|pats|suleid|pritaik/.test(q)) return "sunaudota";
+    return null;
+  }
+
+  function parseGlobalCommand(rawText){
+    const q = cleanCommand(rawText);
+    if(!q) return { type: "empty" };
+
+    if(/^(?:patvirtinu ir nurasau|patvirtinti ir nurasyti|patvirtinu gydyma ir nurasau|patvirtinu gydyma)$/.test(q)){
+      return { type: "commit_review" };
+    }
+    if(/^(?:stop|sustok|pauze|uzteks|baigiam|isjunk mikrofona|stabdyk)$/.test(q)){
+      return { type: "stop" };
+    }
+    if(/^(?:toliau|kitas|kitas laukas|pirmyn|praleisti|praleisk|tinka|gerai toliau)$/.test(q)){
+      return { type: "next" };
+    }
+    if(/^(?:atgal|ankstesnis|ankstesnis laukas|grizk|grizti)$/.test(q)){
+      return { type: "prev" };
+    }
+    if(/^(?:pakartok|dar karta|koks laukas|kur esu|kas cia|pakartoti)$/.test(q)){
+      return { type: "repeat" };
+    }
+    if(/^(?:perskaityk viska|perskaityk|ka irasiau|santrauka|ka suvedziau|patikrink viska|ka parinkau)$/.test(q)){
+      return { type: "summary" };
+    }
+    if(/^(?:isvalyk|isvalyti|trink|istrink|istrinti|tuscia|valyk)$/.test(q)){
+      return { type: "clear" };
+    }
+    if(/^(?:pagalba|komandos|ka moki)$/.test(q)){
+      return { type: "help" };
+    }
+    if(/^(?:visi laukai|pilnas rezimas|rodyti visus laukus)$/.test(q)){
+      return { type: "mode", mode: "full" };
+    }
+    if(/^(?:greitas rezimas|tik pagrindiniai|pagrindiniai laukai)$/.test(q)){
+      return { type: "mode", mode: "quick" };
+    }
+    if(/^(?:prideti vaista|pridek vaista|naujas vaistas|dar vienas vaistas|kitas vaistas|antras vaistas|trecias vaistas)$/.test(q)){
+      return { type: "add_med" };
+    }
+    if(/^(?:pasalinti vaista|istrinti vaista|salinti vaista|nuimti vaista)$/.test(q)){
+      return { type: "remove_med" };
+    }
+
+    const addAnimal = String(rawText || "").trim().match(/^(?:prid[eė]ti|prid[eė]k|dar vien[aą]|plius)\s+(?:gyvul[įi]|karv[ęe]|ver[šs]el[įi])\s+(.+)$/i);
+    if(addAnimal){
+      return { type: "add_animal", value: addAnimal[1].trim() };
+    }
+
+    const strippedRaw = String(rawText || "").trim().replace(/^(?:eik|pereik|persok|gr[iį][zž]k|atgal)?\s*(?:[iį]|prie)\s+/i, "").trim();
+    const strippedFolded = cleanCommand(strippedRaw);
+
+    const aliasList = [];
+    for(const step of FULL_STEPS){
+      for(const alias of step.aliases){
+        aliasList.push({ stepId: step.id, alias });
+      }
+    }
+    aliasList.sort((a, b) => b.alias.length - a.alias.length);
+
+    for(const item of aliasList){
+      if(strippedFolded === item.alias){
+        return { type: "jump", stepId: item.stepId, inlineValue: "" };
+      }
+      if(strippedFolded.startsWith(item.alias + " ")){
+        const aliasWordCount = item.alias.split(/\s+/).length;
+        const origWords = strippedRaw.split(/\s+/);
+        const remainder = origWords.slice(aliasWordCount).join(" ").trim();
+        return { type: "jump", stepId: item.stepId, inlineValue: remainder };
+      }
+    }
+
+    return { type: "value", text: String(rawText || "").trim() };
+  }
+
+  function createController(deps){
+    const api = (deps && deps.api) || window.vetTreatmentFormApi;
+    const getEl = (deps && deps.getEl) || (id => document.getElementById(id));
+    const speakFn = (deps && deps.speak) || null;
+    const onStateChange = (deps && deps.onStateChange) || null;
+    const nowFn = (deps && deps.now) || (() => new Date());
+
+    const state = {
+      active: false,
+      listening: false,
+      mode: "full",
+      stepId: "farm",
+      activeMedIndex: 0,
+      speakEnabled: true,
+      pendingChoice: null,
+      lastPrompt: "",
+      lastHeard: "",
+      lastReply: ""
+    };
+
+    function getStepList(){
+      if(state.mode === "quick"){
+        const list = FULL_STEPS.filter(s => QUICK_STEP_IDS.includes(s.id));
+        if(!list.some(s => s.id === state.stepId)) return FULL_STEPS;
+        return list;
+      }
+      return FULL_STEPS;
+    }
+
+    function currentStep(){
+      return FULL_STEPS.find(s => s.id === state.stepId) || FULL_STEPS[0];
+    }
+
+    function currentStepIndex(){
+      const list = getStepList();
+      const idx = list.findIndex(s => s.id === state.stepId);
+      return idx >= 0 ? idx : 0;
+    }
+
+    function getStepValueDisplay(stepId){
+      if(!api) return "";
+      const v = id => String(getEl(id)?.value || "").trim();
+      switch(stepId){
+        case "farm": {
+          const fId = v("t-farm");
+          const farm = api.getFarms().find(f => f.id === fId);
+          return farm ? farm.holder : "";
+        }
+        case "date": return v("t-date");
+        case "dose_time": return v("t-dose-time");
+        case "animal": return v("t-animal-num");
+        case "species_sex": return v("t-species-sex");
+        case "withhold_species": return v("t-withhold-species");
+        case "animal_category": {
+          const sel = getEl("t-animal-category");
+          if(!sel) return "";
+          const opt = [...(sel.options || [])].find(o => o.value === sel.value);
+          return opt ? opt.textContent : sel.value;
+        }
+        case "age": return v("t-age");
+        case "onset": return v("t-onset");
+        case "condition": return v("t-condition");
+        case "state": return v("t-state");
+        case "temp": return v("t-temp") ? `${v("t-temp")} °C` : "";
+        case "tests": return v("t-tests");
+        case "diagnosis": return v("t-diag");
+        case "udder_quarters": {
+          const qs = typeof api.getUdderQuarters === "function" ? api.getUdderQuarters() : [];
+          return qs.length ? qs.join(", ") : "";
+        }
+        case "withhold_note": return v("t-withhold");
+        case "outcome": return v("t-outcome");
+        case "vet": return v("t-vet");
+        case "med_batch":
+        case "med_qty":
+        case "med_route":
+        case "med_dose":
+        case "med_course_days":
+        case "med_interval_hours":
+        case "med_usage_type": {
+          const rows = api.getMedRows();
+          const row = rows[state.activeMedIndex];
+          if(!row) return "";
+          if(stepId === "med_batch"){
+            const b = api.getAvailableBatches().find(x => x.id === row.batchId);
+            return b ? `${b.name} (ser. ${b.serial || "–"})` : "";
+          }
+          if(stepId === "med_qty") return row.qty ? String(row.qty) : "";
+          if(stepId === "med_route") return row.route || "";
+          if(stepId === "med_dose") return row.dose || "";
+          if(stepId === "med_course_days") return row.courseDays ? `${row.courseDays} ${row.courseMode === "doses" ? "kartus" : "d."}` : "";
+          if(stepId === "med_interval_hours") return row.intervalHours ? `kas ${row.intervalHours} val.` : "";
+          if(stepId === "med_usage_type") return row.usageType === "testinis" ? "Perduota tęstiniam gydymui (43.9 p.)" : "Sunaudota gydytojo gydymui";
+          return "";
+        }
+        case "review":
+          return api.isReviewOpen() ? "Peržiūra atidaryta" : "Dar neatidaryta";
+        default:
+          return "";
+      }
+    }
+
+    function buildStepPrompt(){
+      const step = currentStep();
+      const curVal = getStepValueDisplay(step.id);
+      const medPrefix = step.medField ? `${state.activeMedIndex + 1} vaistas – ` : "";
+      if(curVal && step.id !== "review"){
+        return `${medPrefix}${step.label}. Dabar įrašyta: ${curVal}. ${step.prompt}`;
+      }
+      return `${medPrefix}${step.label}. ${step.prompt}`;
+    }
+
+    function buildFullSummary(){
+      const parts = [];
+      const add = (label, val) => { if(val) parts.push(`${label}: ${val}`); };
+      add("Ūkis", getStepValueDisplay("farm"));
+      add("Data", getStepValueDisplay("date"));
+      add("Laikas", getStepValueDisplay("dose_time"));
+      add("Gyvulys", getStepValueDisplay("animal"));
+      add("Rūšis ir lytis", getStepValueDisplay("species_sex"));
+      add("Amžius", getStepValueDisplay("age"));
+      add("Būklė", getStepValueDisplay("condition"));
+      add("Komentaras", getStepValueDisplay("state"));
+      add("Temperatūra", getStepValueDisplay("temp"));
+      add("Tyrimai", getStepValueDisplay("tests"));
+      add("Diagnozė", getStepValueDisplay("diagnosis"));
+      add("Tešmens ketvirčiai", getStepValueDisplay("udder_quarters"));
+      const rows = api ? api.getMedRows() : [];
+      const batches = api ? api.getAvailableBatches() : [];
+      rows.forEach((r, i) => {
+        if(!r.batchId && !r.qty) return;
+        const b = batches.find(x => x.id === r.batchId);
+        const name = b ? b.name : "nepasirinktas vaistas";
+        const unit = b ? b.unit : "";
+        const bits = [name];
+        if(r.qty) bits.push(`${r.qty} ${unit}`.trim());
+        if(r.route) bits.push(r.route);
+        if(r.courseDays) bits.push(`${r.courseDays} ${r.courseMode === "doses" ? "kartus" : "d."}`);
+        if(r.intervalHours) bits.push(`kas ${r.intervalHours} val.`);
+        if(r.usageType === "testinis") bits.push("perduota tęstiniam gydymui");
+        parts.push(`${i + 1} vaistas: ${bits.join(", ")}`);
+      });
+      add("Išlaukos pastaba", getStepValueDisplay("withhold_note"));
+      add("Baigtis", getStepValueDisplay("outcome"));
+      add("Gydytojas", getStepValueDisplay("vet"));
+      if(!parts.length) return "Gydymo forma dar tuščia.";
+      return "Štai ką įrašei: " + parts.join(". ") + ".";
+    }
+
+    function emit(reply, opts){
+      state.lastReply = reply;
+      state.lastPrompt = buildStepPrompt();
+      if(onStateChange) onStateChange(getSnapshot());
+      if(state.speakEnabled && speakFn && !(opts && opts.silent)){
+        speakFn(reply);
+      }
+      return { ok: true, reply, stepId: state.stepId, activeMedIndex: state.activeMedIndex, state: getSnapshot() };
+    }
+
+    function invalidateReviewIfOpen(){
+      if(api && api.isReviewOpen()) api.closeReview();
+    }
+
+    function markVoice(note){
+      if(api && typeof api.markVoiceSourced === "function") api.markVoiceSourced(note);
+    }
+
+    function fireElEvent(inp, type){
+      if(!inp) return;
+      if(type === "change" && typeof inp.onchange === "function") inp.onchange();
+      if(type === "input" && typeof inp.oninput === "function") inp.oninput();
+      if(typeof inp.dispatchEvent === "function" && typeof Event === "function"){
+        try{ inp.dispatchEvent(new Event(type, { bubbles: true })); }catch(_){}
+      }
+    }
+
+    function moveToStep(stepId, announcePrefix){
+      state.pendingChoice = null;
+      state.stepId = stepId;
+      if(stepId === "review"){
+        const rev = api ? api.openReview() : { ok: false, message: "Forma nepasiekiama." };
+        if(rev.ok){
+          const sum = buildFullSummary();
+          return emit(`${announcePrefix ? announcePrefix + " " : ""}Peržiūra atidaryta. ${sum} Patikrink ekrane ir paspausk patvirtinimo mygtuką arba sakyk „patvirtinu ir nurašau“.`);
+        }
+        return emit(`${announcePrefix ? announcePrefix + " " : ""}Peržiūros dar nepavyko atidaryti: ${rev.message || "trūksta privalomų laukų"}.`);
+      }
+      const prompt = buildStepPrompt();
+      return emit(announcePrefix ? `${announcePrefix} ${prompt}` : prompt);
+    }
+
+    function moveRelative(delta, announcePrefix){
+      const list = getStepList();
+      const idx = currentStepIndex();
+      const nextIdx = Math.max(0, Math.min(list.length - 1, idx + delta));
+      return moveToStep(list[nextIdx].id, announcePrefix);
+    }
+
+    function applyChoiceIndex(choiceIdx){
+      const pending = state.pendingChoice;
+      if(!pending || !pending.items || choiceIdx < 0 || choiceIdx >= pending.items.length){
+        return emit(`Pasirink numerį nuo 1 iki ${pending?.items?.length || 1}.`);
+      }
+      const picked = pending.items[choiceIdx];
+      state.pendingChoice = null;
+      invalidateReviewIfOpen();
+      if(pending.kind === "farm"){
+        api.setFarm(picked.id);
+        markVoice(`ūkis: ${picked.holder}`);
+        return moveRelative(1, `Pasirinktas ūkis: ${picked.holder}.`);
+      }
+      if(pending.kind === "animal"){
+        api.selectAnimal(`${picked.farm_id}::${picked.number}`, { append: Boolean(pending.append) });
+        markVoice(`gyvulys: ${picked.number}`);
+        return moveRelative(1, `Pasirinktas gyvulys ${picked.number}.`);
+      }
+      if(pending.kind === "batch"){
+        api.updateMedRow(state.activeMedIndex, { batchId: picked.id });
+        markVoice(`vaistas: ${picked.name}`);
+        return moveRelative(1, `Pasirinktas vaistas ${picked.name}, serija ${picked.serial || "nenurodyta"}, laisvas likutis ${picked.freeUsable} ${picked.unit}.`);
+      }
+      return emit("Pasirinkimas atšauktas.");
+    }
+
+    function applyAnimalInput(text, append){
+      invalidateReviewIfOpen();
+      const farmId = getEl("t-farm")?.value || "";
+      const animals = api ? api.getFarmAnimals(farmId) : [];
+      const res = matchAnimal(text, animals);
+      if(res.matches.length === 1){
+        const a = res.matches[0];
+        api.selectAnimal(`${a.farm_id}::${a.number}`, { append: Boolean(append) });
+        markVoice(`gyvulys: ${a.number}`);
+        const prefix = append ? `Pridėtas gyvulys ${a.number}.` : `Pasirinktas gyvulys ${a.number}.`;
+        return append ? emit(`${prefix} Gali pridėti dar arba sakyti „toliau“.`) : moveRelative(1, prefix);
+      }
+      if(res.matches.length > 1){
+        const top = res.matches.slice(0, 5);
+        state.pendingChoice = { kind: "animal", items: top, append: Boolean(append) };
+        const listTxt = top.map((a, i) => `${i + 1}) ${a.number}${a.name ? " " + a.name : ""}`).join("; ");
+        return emit(`Radau ${res.matches.length} gyvulius: ${listTxt}. Pasakyk „pirmas“, „antras“ arba tikslesnį numerį.`);
+      }
+      const manualVal = String(text || "").trim();
+      const inp = getEl("t-animal-num");
+      if(inp){
+        inp.value = (append && inp.value.trim()) ? `${inp.value.trim()}, ${manualVal}` : manualVal;
+        fireElEvent(inp, "input");
+      }
+      markVoice(`gyvulys: ${manualVal}`);
+      return append
+        ? emit(`Pridėtas rankinis numeris: ${manualVal}.`)
+        : moveRelative(1, `Sąraše neradau, įrašiau ranka: ${manualVal}.`);
+    }
+
+    function setSimpleInput(elId, val, eventType){
+      invalidateReviewIfOpen();
+      const inp = getEl(elId);
+      if(!inp) return false;
+      inp.value = val;
+      if(eventType) fireElEvent(inp, eventType);
+      return true;
+    }
+
+    function applyValueToCurrentStep(rawText){
+      const step = currentStep();
+      const text = String(rawText || "").trim();
+      const folded = cleanCommand(text);
+
+      if(state.pendingChoice && Object.prototype.hasOwnProperty.call(LT_ORDINAL_CHOICE, folded)){
+        return applyChoiceIndex(LT_ORDINAL_CHOICE[folded]);
+      }
+
+      if(step.id !== "review") invalidateReviewIfOpen();
+
+      switch(step.id){
+        case "farm": {
+          const farms = api ? api.getFarms() : [];
+          if(!farms.length) return emit("Ūkių sąrašas tuščias. Pirmiausia pridėk ūkį nustatymuose.");
+          const res = matchFarm(text, farms);
+          if(res.matches.length === 1){
+            api.setFarm(res.matches[0].id);
+            markVoice(`ūkis: ${res.matches[0].holder}`);
+            return moveRelative(1, `Pasirinktas ūkis: ${res.matches[0].holder}.`);
+          }
+          if(res.matches.length > 1){
+            const top = res.matches.slice(0, 5);
+            state.pendingChoice = { kind: "farm", items: top };
+            const listTxt = top.map((f, i) => `${i + 1}) ${f.holder}`).join("; ");
+            return emit(`Radau kelis ūkius: ${listTxt}. Pasakyk „pirmas“ arba „antras“.`);
+          }
+          return emit(`Ūkio „${text}“ neradau. Galimi ūkiai: ${farms.slice(0, 5).map(f => f.holder).join(", ")}.`);
+        }
+        case "date": {
+          const iso = parseLithuanianDate(text, nowFn());
+          if(!iso) return emit(`Nepavyko suprasti datos „${text}“. Pasakyk pavyzdžiui „šiandien“, „vakar“ arba „2026-12-29“.`);
+          setSimpleInput("t-date", iso, "change");
+          markVoice(`data: ${iso}`);
+          return moveRelative(1, `Gydymo data: ${iso}.`);
+        }
+        case "dose_time": {
+          const hm = parseLithuanianTime(text, nowFn());
+          if(!hm) return emit(`Nepavyko suprasti laiko „${text}“. Pasakyk pavyzdžiui „dabar“ arba „8:30“.`);
+          setSimpleInput("t-dose-time", hm, "change");
+          markVoice(`laikas: ${hm}`);
+          return moveRelative(1, `Pirmos dozės laikas: ${hm}.`);
+        }
+        case "animal":
+          return applyAnimalInput(text, false);
+        case "species_sex":
+          setSimpleInput("t-species-sex", text, "input");
+          markVoice(`rūšis ir lytis: ${text}`);
+          return moveRelative(1, `Rūšis ir lytis: ${text}.`);
+        case "withhold_species":
+          setSimpleInput("t-withhold-species", text, "change");
+          markVoice(`rūšis: ${text}`);
+          return moveRelative(1, `Gyvūno rūšis kortelei: ${text}.`);
+        case "animal_category": {
+          const cat = matchCategory(text);
+          if(cat === null) return emit(`Kategorijos „${text}“ neatpažinau. Sakyk pavyzdžiui „pieniniai“, „mėsiniai“, „veršelis“, „kiaulės“, „avys“ arba „automatiškai“.`);
+          setSimpleInput("t-animal-category", cat, "change");
+          markVoice(`kategorija: ${cat || "automatiškai"}`);
+          return moveRelative(1, `Kategorija: ${getStepValueDisplay("animal_category")}.`);
+        }
+        case "age":
+          setSimpleInput("t-age", text, "input");
+          markVoice(`amžius: ${text}`);
+          return moveRelative(1, `Amžius: ${text}.`);
+        case "onset": {
+          const iso = parseLithuanianDate(text, nowFn());
+          if(!iso) return emit(`Nepavyko suprasti požymių datos „${text}“. Pasakyk „šiandien“, „vakar“ arba datą.`);
+          setSimpleInput("t-onset", iso, "change");
+          markVoice(`požymių data: ${iso}`);
+          return moveRelative(1, `Pirmųjų požymių data: ${iso}.`);
+        }
+        case "condition": {
+          const cond = matchCondition(text);
+          if(!cond) return emit(`Būklės „${text}“ neatpažinau. Sakyk „patenkinama“, „vidutinė“, „sunki“ arba „kliniškai sveikas“.`);
+          setSimpleInput("t-condition", cond, "change");
+          markVoice(`būklė: ${cond}`);
+          return moveRelative(1, `Sveikatos būklė: ${cond}.`);
+        }
+        case "state":
+          setSimpleInput("t-state", text, "input");
+          markVoice(`būklės komentaras: ${text}`);
+          return moveRelative(1, `Būklės komentaras: ${text}.`);
+        case "temp": {
+          const numVal = parseLithuanianNumber(text);
+          if(!(numVal >= 34 && numVal <= 44)){
+            return emit(`Temperatūra „${text}“ atrodo netiksli. Pasakyk skaičių tarp 35 ir 43, pavyzdžiui „39,8“.`);
+          }
+          const formatted = String(numVal).replace(".", ",");
+          setSimpleInput("t-temp", formatted, "input");
+          markVoice(`temp: ${formatted}`);
+          return moveRelative(1, `Temperatūra: ${formatted} °C.`);
+        }
+        case "tests":
+          setSimpleInput("t-tests", text, "input");
+          markVoice(`tyrimai: ${text}`);
+          return moveRelative(1, `Tyrimai: ${text}.`);
+        case "diagnosis":
+          setSimpleInput("t-diag", text, "input");
+          markVoice(`diagnozė: ${text}`);
+          return moveRelative(1, `Diagnozė: ${text}.`);
+        case "udder_quarters": {
+          if(/^(?:nera|jokiu|be ketvirciu|neaktualu)$/.test(folded)){
+            if(typeof api.setUdderQuarters === "function") api.setUdderQuarters([]);
+            return moveRelative(1, "Tešmens ketvirčiai nepažymėti.");
+          }
+          const qs = parseUdderQuarters(text);
+          if(!qs.length){
+            return emit(`Ketvirčių „${text}“ neatpažinau. Sakyk pvz. „kairys užpakalinis“, „dešinys priekinis“, „visi keturi“ arba „toliau“.`);
+          }
+          if(typeof api.setUdderQuarters === "function") api.setUdderQuarters(qs);
+          markVoice(`ketvirčiai: ${qs.join(", ")}`);
+          return moveRelative(1, `Pažymėti tešmens ketvirčiai: ${qs.join(", ")}.`);
+        }
+        case "med_batch": {
+          if(/^(?:be vaistu|nera vaistu|be vaisto|nenaudojau)$/.test(folded)){
+            return moveToStep("withhold_note", "Be vaistų nurašymo.");
+          }
+          const batches = api ? api.getAvailableBatches() : [];
+          if(!batches.length) return emit("Šiam ūkiui ir tavo sandėlyje nėra tinkamų vaistų likučių. Sakyk „toliau“.");
+          const res = matchBatch(text, batches);
+          if(res.matches.length === 1){
+            const b = res.matches[0];
+            api.updateMedRow(state.activeMedIndex, { batchId: b.id });
+            markVoice(`vaistas: ${b.name}`);
+            return moveRelative(1, `Pasirinktas vaistas ${b.name}, serija ${b.serial || "nenurodyta"}, laisvas likutis ${b.freeUsable} ${b.unit}.`);
+          }
+          if(res.matches.length > 1){
+            const top = res.matches.slice(0, 5);
+            state.pendingChoice = { kind: "batch", items: top };
+            const listTxt = top.map((b, i) => `${i + 1}) ${b.name} ser. ${b.serial || "–"} (${b.freeUsable} ${b.unit})`).join("; ");
+            return emit(`Radau kelias partijas: ${listTxt}. Pasakyk „pirmas“, „antras“ arba serijos numerį.`);
+          }
+          const availNames = [...new Set(batches.map(b => b.name))].slice(0, 5).join(", ");
+          return emit(`Vaisto „${text}“ sandėlyje neradau – neišsigalvoju nesamų vaistų. Sandėlyje yra: ${availNames}.`);
+        }
+        case "med_qty": {
+          const val = parseLithuanianNumber(text);
+          if(!(val > 0)) return emit(`Nepavyko suprasti kiekio „${text}“. Pasakyk skaičių, pavyzdžiui „20“ arba „15,5“.`);
+          api.updateMedRow(state.activeMedIndex, { qty: val });
+          markVoice(`kiekis: ${val}`);
+          return moveRelative(1, `Kiekis: ${val}.`);
+        }
+        case "med_route": {
+          const rows = api.getMedRows();
+          const row = rows[state.activeMedIndex];
+          const batch = row && row.batchId ? api.getAvailableBatches().find(b => b.id === row.batchId) : null;
+          const route = matchRoute(text, batch ? batch.routes : []);
+          api.updateMedRow(state.activeMedIndex, { route });
+          markVoice(`būdas: ${route}`);
+          return moveRelative(1, `Naudojimo būdas: ${route}.`);
+        }
+        case "med_dose":
+          api.updateMedRow(state.activeMedIndex, { dose: text });
+          markVoice(`dozė: ${text}`);
+          return moveRelative(1, `Dozavimas: ${text}.`);
+        case "med_course_days": {
+          if(/^(?:viena doze|vienkartine|tik viena|be kurso)$/.test(folded)){
+            api.updateMedRow(state.activeMedIndex, { courseDays: "", courseMode: "days" });
+            return moveRelative(1, "Viena dozė, kurso trukmė palikta tuščia.");
+          }
+          const count = parseLithuanianNumber(text);
+          if(!(count >= 1) || !Number.isInteger(count)){
+            return emit(`Kurso trukmė turi būti sveikas skaičius, pvz. „3 dienos“, „3 kartai“ arba „viena dozė“.`);
+          }
+          const isDoses = /kart|doz|svirkst/.test(folded);
+          api.updateMedRow(state.activeMedIndex, { courseDays: String(count), courseMode: isDoses ? "doses" : "days" });
+          markVoice(`kursas: ${count} ${isDoses ? "kartai" : "d."}`);
+          return moveRelative(1, isDoses ? `Kurso trukmė: ${count} kartai.` : `Kurso trukmė: ${count} d.`);
+        }
+        case "med_interval_hours": {
+          const hours = parseLithuanianNumber(text);
+          if(!(hours > 0)){
+            return emit(`Nepavyko suprasti tarpo valandomis „${text}“. Pasakyk pavyzdžiui „24“ arba „12“.`);
+          }
+          api.updateMedRow(state.activeMedIndex, { intervalHours: String(hours) });
+          markVoice(`intervalas: ${hours} val.`);
+          return moveRelative(1, `Tarpas tarp dozių: kas ${hours} val.`);
+        }
+        case "med_usage_type": {
+          const u = matchUsageType(text);
+          if(!u) return emit("Pasakyk „sunaudota“ arba „perduota tęstiniam gydymui“.");
+          api.updateMedRow(state.activeMedIndex, { usageType: u });
+          markVoice(`pobūdis: ${u}`);
+          return moveRelative(1, u === "testinis" ? "Pažymėta: perduota laikytojui tęstiniam gydymui." : "Pažymėta: sunaudota gydytojo gydymui.");
+        }
+        case "withhold_note":
+          setSimpleInput("t-withhold", text, "input");
+          markVoice(`išlauka: ${text}`);
+          return moveRelative(1, `Išlaukos pastaba: ${text}.`);
+        case "outcome": {
+          const out = matchOutcome(text);
+          if(!out) return emit(`Baigties „${text}“ neatpažinau. Sakyk „gydoma“, „atlikta“, „pasveiko“, „nugaišo“ arba „išvežtas į skerdyklą“.`);
+          setSimpleInput("t-outcome", out, "change");
+          markVoice(`baigtis: ${out}`);
+          return moveRelative(1, `Ligos baigtis: ${out}.`);
+        }
+        case "vet":
+          setSimpleInput("t-vet", text, "input");
+          markVoice(`gydytojas: ${text}`);
+          return moveRelative(1, `Veterinarijos gydytojas: ${text}.`);
+        case "review":
+          return emit("Peržiūros žingsnyje nurašymas automatiškai nevyksta. Patikrink ekrane ir spausk mygtuką arba sakyk tikslią frazę „patvirtinu ir nurašau“. Norint taisyti, pasakyk lauko pavadinimą.");
+        default:
+          return emit("Nežinomas žingsnis.");
+      }
+    }
+
+    function clearCurrentStep(){
+      const step = currentStep();
+      state.pendingChoice = null;
+      if(step.id === "animal"){
+        invalidateReviewIfOpen();
+        if(api) api.clearSelectedAnimals();
+        return emit("Gyvulio laukai išvalyti.");
+      }
+      if(step.id === "udder_quarters"){
+        invalidateReviewIfOpen();
+        if(api && typeof api.setUdderQuarters === "function") api.setUdderQuarters([]);
+        return emit("Tešmens ketvirčiai išvalyti.");
+      }
+      if(step.medField){
+        invalidateReviewIfOpen();
+        const patch = {};
+        patch[step.medField] = step.medField === "usageType" ? "sunaudota" : "";
+        if(api) api.updateMedRow(state.activeMedIndex, patch);
+        return emit(`Išvalytas laukas: ${step.label}.`);
+      }
+      if(step.elId && step.id !== "review"){
+        const defaultVal = step.id === "condition" ? "Patenkinama" : (step.id === "outcome" ? "Gydoma" : "");
+        setSimpleInput(step.elId, defaultVal, "change");
+        return emit(`Išvalytas laukas: ${step.label}.`);
+      }
+      if(step.id === "review" && api){
+        api.closeReview();
+        return emit("Peržiūra uždaryta.");
+      }
+      return emit("Šio lauko išvalyti nereikia.");
+    }
+
+    function handleCommand(rawText){
+      const text = String(rawText || "").trim();
+      state.lastHeard = text;
+      const parsed = parseGlobalCommand(text);
+
+      switch(parsed.type){
+        case "empty":
+          return emit("Nieko neišgirdau. Pakartok arba sakyk „pagalba“.");
+        case "stop":
+          state.active = false;
+          state.listening = false;
+          state.pendingChoice = null;
+          return emit("Balso vedlys sustabdytas. Visus laukus gali toliau pildyti ranka arba paleisti vedlį iš naujo.");
+        case "next":
+          return moveRelative(1, "");
+        case "prev":
+          return moveRelative(-1, "");
+        case "repeat":
+          return emit(buildStepPrompt());
+        case "summary":
+          return emit(buildFullSummary());
+        case "clear":
+          return clearCurrentStep();
+        case "help":
+          return emit("Gali sakyti: „toliau“, „atgal“, „pakartok“, „perskaityk viską“, „išvalyk“, „pridėti vaistą“, „pridėti gyvulį“ arba bet kurio lauko pavadinimą, pavyzdžiui „temperatūra“, „diagnozė“, „ketvirčiai“, „kiekis“, „peržiūra“. Norėdamas sustabdyti sakyk „stop“.");
+        case "mode":
+          state.mode = parsed.mode;
+          return emit(parsed.mode === "quick"
+            ? `Įjungtas greitas režimas (${QUICK_STEP_IDS.length} pagrindinių laukų). ${buildStepPrompt()}`
+            : `Įjungtas pilnas režimas (visi ${FULL_STEPS.length} gydymo laukai). ${buildStepPrompt()}`);
+        case "add_med": {
+          invalidateReviewIfOpen();
+          const newIdx = api ? api.addMedRow() : 0;
+          state.activeMedIndex = newIdx;
+          return moveToStep("med_batch", `Pridėta ${newIdx + 1} vaisto eilutė.`);
+        }
+        case "remove_med": {
+          invalidateReviewIfOpen();
+          if(api && api.getMedRows().length > 0){
+            api.removeMedRow(state.activeMedIndex);
+            state.activeMedIndex = Math.max(0, Math.min(state.activeMedIndex, api.getMedRows().length - 1));
+            return emit(`Vaisto eilutė pašalinta. ${buildStepPrompt()}`);
+          }
+          return emit("Vaistų eilučių nėra.");
+        }
+        case "add_animal":
+          state.stepId = "animal";
+          return applyAnimalInput(parsed.value, true);
+        case "jump": {
+          if(parsed.stepId === "review" && !parsed.inlineValue){
+            return moveToStep("review", "");
+          }
+          state.pendingChoice = null;
+          state.stepId = parsed.stepId;
+          if(parsed.inlineValue){
+            return applyValueToCurrentStep(parsed.inlineValue);
+          }
+          return moveToStep(parsed.stepId, "");
+        }
+        case "commit_review": {
+          if(!api || !api.isReviewOpen()){
+            return emit("Pirmiausia pasakyk „peržiūra“ ir patikrink visus duomenis. Be atidarytos peržiūros vaistai nenurašomi.");
+          }
+          const res = api.commitReview();
+          if(res.ok){
+            state.activeMedIndex = 0;
+            state.stepId = "farm";
+            state.pendingChoice = null;
+            return emit(res.message || "Gydymo įrašas patvirtintas ir išsaugotas.");
+          }
+          return emit(res.message || "Nepavyko patvirtinti gydymo – patikrink pranešimus ekrane.");
+        }
+        case "value":
+        default:
+          return applyValueToCurrentStep(text);
+      }
+    }
+
+    function start(mode){
+      if(mode === "full" || mode === "quick") state.mode = mode;
+      state.active = true;
+      state.pendingChoice = null;
+      return emit(`Balso vedlys įjungtas. ${buildStepPrompt()}`);
+    }
+
+    function setStep(stepId, medIndex){
+      if(Number.isInteger(medIndex) && medIndex >= 0) state.activeMedIndex = medIndex;
+      return moveToStep(stepId, "");
+    }
+
+    function setMode(mode){
+      state.mode = mode === "quick" ? "quick" : "full";
+      if(onStateChange) onStateChange(getSnapshot());
+    }
+
+    function setSpeakEnabled(flag){
+      state.speakEnabled = Boolean(flag);
+      if(onStateChange) onStateChange(getSnapshot());
+    }
+
+    function getSnapshot(){
+      const list = getStepList();
+      const idx = currentStepIndex();
+      return {
+        active: state.active,
+        listening: state.listening,
+        mode: state.mode,
+        stepId: state.stepId,
+        stepIndex: idx,
+        stepCount: list.length,
+        step: currentStep(),
+        steps: list,
+        activeMedIndex: state.activeMedIndex,
+        speakEnabled: state.speakEnabled,
+        pendingChoice: state.pendingChoice,
+        lastHeard: state.lastHeard,
+        lastReply: state.lastReply,
+        lastPrompt: state.lastPrompt,
+        currentValue: getStepValueDisplay(state.stepId)
+      };
+    }
+
+    return {
+      start,
+      handleCommand,
+      setStep,
+      setMode,
+      setSpeakEnabled,
+      moveRelative,
+      getSnapshot,
+      buildFullSummary,
+      buildStepPrompt,
+      _state: state
+    };
+  }
+
+  /* ================== Naršyklės UI + Web Speech API ================== */
+  function initVoiceTreatmentUI(){
+    const bar = document.getElementById("t-vguide-bar");
+    if(!bar || !window.vetTreatmentFormApi) return;
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    const synth = typeof window.speechSynthesis !== "undefined" ? window.speechSynthesis : null;
+
+    let recognition = null;
+    let isSpeaking = false;
+    let restartTimer = null;
+
+    function clearHighlight(){
+      document.querySelectorAll(".voice-active-field").forEach(el => el.classList.remove("voice-active-field"));
+    }
+
+    function highlightActiveField(snap){
+      clearHighlight();
+      if(!snap || !snap.step || !snap.active) return;
+      let target = null;
+      if(snap.step.medField){
+        const idx = snap.activeMedIndex;
+        if(["dose", "courseDays", "intervalHours", "usageType"].includes(snap.step.medField)){
+          const det = document.querySelector(`#t-meds-list details[data-med-row-index="${idx}"][data-med-extra="1"]`);
+          if(det) det.open = true;
+        }
+        target = document.querySelector(`#t-meds-list [data-med-row-index="${idx}"][data-med-field="${snap.step.medField}"]`);
+        if(!target) target = document.getElementById("t-add-med");
+      } else if(snap.step.elId){
+        target = document.getElementById(snap.step.elId);
+      }
+      if(target){
+        target.classList.add("voice-active-field");
+        if(typeof target.scrollIntoView === "function"){
+          try{ target.scrollIntoView({ behavior: "smooth", block: "center" }); }catch(_){}
+        }
+      }
+    }
+
+    function renderUI(snap){
+      bar.classList.toggle("listening", Boolean(snap.active && snap.listening));
+      const toggleBtn = document.getElementById("t-vguide-toggle");
+      if(toggleBtn){
+        toggleBtn.textContent = snap.active ? "⏹ Sustabdyti vedlį" : "🧭 Pradėti vedlį po laukelius";
+      }
+      const modeSel = document.getElementById("t-vguide-mode");
+      if(modeSel && modeSel.value !== snap.mode) modeSel.value = snap.mode;
+
+      const statusEl = document.getElementById("t-vguide-status");
+      if(statusEl){
+        const medTag = snap.step.medField ? ` (${snap.activeMedIndex + 1} vaistas)` : "";
+        const micTag = !SpeechRec
+          ? " [mikrofono API nėra – naudok komandų laukelį]"
+          : (snap.active ? (snap.listening ? " • KLAUSAU…" : " • Kalbu / pauzė") : "");
+        statusEl.textContent = `Laukas ${snap.stepIndex + 1} / ${snap.stepCount}: ${snap.step.label}${medTag}${micTag}`;
+      }
+      const heardEl = document.getElementById("t-vguide-heard");
+      if(heardEl){
+        const pieces = [];
+        if(snap.lastHeard) pieces.push(`Išgirdau: „${snap.lastHeard}“`);
+        if(snap.lastReply) pieces.push(`Atsakymas: ${snap.lastReply}`);
+        heardEl.textContent = pieces.join(" | ");
+      }
+      const pillsEl = document.getElementById("t-vguide-pills");
+      if(pillsEl){
+        pillsEl.textContent = "";
+        for(const s of snap.steps){
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = s.label;
+          if(s.id === snap.stepId) b.className = "on";
+          b.onclick = () => { controller.setStep(s.id); };
+          pillsEl.appendChild(b);
+        }
+      }
+      highlightActiveField(snap);
+    }
+
+    function stopListening(){
+      if(restartTimer){ clearTimeout(restartTimer); restartTimer = null; }
+      if(recognition){
+        try{ recognition.onend = null; recognition.stop(); }catch(_){}
+        recognition = null;
+      }
+      controller._state.listening = false;
+      renderUI(controller.getSnapshot());
+    }
+
+    function stopGuideAll(){
+      if(synth) try{ synth.cancel(); }catch(_){}
+      isSpeaking = false;
+      controller._state.active = false;
+      stopListening();
+      clearHighlight();
+    }
+
+    function startListening(){
+      if(!SpeechRec || !controller._state.active || isSpeaking) return;
+      stopListening();
+      try{
+        const rec = new SpeechRec();
+        rec.lang = "lt-LT";
+        rec.continuous = false;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        recognition = rec;
+
+        rec.onstart = () => {
+          controller._state.listening = true;
+          renderUI(controller.getSnapshot());
+        };
+        rec.onresult = (ev) => {
+          let finalText = "";
+          let interimText = "";
+          for(let i = ev.resultIndex; i < ev.results.length; i++){
+            const tr = ev.results[i][0]?.transcript || "";
+            if(ev.results[i].isFinal) finalText += tr + " ";
+            else interimText += tr + " ";
+          }
+          if(interimText.trim()){
+            const heardEl = document.getElementById("t-vguide-heard");
+            if(heardEl) heardEl.textContent = `Girdžiu: „${interimText.trim()}“…`;
+          }
+          if(finalText.trim()){
+            controller.handleCommand(finalText.trim());
+            if(!controller._state.active) stopListening();
+          }
+        };
+        rec.onerror = (ev) => {
+          const code = ev && ev.error ? ev.error : "";
+          if(code === "not-allowed" || code === "service-not-allowed"){
+            controller._state.active = false;
+            controller._state.listening = false;
+            controller._state.lastReply = "Naršyklė neleido naudoti mikrofono. Suteik leidimą arba naudok komandų laukelį.";
+            renderUI(controller.getSnapshot());
+          }
+        };
+        rec.onend = () => {
+          controller._state.listening = false;
+          renderUI(controller.getSnapshot());
+          if(controller._state.active && !isSpeaking){
+            restartTimer = setTimeout(() => { startListening(); }, 300);
+          }
+        };
+        rec.start();
+      }catch(_){
+        controller._state.listening = false;
+        renderUI(controller.getSnapshot());
+      }
+    }
+
+    function speakText(text){
+      if(!synth || !text){
+        if(controller._state.active) startListening();
+        return;
+      }
+      try{
+        stopListening();
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "lt-LT";
+        u.rate = 1.02;
+        isSpeaking = true;
+        u.onend = () => {
+          isSpeaking = false;
+          if(controller._state.active){
+            restartTimer = setTimeout(() => { startListening(); }, 250);
+          }
+        };
+        u.onerror = () => {
+          isSpeaking = false;
+          if(controller._state.active){
+            restartTimer = setTimeout(() => { startListening(); }, 250);
+          }
+        };
+        synth.speak(u);
+      }catch(_){
+        isSpeaking = false;
+        if(controller._state.active) startListening();
+      }
+    }
+
+    const controller = createController({
+      api: window.vetTreatmentFormApi,
+      speak: speakText,
+      onStateChange: renderUI
+    });
+
+    const toggleBtn = document.getElementById("t-vguide-toggle");
+    if(toggleBtn){
+      toggleBtn.onclick = () => {
+        if(controller._state.active){
+          stopGuideAll();
+          controller.handleCommand("stop");
+        } else {
+          // Jei vyko laisvo teksto diktavimas, pirmiausia jį sustabdome, kad nesikirstų mikrofonas
+          const recBtn = document.getElementById("t-voice-rec-btn");
+          if(recBtn && recBtn.dataset && recBtn.dataset.recording === "1") recBtn.click();
+          controller.start();
+          if(!controller._state.speakEnabled || !synth) startListening();
+        }
+      };
+    }
+
+    // Jei vartotojas paleidžia laisvo teksto diktavimą arba išjungia balso modulį nustatymuose – sustabdome vedlio mikrofoną
+    const recBtn = document.getElementById("t-voice-rec-btn");
+    if(recBtn) recBtn.addEventListener("click", () => { if(controller._state.active) stopGuideAll(); });
+    const enableChk = document.getElementById("voice-enable-chk");
+    if(enableChk) enableChk.addEventListener("change", () => { if(!enableChk.checked) stopGuideAll(); });
+
+    const prevBtn = document.getElementById("t-vguide-prev");
+    if(prevBtn) prevBtn.onclick = () => controller.handleCommand("atgal");
+    const nextBtn = document.getElementById("t-vguide-next");
+    if(nextBtn) nextBtn.onclick = () => controller.handleCommand("toliau");
+    const repBtn = document.getElementById("t-vguide-repeat");
+    if(repBtn) repBtn.onclick = () => controller.handleCommand("pakartok");
+    const sumBtn = document.getElementById("t-vguide-summary");
+    if(sumBtn) sumBtn.onclick = () => controller.handleCommand("perskaityk viską");
+
+    const modeSel = document.getElementById("t-vguide-mode");
+    if(modeSel) modeSel.onchange = () => controller.setMode(modeSel.value);
+
+    const speakChk = document.getElementById("t-vguide-speak");
+    if(speakChk){
+      speakChk.checked = true;
+      speakChk.onchange = () => {
+        controller.setSpeakEnabled(speakChk.checked);
+        if(!speakChk.checked && synth) try{ synth.cancel(); }catch(_){}
+      };
+    }
+
+    const cmdInput = document.getElementById("t-vguide-cmd");
+    const cmdRun = document.getElementById("t-vguide-run");
+    const runManualCmd = () => {
+      if(!cmdInput) return;
+      const val = cmdInput.value.trim();
+      if(!val) return;
+      cmdInput.value = "";
+      controller.handleCommand(val);
+    };
+    if(cmdRun) cmdRun.onclick = runManualCmd;
+    if(cmdInput){
+      cmdInput.addEventListener("keydown", ev => {
+        if(ev.key === "Enter"){
+          ev.preventDefault();
+          runManualCmd();
+        }
+      });
+    }
+
+    const card = document.getElementById("t-new-card");
+    if(card){
+      card.addEventListener("focusin", ev => {
+        const t = ev.target;
+        if(!t) return;
+        if(t.dataset && t.dataset.medField){
+          const idx = Number(t.dataset.medRowIndex);
+          const step = FULL_STEPS.find(s => s.medField === t.dataset.medField);
+          if(step){
+            controller._state.stepId = step.id;
+            if(Number.isInteger(idx) && idx >= 0) controller._state.activeMedIndex = idx;
+            renderUI(controller.getSnapshot());
+          }
+          return;
+        }
+        if(t.id){
+          const step = FULL_STEPS.find(s => s.elId === t.id);
+          if(step){
+            controller._state.stepId = step.id;
+            renderUI(controller.getSnapshot());
+          }
+        }
+      });
+    }
+
+    renderUI(controller.getSnapshot());
+    window.vetVoiceTreatmentController = controller;
+  }
+
+  window.vetVoiceTreatment = {
+    FULL_STEPS,
+    QUICK_STEP_IDS,
+    foldLt,
+    parseLithuanianNumber,
+    parseLithuanianDate,
+    parseLithuanianTime,
+    parseUdderQuarters,
+    extractSpokenDigits,
+    matchFarm,
+    matchAnimal,
+    matchBatch,
+    matchRoute,
+    matchCategory,
+    matchCondition,
+    matchOutcome,
+    matchUsageType,
+    parseGlobalCommand,
+    createController,
+    initVoiceTreatmentUI
+  };
+
+  if(typeof document !== "undefined" && document.getElementById){
+    initVoiceTreatmentUI();
+  }
+})();

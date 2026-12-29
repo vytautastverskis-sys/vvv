@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Veterinarinė programėlė</title>
-<link rel="stylesheet" href="css/app.css?v=20261229-cancel1">
+<link rel="stylesheet" href="css/app.css?v=20261229-guide1">
 <style>@media print { .private-cost { display:none !important; } }</style>
 </head>
 <body>
@@ -643,6 +643,36 @@
         </div>
         <textarea id="t-voice-text" rows="2" placeholder="Padiktuok čia (per 🎤 arba telefono klaviatūros mikrofoną, veikia ir be interneto), pvz.: Karvė 4521, mastitas kairys užpakalinis, 39,8, Synulox 1 švirkštas 3 kartus kas 12 val. į tešmenį" style="width:100%;box-sizing:border-box;font-size:.88rem;"></textarea>
         <div id="t-voice-status" style="margin-top:4px;"></div>
+        <div id="t-vguide-bar" class="voice-guide-box">
+          <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;">
+            <button type="button" id="t-vguide-toggle" style="padding:6px 10px;">🧭 Pradėti vedlį po laukelius</button>
+            <button type="button" class="sec" id="t-vguide-prev" style="padding:5px 9px;font-size:.85rem;">◀ Atgal</button>
+            <button type="button" class="sec" id="t-vguide-next" style="padding:5px 9px;font-size:.85rem;">Toliau ▶</button>
+            <button type="button" class="sec" id="t-vguide-repeat" style="padding:5px 9px;font-size:.85rem;">🔊 Pakartok</button>
+            <button type="button" class="sec" id="t-vguide-summary" style="padding:5px 9px;font-size:.85rem;">📋 Perskaityk viską</button>
+            <select id="t-vguide-mode" style="width:auto;padding:5px 8px;font-size:.85rem;">
+              <option value="full">Visi gydymo laukai (26)</option>
+              <option value="quick">Greitas režimas (12 pagr.)</option>
+            </select>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:.82rem;cursor:pointer;margin:0;">
+              <input type="checkbox" id="t-vguide-speak" checked style="width:auto;">
+              <span>Įgarsinti</span>
+            </label>
+          </div>
+          <div id="t-vguide-status" class="voice-guide-status" aria-live="polite">Balso vedlys paruoštas.</div>
+          <div id="t-vguide-heard" class="voice-guide-heard" aria-live="polite"></div>
+          <div class="row" style="gap:6px;margin-top:5px;">
+            <input type="text" id="t-vguide-cmd" placeholder="Komanda ar reikšmė (pvz. „toliau“, „temperatūra 39,8“, „diagnozė mastitas“, „ketvirčiai kairys užpakalinis“, „kiekis 15“)…" style="flex:1;min-width:200px;font-size:.85rem;">
+            <button type="button" class="sec" id="t-vguide-run" style="padding:5px 10px;font-size:.85rem;">Vykdyti</button>
+          </div>
+          <details style="margin-top:5px;">
+            <summary class="mut" style="cursor:pointer;font-size:.8rem;">Greitas peršokimas į bet kurį lauką ir balso komandų atmintinė</summary>
+            <div id="t-vguide-pills" class="voice-step-pills"></div>
+            <p class="mut" style="font-size:.78rem;margin:6px 0 0;">
+              Komandos: <b>toliau</b>, <b>atgal</b>, <b>pakartok</b>, <b>perskaityk viską</b>, <b>išvalyk</b>, <b>pridėti vaistą</b>, <b>pridėti gyvulį [Nr.]</b>, <b>stop</b>, arba bet kurio lauko pavadinimas (pvz. <i>„temperatūra 39,8“</i>, <i>„ketvirčiai kairys užpakalinis“</i>, <i>„kiekis 15,5“</i>, <i>„peržiūra“</i>). Nurašymas vyksta tik atidarius peržiūrą ir paspaudus mygtuką arba pasakius <b>„patvirtinu ir nurašau“</b>.
+            </p>
+          </details>
+        </div>
       </div>
       <p class="mut" style="margin-top:0">Įrašas išsaugomas kaip juodraštis (vaistai nurašomi ir išlaukos skaičiuojamos iškart, o oficialus VMVT eilės numeris suteikiamas tik patvirtinus žurnalui). Narkotiniai vaistai rezervuojami ir atskirai patvirtinami skirtuke „Narkotiniai“.</p>
       <div class="kv">
@@ -1189,8 +1219,9 @@
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
 <script src="js/diagnoses-udder.js?v=20261228-stage3-2"></script>
-<script src="js/treatments.js?v=20261229-voice1"></script>
+<script src="js/treatments.js?v=20261229-guide1"></script>
 <script src="js/voice-input.js?v=20261229-voice3"></script>
+<script src="js/voice-treatment.js?v=20261229-guide1"></script>
 <script src="js/settings-backup.js?v=20261228-clean2"></script>
 <script src="js/narcotics.js?v=20261229-drafts1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
