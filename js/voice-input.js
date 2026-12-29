@@ -339,7 +339,8 @@
         const bytes = new Uint8Array(buf);
         let bin = "";
         for (let off = 0; off < bytes.length; off += 8192) bin += String.fromCharCode(...bytes.subarray(off, off + 8192));
-        parts.push({ inline_data: { mime_type: audioBlob.type || "audio/webm", data: btoa(bin) } });
+        const cleanMime = String(audioBlob.type || "audio/webm").split(";")[0].trim() || "audio/webm";
+        parts.push({ inline_data: { mime_type: cleanMime, data: btoa(bin) } });
       }
       parts.push({ text: prompt });
       const reply = await root.callGemini(parts, 2048);
@@ -418,7 +419,13 @@
     rec.onend = () => {
       releaseAudioResources();
     };
-    rec.start();
+    try {
+      rec.start();
+    } catch (e) {
+      releaseAudioResources();
+      setStatus("warn", "Nepavyko paleisti diktavimo (mikrofonas gali būti užimtas kitos programos). Naudok klaviatūros mikrofoną teksto laukelyje.");
+      return false;
+    }
     return true;
   }
 
@@ -456,6 +463,7 @@
         const blob = new Blob(recordedChunks, { type: activeRecorder?.mimeType || "audio/webm" });
         releaseAudioResources();
         if (blob.size > 0) runParseAndFill("", blob);
+        else setStatus("warn", "Garso įrašas tuščias – patikrink, ar mikrofonas neužimtas kitos programos, arba naudok klaviatūros mikrofoną teksto laukelyje.");
       };
       activeRecorder.start();
       btn.textContent = "⏹ Sustabdyti ir užpildyti";

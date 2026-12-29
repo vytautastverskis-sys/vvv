@@ -1076,3 +1076,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `tests/voice-input.test.cjs` (naujas testas) ir versijų patikros: patikrintas vietinis lietuviškas skaidymas, DI užklausos formavimas ir HTML jungtys.
 - Testai: `node --check js/*.js` OK; **52/52** vietiniai `.cjs` testai PASS. Sujungta į `main`.
 
+## 2026-12-29 – Balso modulio pataisa: švarus Gemini garso MIME tipas ir aiškus pranešimas užimtam mikrofonui (šaka work/balso-gemini-mime-pataisa-20261229, bazė main 6bcea21)
+- Pakeista:
+  - `js/voice-input.js`, `vetas3.html` (`?v=20261229-voice2`), `tests/voice-input.test.cjs`:
+    - Nuimtas `;codecs=opus` prierašas nuo `inline_data.mime_type` prieš siunčiant garsą į Gemini API (Gemini priima tik švarų `audio/webm` / `audio/mp4`).
+    - Pridėtas aiškus pranešimas, jei garso įrašas tuščias arba `SpeechRecognition.start()` nepavyksta (pvz., kai mikrofoną tuo metu laiko kita programa / gyvas balso pokalbis).
+- Testai: realios Chromium naršyklės bandymas (`#t-voice-panel` + offline skaidymas) 0 klaidų; `node --check js/*.js` OK; **52/52** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
