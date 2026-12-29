@@ -22,6 +22,7 @@ function availableBatchesForFarm(farmId){
   const mDb = loadM(), nPending = loadN().pending, ov = window.vetOpenedVials, evalMs = currentTreatmentEvalTimeMs();
   return Object.values(mDb.batches)
     .filter(b => {
+      if(typeof isBiocideKind === "function" && isBiocideKind(b.kind)) return false;
       if(!((b.owner||VET_OWNER) === VET_OWNER || (farmId && b.owner === farmId))) return false;
       return ov
         ? ov.usableAvailableQty(b, mDb.catalog[b.med_key], nPending, evalMs) > 0

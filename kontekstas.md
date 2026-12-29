@@ -972,3 +972,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
     - `drawEditor()` dabar rodo lietuviškus skaičiavimo būdų pavadinimus, slepia konkrečiam režimui nereikalingus laukus (pvz. `Išeiga` ir `Apimties vienetas` rodomi tik `coverage` režime), raudonai paryškina trūkstamus privalomus laukus (pvz. `per`) ir padidina teksto laukus (`Leidžiama paskirtis`, `Tiksli PDF ištrauka`).
     - Atnaujintas `?v=20261229-bio8`.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Biocidų pašalinimas iš gydymo žurnalo vaistų pasirinkimo (šaka work/gydymuose-be-biocidu-20261229, bazė main a9dd29e)
+- Pakeista:
+  - `js/treatments.js`: `availableBatchesForFarm()` dabar išfiltruoja biocidus (`!isBiocideKind(b.kind)`), todėl registruojant gydymą biocidai neberodomi vaistų pasirinkimo sąraše (jie nurašomi tik atskirai Biocidų žurnale).
+  - `vetas3.html`, `tests/*.test.cjs`: atnaujintas `js/treatments.js?v=20261229-nobio1`.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
