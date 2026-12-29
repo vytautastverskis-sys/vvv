@@ -224,7 +224,6 @@
     if($("bio-calc-section"))$("bio-calc-section").hidden=!b;
     if(!b&&!card){selectedKey="";return;}
     const p=card?.biocideProfile;
-    if($("bio-pdf-open"))$("bio-pdf-open").hidden=!p?.pdfKey;
     if(selectedKey!==k){
       invalidateApplied();selectedKey=k;draftFile=null;$("bio-profile-json").value=p?JSON.stringify(p,null,2):"";$("bio-profile-confirm").checked=false;drawEditor();$("bio-scenario").value="";
       $("bio-place").value="";$("bio-calc-amount").value="";$("bio-calc-rate").value="";$("bio-calc-result").textContent="";

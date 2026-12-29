@@ -949,3 +949,8 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Pakeista:
   - `vetas3.html`, `js/biocide-assist.js`: vietoje paprasto failo įvesties laukelio pridėtas aiškus mygtukas **„📄 Įkelti oficialų PDF (DI)“** (`#bio-pdf-btn`, su būsena „⏳ Nuskaitomas PDF…“ vykdymo metu), o mygtukas **„Atidaryti išsaugotą PDF“** (`#bio-pdf-open`) rodomas tik tada, kai kortelėje jau yra išsaugotas PDF (`p?.pdfKey`); atnaujintas `?v=20261229-bio5`.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Abu PDF mygtukai biocido kortelėje visada matomi (šaka work/biocidu-rodyti-pdf-mygtuka-20261229, bazė main eb3d801)
+- Pakeista:
+  - `vetas3.html`, `js/biocide-assist.js`: nuimtas `#bio-pdf-open` paslėpimas, kad abu mygtukai (**„📄 Įkelti oficialų PDF (DI)“** ir **„Atidaryti išsaugotą PDF“**) būtų visada matomi; atnaujintas `?v=20261229-bio6`.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
