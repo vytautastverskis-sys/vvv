@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {calculate,validate,convert,search,validProfile}=require("../js/biocide-assist.js");
+const {calculate,validate,convert,search,validProfile,formatScenarioInfo,evaluateRegistryStatus}=require("../js/biocide-assist.js");
 const s={purpose:"Bandomasis objektas",quote:"Sintetinis dokumento pavyzdys",page:1,mode:"dilution",basis:"l vandens",productUnit:"ml",min:20,max:40,per:10};
 assert.equal(calculate(s,{amount:20,rate:30},"ml").stock,60);
 assert.equal(calculate(s,{amount:20,rate:30},"l").stock,0.06);
@@ -22,4 +22,14 @@ assert.equal(search([{id:"1",name:"Bandomas",description:"Paviršiai",authorizat
 assert.ok(!validProfile({verified:false},"2026-12-29"));
 assert.ok(!validProfile({verified:true,registration:"T",source:"file",version:"v",validUntil:"2026-12-28",scenarios:[s]},"2026-12-29"));
 assert.ok(validProfile({verified:true,registration:"T",source:"file",version:"v",validUntil:"2026-12-29",scenarios:[s]},"2026-12-29"));
-console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, tablet rounding guard, manual mode and expiry.");
+assert.match(formatScenarioInfo(s),/vandens kiekio pagrindas/);
+assert.match(formatScenarioInfo(s),/PDF p\. 1/);
+assert.match(formatScenarioInfo(c),/galutinio tirpalo tūrio pagrindas/);
+assert.match(formatScenarioInfo(c),/Išeiga: 0\.3 l tirpalo \/ m²/);
+const regSample={at:new Date().toISOString(),records:[{id:"10",authorizations:[{number:"TEST42",active:"1",to:"2027-01-01"}]}]};
+assert.equal(evaluateRegistryStatus({},{registration:"TEST42"},null,"2026-12-29").code,"unknown_no_catalog");
+assert.equal(evaluateRegistryStatus({},{registration:"TEST42"},regSample,"2026-12-29").code,"unlinked");
+assert.equal(evaluateRegistryStatus({biocideRegistry:{id:"99",authorization:"TEST42"}},{registration:"TEST42"},regSample,"2026-12-29").ok,false);
+assert.equal(evaluateRegistryStatus({biocideRegistry:{id:"10",authorization:"TEST42"}},{registration:"TEST42"},regSample,"2027-02-01").ok,false);
+assert.equal(evaluateRegistryStatus({biocideRegistry:{id:"10",authorization:"TEST42"}},{registration:"test 42"},regSample,"2026-12-29").ok,true);
+console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, tablet rounding guard, manual mode, expiry, scenario formatting and registry status.");

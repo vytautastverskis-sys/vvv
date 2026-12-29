@@ -54,6 +54,14 @@
   .info-tip>summary:hover,.info-tip[open]>summary{background:var(--card);color:var(--ink);border-color:var(--acc)}
   .info-tip-body{margin:6px 0 8px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);color:var(--mut);font-size:.86rem;font-weight:400;line-height:1.45}
 
+  #bio-assist,#bio-reg-results,#bio-card-list,#bio-calc-info,#bio-profile-name,#bio-assist-status,#bio-reg-status{overflow-wrap:anywhere;word-break:break-word;min-width:0}
+  #tab-biocides .kv>*{min-width:0}
+  #tab-biocides select,#tab-biocides input[type="text"],#tab-biocides input[type="search"],#tab-biocides input[type="file"]{max-width:100%;min-width:0}
+  #bio-card-list>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px solid var(--border,#e2e8f0)}
+  #bio-calc-info{background:var(--surface-2,rgba(148,163,184,.1));padding:8px 10px;border-radius:6px;font-size:.86rem;line-height:1.4}
+  #bio-assist details{min-width:0;max-width:100%}
+  #bio-assist .row{gap:8px;align-items:center}
+
   #print-sheet{display:none}
   @media print{
     @page{size:A4 landscape;margin:6mm}
