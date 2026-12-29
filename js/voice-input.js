@@ -279,6 +279,8 @@
   let activeRecorder = null;
   let activeStream = null;
   let activeRecognition = null;
+  let keepDictating = false;
+  let dictationBaseText = "";
   let recordedChunks = [];
 
   function setStatus(kind, text) {
@@ -293,6 +295,7 @@
   }
 
   function releaseAudioResources() {
+    keepDictating = false;
     try {
       if (activeRecorder && activeRecorder.state !== "inactive") activeRecorder.stop();
     } catch {}
@@ -301,10 +304,11 @@
       if (activeStream) activeStream.getTracks().forEach(t => t.stop());
     } catch {}
     activeStream = null;
-    try {
-      if (activeRecognition) activeRecognition.stop();
-    } catch {}
+    const rec = activeRecognition;
     activeRecognition = null;
+    try {
+      if (rec) rec.stop();
+    } catch {}
     recordedChunks = [];
     const btn = $("t-voice-rec-btn");
     if (btn) {
@@ -395,28 +399,51 @@
     releaseAudioResources();
     const rec = new SR();
     rec.lang = "lt-LT";
-    rec.interimResults = false;
+    rec.continuous = true;
+    rec.interimResults = true;
     rec.maxAlternatives = 1;
     activeRecognition = rec;
+    keepDictating = true;
+    dictationBaseText = targetInput ? targetInput.value.trim() : "";
     const btn = $("t-voice-rec-btn");
     if (btn && autoParseAfter) {
-      btn.textContent = "⏹ Sustabdyti diktavimą";
+      btn.textContent = "⏹ Sustabdyti ir užpildyti";
       btn.dataset.recording = "1";
     }
-    setStatus("ok", "🎙️ Klausomasi (lt-LT)… Kalbėk aiškiai.");
+    setStatus("ok", "🎙️ Klausomasi nepertraukiamai (lt-LT)… Kalbėk ramiai, o baigęs paspausk „⏹ Sustabdyti ir užpildyti“.");
     rec.onresult = ev => {
-      const said = ev.results?.[0]?.[0]?.transcript || "";
-      if (targetInput && said) {
-        targetInput.value = targetInput.value ? `${targetInput.value.trim()} ${said}`.trim() : said;
+      let finals = "";
+      let interims = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const chunk = ev.results[i]?.[0]?.transcript || "";
+        if (ev.results[i].isFinal) finals += (finals ? " " : "") + chunk.trim();
+        else interims += (interims ? " " : "") + chunk.trim();
+      }
+      if (finals) {
+        dictationBaseText = dictationBaseText ? `${dictationBaseText} ${finals}`.trim() : finals;
+      }
+      if (targetInput) {
+        targetInput.value = interims
+          ? (dictationBaseText ? `${dictationBaseText} ${interims}` : interims)
+          : dictationBaseText;
         targetInput.dispatchEvent(new Event("input"));
       }
-      if (autoParseAfter && said) runParseAndFill(said, null);
     };
     rec.onerror = ev => {
-      setStatus("warn", `Diktavimas sustojo (${ev.error || "klaida"}). Gali diktuoti per klaviatūros mikrofoną.`);
+      if (ev.error === "no-speech" && keepDictating) return; // pauzės metu neatsijungiame
+      if (ev.error === "aborted" && !keepDictating) return;
+      setStatus("warn", `Diktavimas sustojo (${ev.error || "klaida"}). Gali tęsti per klaviatūros mikrofoną.`);
       releaseAudioResources();
     };
     rec.onend = () => {
+      if (keepDictating && activeRecognition === rec) {
+        setTimeout(() => {
+          if (keepDictating && activeRecognition === rec) {
+            try { rec.start(); } catch { releaseAudioResources(); }
+          }
+        }, 150);
+        return;
+      }
       releaseAudioResources();
     };
     try {
@@ -435,6 +462,10 @@
     if (btn.dataset.recording === "1") {
       if (activeRecorder && activeRecorder.state === "recording") {
         activeRecorder.stop();
+      } else if (activeRecognition) {
+        const finalTxt = String($("t-voice-text")?.value || "").trim();
+        releaseAudioResources();
+        if (finalTxt) runParseAndFill(finalTxt, null);
       } else {
         releaseAudioResources();
       }

@@ -64,7 +64,7 @@ const ctx = {
   assert.ok(html.includes('id="voice-enable-chk"'));
   assert.ok(html.includes('id="voice-engine-sel"'));
   assert.ok(html.includes('id="t-drafts-voice-filter"'));
-  assert.ok(html.includes('js/voice-input.js?v=20261229-voice2'));
+  assert.ok(html.includes('js/voice-input.js?v=20261229-voice3'));
 }
 
 console.log("OK voice-input");

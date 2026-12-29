@@ -1083,3 +1083,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
     - Pridėtas aiškus pranešimas, jei garso įrašas tuščias arba `SpeechRecognition.start()` nepavyksta (pvz., kai mikrofoną tuo metu laiko kita programa / gyvas balso pokalbis).
 - Testai: realios Chromium naršyklės bandymas (`#t-voice-panel` + offline skaidymas) 0 klaidų; `node --check js/*.js` OK; **52/52** vietiniai `.cjs` testai PASS. Sujungta į `main`.
 
+## 2026-12-29 – Nepertraukiamas balso diktavimas (be atsijungimo pauzėse) (šaka work/balso-nepertraukiamas-diktavimas-20261229, bazė main a453af4)
+- Pakeista:
+  - `js/voice-input.js`, `vetas3.html` (`?v=20261229-voice3`), `tests/voice-input.test.cjs`:
+    - `startBrowserDictation()` įjungtas `continuous = true` ir `interimResults = true` (žodžiai rodomi gyvai), ignoruojama laikina `no-speech` pauzė ir automatiškai atnaujinamas klausymasis po naršyklės pauzės (`keepDictating = true`), kol vartotojas pats nepaspaudžia **„⏹ Sustabdyti ir užpildyti“**.
+- Testai: `node --check js/*.js` OK; **52/52** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
