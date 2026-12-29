@@ -326,6 +326,9 @@
   function refresh(){
     renderStockDetail();
     const {db,b,k,card}=current(),id=b?.id||"",refDate=effectiveCheckDate();
+    const qtyUnit=str(b?.unit);
+    if($("bio-qty-label"))$("bio-qty-label").textContent=qtyUnit?"Sunaudotas kiekis ("+qtyUnit+") *":"Sunaudotas kiekis *";
+    if($("bio-qty-unit"))$("bio-qty-unit").textContent=qtyUnit;
     if(b)manualCardKey="";
     const cards=Object.entries(db.catalog).filter(([,c])=>c&&isBiocideKind(c.kind));
     $("bio-card-count").textContent=cards.length+" kortelių · "+cards.filter(([,c])=>validProfile(c.biocideProfile,refDate)&&evaluateRegistryStatus(c,c.biocideProfile,registry,refDate).ok).length+" su patvirtinta instrukcija";

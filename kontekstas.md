@@ -1005,3 +1005,8 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
     - Tankis taip pat rodomas kompaktiškoje biocido kortelėje po „Biocidų likučiais“; atnaujintas `?v=20261229-bio11`.
   - `tests/biocide-assist.test.cjs`: pridėti `ml→kg` ir `g→l` konversijos bei blokuojamo trūkstamo tankio vienetiniai testai.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Nurašomo biocido matavimo vienetas prie laukelio „Sunaudotas kiekis“ (šaka work/biocidu-kiekio-vienetas-20261229, bazė main e3faefd)
+- Pakeista:
+  - `vetas3.html`, `js/biocide-assist.js`: pasirinkus biocido partiją formoje „Biocidinio produkto panaudojimo įrašas“, prie laukelio `#bio-qty` dabar aiškiai rodomas būtent tos partijos sandėlio matavimo vienetas (`Sunaudotas kiekis (kg) *` ir paryškintas `kg` / `l` / `ml` / `vnt.` šalia skaičiaus); atnaujintas `?v=20261229-bio12`.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.

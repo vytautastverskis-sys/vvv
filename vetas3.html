@@ -462,7 +462,7 @@
         <label><span>Faktinis panaudojimo laikas</span><input type="time" id="bio-time"></label>
         <label><span>Paskirtis ir vieta *</span><input type="text" id="bio-purpose" placeholder="pvz., tvarto 2 patalpos dezinfekcija"></label>
         <label><span>Darbų apimtis (nebūtina, įrašyk ir matavimo vnt.)</span><input type="text" id="bio-scope" placeholder="pvz., 120 m² arba 45 m³"></label>
-        <label><span>Sunaudotas kiekis *</span><input type="number" step="0.001" min="0" id="bio-qty"></label>
+        <label><span id="bio-qty-label">Sunaudotas kiekis *</span><div style="display:flex;align-items:center;gap:6px;"><input type="number" step="0.001" min="0" id="bio-qty" style="flex:1;min-width:0;"><span id="bio-qty-unit" style="font-weight:700;white-space:nowrap;"></span></div></label>
         <label><span>Panaudojęs asmuo *</span><input type="text" id="bio-user"></label>
       </div>
       <div id="bio-assist" hidden style="margin:12px 0">
@@ -1029,7 +1029,7 @@
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
 <script src="js/medicine-ledgers.js?v=20261229-bio10"></script>
-<script src="js/biocide-assist.js?v=20261229-bio11"></script>
+<script src="js/biocide-assist.js?v=20261229-bio12"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
