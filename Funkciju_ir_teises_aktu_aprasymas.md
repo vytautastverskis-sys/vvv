@@ -410,3 +410,11 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
 - **Testai:** `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; naujas `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
 - **Liko / nepatikrinta:** gyvas bandymas su mikrofonu POCO X6 Pro telefone.
 
+### 2026-12-29 — Balso vedlio tempo, trumpų frazių ir stabilaus mikrofono pataisa (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-balso-tempo-pataisa`)
+- **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide2`, `tests/voice-treatment.test.cjs`):**
+  - **Jokių per ankstyvų šuolių:** pagal nutylėjimą išjungtas automatinis šuolis (`autoAdvance = false`, pridėta pasirenkama varnelė `#t-vguide-auto` „Auto-toliau“). Vedlys lieka aktyviame laukelyje (laisvo teksto laukuose pauzių metu tekstą papildo), kol vartotojas pats pasako **`toliau`** / **`atgal`** arba užbaigia frazę vienu įkvėpimu (pvz., `39,8 toliau`).
+  - **Trumpi 1–3 žodžių atsakymai be pavyzdžių:** visi 26 laukų raginimai sutrumpinti iki pavadinimo (pvz., `Ūkis.`, `Diagnozė.`, `Temperatūra: 39,8 °C.`), kad netrukdytų diktuoti.
+  - **Stabilus mikrofonas Android Chrome naršyklėje:** įjungtas nepertraukiamas klausymasis (`continuous = true`), tylos klaida `no-speech` nebestabdo mikrofono, pridėta apsauga nuo dubliuotų Android frazių, lėtesnis atstatymo laikas po staigių Android pertraukimų ir TTS saugiklio laikmatis (`speakWatchdog`), kad po įgarsinimo mikrofonas niekada neužstrigtų.
+- **Testai:** `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS.
+
+

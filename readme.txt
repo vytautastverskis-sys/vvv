@@ -700,3 +700,9 @@ Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to ats
 - Nurašymas vyksta tik atidarius peržiūrą ir paspaudus mygtuką arba pasakius tikslią frazę „patvirtinu ir nurašau“ (narkotikų atskira eilė išlaikyta).
 - Testai: JS sintaksė OK, tests/voice-input.test.cjs PASS, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai). Liko gyvas bandymas telefone.
 
+2026-12-29 – balso vedlio tempo, trumpų frazių ir stabilaus mikrofono pataisa (sujungta į main, atsarginė šaka backup-main-2026-12-29-pries-balso-tempo-pataisa)
+- Pagal gyvą bandymą telefone išjungtas automatinis šuolis į kitą lauką (liko pasirenkama varnelė „Auto-toliau“): vedlys lieka laukelyje ir papildo sakinį iki komandos „toliau“ (arba „... toliau“ vienu įkvėpimu).
+- Visi 26 raginimai sutrumpinti iki 1–3 žodžių be pavyzdžių; įjungtas nepertraukiamas klausymasis (continuous = true) su no-speech toleravimu ir Android TTS saugikliu, kad mikrofonas nebebūtų nuolat atjunginėjamas.
+- Testai: JS sintaksė OK, 54/54 ne-naršyklės Node testai PASS.
+
+
