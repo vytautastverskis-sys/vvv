@@ -2146,6 +2146,7 @@ function renderBio(){
   $("bio-table").classList.toggle("hidden",rows.length===0);
   tableOf($("bio-table"),["1. Gavimo data","2. Dokumentas","3. Gautas kiekis","4. Pagaminimo data","5. Tinkamumo laikas","6. Serija","7. Panaudojimo data","8. Paskirtis ir vieta","9. Darbų apimtis","10. Sunaudotas kiekis","11. Likutis po panaudojimo","12. Panaudojęs asmuo / parašas"],rows);
   updateBioSave();
+  if(window.vetBiocideAssist?.refresh) window.vetBiocideAssist.refresh();
 }
 if($("bio-stock-zero")) $("bio-stock-zero").onchange=renderBio;
 $("bio-date").value=todayStr();

@@ -437,6 +437,21 @@
     </section>
 
     <section class="card">
+      <details>
+        <summary><strong>NVSC biocidų katalogas</strong></summary>
+        <div class="row" style="flex-wrap:wrap;margin:8px 0">
+          <button type="button" class="sec" id="bio-reg-update">Atnaujinti katalogą</button>
+          <a id="bio-reg-link" target="_blank" rel="noopener noreferrer">Atsisiųsti XML iš NVSC</a>
+          <label>Įkelti XML <input type="file" id="bio-reg-file" accept=".xml,text/xml,application/xml"></label>
+        </div>
+        <p class="mut" id="bio-reg-status"></p>
+        <label><span>Ieškoti pagal pavadinimą, paskirtį ar liudijimo numerį</span><input id="bio-reg-search" type="search"></label>
+        <div id="bio-reg-results"></div>
+        <details><summary id="bio-card-count"></summary><div id="bio-card-list"></div></details>
+      </details>
+    </section>
+
+    <section class="card">
       <h2>Biocidinio produkto panaudojimo įrašas</h2>
       <p class="mut" style="margin-top:0">Pasirink produktą ir įrašyk kiekvieną panaudojimą. Panaudojus kiekis bus atimtas iš pasirinktos partijos likučio tik patvirtinus įrašą. Darbų apimtį galima palikti tuščią, jei jos neįmanoma įvertinti. Spausdinamame žurnale parašo vieta paliekama pasirašyti ranka.</p>
       <div class="kv">
@@ -448,6 +463,40 @@
         <label><span>Darbų apimtis (nebūtina, įrašyk ir matavimo vnt.)</span><input type="text" id="bio-scope" placeholder="pvz., 120 m² arba 45 m³"></label>
         <label><span>Sunaudotas kiekis *</span><input type="number" step="0.001" min="0" id="bio-qty"></label>
         <label><span>Panaudojęs asmuo *</span><input type="text" id="bio-user"></label>
+      </div>
+      <div id="bio-assist" hidden style="margin:12px 0">
+        <details>
+          <summary><strong>Biocido kortelė ir naudojimo instrukcija</strong> <span class="mut" id="bio-profile-name"></span></summary>
+          <div class="row" style="flex-wrap:wrap">
+            <label>Įkelti oficialų PDF ir nuskaityti per DI <input id="bio-pdf" type="file" accept=".pdf,application/pdf"></label>
+            <a id="bio-official-link" target="_blank" rel="noopener noreferrer">Atidaryti NVSC produkto paiešką</a>
+            <button type="button" class="sec" id="bio-pdf-open">Atidaryti išsaugotą PDF</button>
+          </div>
+          <div id="bio-profile-editor"></div>
+          <details>
+            <summary>Struktūrizuoti duomenys (JSON)</summary>
+            <textarea id="bio-profile-json" rows="8" style="width:100%" placeholder="Įkelk oficialų PDF arba įvesk patikrintus duomenis."></textarea>
+          </details>
+          <label><input type="checkbox" id="bio-profile-confirm"> Sutikrinau produkto tapatybę, šaltinį, paskirtis, visas normas ir sąlygas su oficialia instrukcija.</label>
+          <button type="button" id="bio-profile-save" class="sec">Patvirtinti ir išsaugoti kortelę</button>
+        </details>
+        <p class="mut" id="bio-assist-status" role="status"></p>
+        <div class="kv" style="margin-top:8px">
+          <label><span>Patvirtintos paskirtys</span><select id="bio-scenario"></select></label>
+          <label><span>Faktinė vieta</span><input id="bio-place" list="bio-place-history" placeholder="Pvz., 2 tvartas"><datalist id="bio-place-history"></datalist></label>
+        </div>
+        <div id="bio-calc-box" hidden>
+          <div id="bio-calc-info" class="mut" style="white-space:pre-wrap;margin:8px 0"></div>
+          <div id="bio-calc-inputs">
+            <label><input id="bio-calc-by-scope" type="checkbox"> Skaičiuoti pagal darbų apimtį, o ne ruošiamą tirpalą</label>
+            <div class="kv">
+              <label><span id="bio-calc-amount-label">Apimtis</span><input type="number" min="0" step="any" id="bio-calc-amount"></label>
+              <label><span id="bio-calc-rate-label">Norma</span><input type="number" min="0" step="any" id="bio-calc-rate"></label>
+            </div>
+          </div>
+          <button type="button" id="bio-calc-apply" class="sec">Perkelti pasiūlymą į žurnalo laukus</button>
+          <p class="mut" id="bio-calc-result" role="status"></p>
+        </div>
       </div>
       <div class="row" style="margin-top:12px">
         <label><input type="checkbox" id="bio-ok"> Patvirtinu panaudojimą ir nurašymą iš pasirinktos partijos</label>
@@ -965,7 +1014,8 @@
 <script src="js/upd-api-documents.js?v=20261228-islaukos7"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
-<script src="js/medicine-ledgers.js?v=20261228-narcbal1"></script>
+<script src="js/medicine-ledgers.js?v=20261229-bio1"></script>
+<script src="js/biocide-assist.js?v=20261229-bio1"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
