@@ -1026,3 +1026,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `vetas3.html` (`?v=20261229-cancel1`) ir testai (`tests/animal-card.test.cjs`, `tests/treatment-stage1.test.cjs`, `tests/animal-condition.test.cjs`, `tests/clean-start.test.cjs`, `tests/diagnoses-udder-stage3.test.cjs`, `tests/treatment-stage2.test.cjs`): pridėti atšaukto narkotinio gydymo vienetiniai testai ir atnaujinti versijos žymekliai.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
 
+## 2026-12-29 – Ryškus įspėjimas gydymo formoje, kai vaistui nenurodyta išlauka pasirinktai rūšiai ar būdui (šaka work/islaukos-ispejimas-neaisku-20261229, bazė main 179a86a)
+- Pakeista:
+  - `js/treatments.js`: `renderTreatmentWithdrawalRules()` vietoje blankaus pilko teksto dabar rodo ryškų raudoną arba geltoną įspėjimą, kai pasirinktam vaistui kortelėje nėra išlaukos pasirinktai gyvūno rūšiai (nurodant, kokioms kitoms rūšims kortelėje yra išlaukos), nėra išlaukų išvis arba nenurodyta pasirinktam naudojimo būdui – aiškiai įspėjant, kad neaišku, ar vaistas skirtas šiam gyvuliui. Patikslintas ir peržiūros įspėjimas.
+  - `vetas3.html` (`?v=20261229-warn1`) ir 6 testų versijų patikros.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+

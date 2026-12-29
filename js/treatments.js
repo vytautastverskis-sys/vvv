@@ -409,9 +409,29 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
   if(!batch){box.appendChild(el("p","Pasirink vaistą, kad patikrintum jo preparato kortelę.","mut"));return;}
   const context=[batch.med_key||"",normalizeWithdrawalMatch(species),normalizeWithdrawalMatch(row.route)].join("|");
   if(row.withdrawalRuleContext!==context||!Array.isArray(row.withdrawalRulesDraft)) resetTreatmentRuleDraft(row,batch,species);
+  const card=loadM().catalog[batch.med_key];
+  const allCardRules=Array.isArray(card?.withdrawalRules)?card.withdrawalRules:[];
+  const speciesKey=normalizeWithdrawalSpecies(species);
+  const rulesForSpecies=speciesKey?allCardRules.filter(r=>normalizeWithdrawalSpecies(r.species)===speciesKey):[];
   const rules=row.withdrawalRulesDraft;
-  if(!species||!row.route) box.appendChild(el("p","Nurodyk gyvūno rūšį ir vaisto naudojimo būdą. Jei kortelėje tokios išlaukas nėra, reikšmė liks nežinoma.","mut"));
-  else if(!rules.length) box.appendChild(el("p","Preparato kortelėje šiai rūšiai ir būdui išlauka nenurodyta.","mut"));
+  const addMissingWarn=(text,isRed=false)=>{
+    const w=el("div",text);
+    w.style.cssText=isRed
+      ?"background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;border-radius:5px;padding:6px 8px;font-size:.82rem;font-weight:600;margin:4px 0 6px;"
+      :"background:#fefce8;border:1px solid #f59e0b;color:#92400e;border-radius:5px;padding:6px 8px;font-size:.82rem;font-weight:600;margin:4px 0 6px;";
+    box.appendChild(w);
+  };
+  if(speciesKey&&allCardRules.length&&!rulesForSpecies.length){
+    const otherSp=[...new Set(allCardRules.map(r=>norm(r.species)).filter(Boolean))];
+    addMissingWarn(`Dėmesio: šiai gyvūno rūšiai („${species}“) preparato kortelėje išlaukų nėra — neaišku, ar vaistas skirtas šiam gyvuliui!${otherSp.length?" Kortelėje nurodytos kitos rūšys: "+otherSp.join(", ")+".":""} Patikrink preparato aprašą.`,true);
+  } else if(!allCardRules.length){
+    addMissingWarn("Dėmesio: preparato kortelėje išlaukos nenurodytos — neaišku, ar vaistas skirtas šiam gyvuliui ir kokia jo išlauka. Patikrink preparato aprašą (išlauka nebus laikoma nuline).");
+  } else if(!species||!row.route){
+    box.appendChild(el("p","Nurodyk gyvūno rūšį ir vaisto naudojimo būdą. Jei kortelėje tokios išlaukos nėra, reikšmė liks nežinoma.","mut"));
+  } else if(!rules.length){
+    const otherRoutes=[...new Set(rulesForSpecies.map(r=>norm(r.route)).filter(Boolean))];
+    addMissingWarn(`Dėmesio: šiam naudojimo būdui („${row.route}“) išlauka nenurodyta — neaišku, ar vaistas skirtas naudoti šiuo būdu.${otherRoutes.length?" Kortelėje šiai rūšiai nurodyti būdai: "+otherRoutes.join(", ")+".":""} Patikrink preparato aprašą.`);
+  }
 
   rules.forEach((rule,ruleIndex)=>{
     const registry=rule.source==="registry";
@@ -1293,7 +1313,7 @@ $("t-to-review").onclick = () => {
       msg(chkBox, "warn", "Narkotinio vaisto kiekis bus rezervuotas. Po gydymo išsaugojimo nurašymą galėsi patvirtinti arba atverti šios eilutės taisymą.");
     }
     if(tDraft.meds.some(m=>m.withdrawalStatus==="unknown"||!m.plannedLastDoseAt)){
-      msg(chkBox,"warn","Kai kurių vaistų išlauka nežinoma arba nėra kurso duomenų. Gydymas gali būti patvirtintas, tačiau išlauka nebus laikoma nuline.");
+      msg(chkBox,"warn","Dėmesio: kai kurių vaistų išlauka šiai rūšiai / būdui nenurodyta (neaišku, ar vaistas skirtas šiam gyvuliui) arba trūksta kurso duomenų. Patikrink preparato aprašą — išlauka nebus laikoma nuline.");
     }
   } else {
     msg(chkBox, "warn", "Gydymas be vaistų nurašymo iš sandėlio.");

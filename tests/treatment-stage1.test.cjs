@@ -173,7 +173,7 @@ const s1 = loadStage1();
   assert.ok(html.includes('id="t-continue-banner"'));
   assert.ok(html.includes('<select id="t-outcome">'));
   assert.ok(html.includes('js/animals.js?v=20261229-cancel1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-cancel1'));
+  assert.ok(html.includes('js/treatments.js?v=20261229-warn1'));
 }
 
 console.log("OK treatment-stage1");
