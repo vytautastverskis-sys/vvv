@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {calculate,validate,convert,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName}=require("../js/biocide-assist.js");
+const {calculate,validate,convert,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,bestRegistryQuery}=require("../js/biocide-assist.js");
 const s={purpose:"Bandomasis objektas",quote:"Sintetinis dokumento pavyzdys",page:1,mode:"dilution",basis:"l vandens",productUnit:"ml",min:20,max:40,per:10};
 assert.equal(calculate(s,{amount:20,rate:30},"ml").stock,60);
 assert.equal(calculate(s,{amount:20,rate:30},"l").stock,0.06);
@@ -33,5 +33,7 @@ assert.equal(evaluateRegistryStatus({biocideRegistry:{id:"99",authorization:"TES
 assert.equal(evaluateRegistryStatus({biocideRegistry:{id:"10",authorization:"TEST42"}},{registration:"TEST42"},regSample,"2027-02-01").ok,false);
 assert.equal(evaluateRegistryStatus({biocideRegistry:{id:"10",authorization:"TEST42"}},{registration:"test 42"},regSample,"2026-12-29").ok,true);
 assert.equal(cleanSearchName("Farm Extra 20 l"),"Farm Extra");
+assert.equal(cleanSearchName("Farm Extra šarminis ploviklis 28kg"),"Farm Extra");
 assert.equal(cleanSearchName("Virkon S (1 kg)"),"Virkon S");
-console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, tablet rounding guard, manual mode, expiry, scenario formatting, registry status and search name cleanup.");
+assert.equal(bestRegistryQuery([{id:"1",name:"Farm Extra",description:"",authorizations:[]}],"Farm Extra kažkoks aprašymas 28kg"),"Farm Extra");
+console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, tablet rounding guard, manual mode, expiry, scenario formatting, registry status and smart search cleanup.");

@@ -938,3 +938,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `js/biocide-assist.js`, `vetas3.html`: pridėtas `cleanSearchName()` (nuima pakuotės dydį pavadinimo gale, pvz., „Farm Extra 20 l“ → „Farm Extra“), mygtukas **„Ieškoti NVSC“** prie kiekvienos kortelės `#bio-card-list` sąraše ir **„Ieškoti NVSC kataloge“** (`#bio-find-in-reg`) biocido kortelėje `#bio-assist` — 1 paspaudimu atidaro NVSC katalogą, įrašo pavadinimą į paiešką ir iškart parodo atitikmenis susiejimui; atnaujintas `?v=20261229-bio3`.
   - `tests/biocide-assist.test.cjs`, `tests/biocide-assist-browser.test.cjs`: pridėti `cleanSearchName` testai ir atnaujintas mygtuko selektorius.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo prašymą.
+
+## 2026-12-29 – Išmanusis sąskaitų biocidų pavadinimų valymas NVSC paieškoje (šaka work/biocidu-ismanioji-paieska-20261229, bazė main 1a4787b)
+- Pakeista:
+  - `js/biocide-assist.js`, `vetas3.html`: `cleanSearchName()` dabar nuima pakuotės dydžius ir be tarpo (`28kg`) bei tipinius sąskaitų aprašomuosius žodžius (`šarminis`, `ploviklis`, `dezinfekantas` ir t. t.), tad pvz. „Farm Extra šarminis ploviklis 28kg“ tampa „Farm Extra“; pridėta `bestRegistryQuery()` (jei tiksli frazė nieko neranda, automatiškai patrumpina nuo galo iki randamo pavadinimo NVSC kataloge); atnaujintas `?v=20261229-bio4`.
+  - `tests/biocide-assist.test.cjs`: pridėti „Farm Extra šarminis ploviklis 28kg“ ir `bestRegistryQuery` vienetiniai testai.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.

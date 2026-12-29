@@ -125,16 +125,31 @@
     const syncedAt=Number.isFinite(Date.parse(reg.at))?new Date(reg.at).toLocaleDateString("lt-LT"):"–";
     return {ok:true,code:"verified",record:rec,note:"NVSC registras sutikrintas ("+syncedAt+")"+staleNote+"."};
   }
+  const INVOICE_NOISE_RE = /^(?:šarmin\w*|sarmin\w*|rūgštin\w*|rugstin\w*|plovikl\w*|dezinfek\w*|biocid\w*|priemon\w*|tirpal\w*|koncentrat\w*|putos|putų|gelis|miltel\w*|skyst\w*|purškal\w*|purskal\w*|granul\w*|tablet\w*|kanistr\w*|bakel\w*|flakon\w*|pakuot\w*|mirkal\w*|speni\w*|tešmen\w*|tesmen\w*|melžim\w*|melzim\w*|tvart\w*|įrang\w*|irang\w*)$/i;
   function cleanSearchName(name){
     const raw=str(name);
     if(!raw)return "";
-    const cleaned=raw
-      .replace(/\s*\([^)]*\)\s*$/g,"")
-      .replace(/\s+\d+(?:[.,]\d+)?\s*(?:ml|l|g|kg|vnt\.?|tab\.?|pak\.?)\s*$/i,"")
+    const noPack=raw
+      .replace(/\([^)]*\)/g," ")
+      .replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|l|g|kg|vnt\.?|tab\.?|pak\.?)\b/gi," ")
+      .replace(/\s+/g," ")
       .trim();
-    return cleaned||raw;
+    const words=noPack.split(" ").filter(Boolean);
+    while(words.length>1 && INVOICE_NOISE_RE.test(words[words.length-1])) words.pop();
+    return words.join(" ")||noPack||raw;
   }
-  const api={calculate,validate,convert,parseXML,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,NVSC};
+  function bestRegistryQuery(records, name){
+    const base=cleanSearchName(name);
+    if(!base||!Array.isArray(records)||!records.length)return base;
+    if(search(records,base).length)return base;
+    const words=base.split(/\s+/).filter(Boolean);
+    for(let n=words.length-1;n>=1;n--){
+      const candidate=words.slice(0,n).join(" ");
+      if(candidate.length>=3&&search(records,candidate).length)return candidate;
+    }
+    return base;
+  }
+  const api={calculate,validate,convert,parseXML,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,bestRegistryQuery,NVSC};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   root.vetBiocideAssist=api;
   if(!root.document)return;
@@ -161,7 +176,7 @@
     clearConfirm();refresh();
     const regDetails=$("bio-reg-details");
     if(regDetails)regDetails.open=true;
-    const q=cleanSearchName(name);
+    const q=bestRegistryQuery(registry?.records, name);
     $("bio-reg-search").value=q;
     renderRegistry();
     $("bio-reg-search").scrollIntoView({block:"center"});
