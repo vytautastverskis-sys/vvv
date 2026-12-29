@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {calculate,validate,convert,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,bestRegistryQuery,regMatches}=require("../js/biocide-assist.js");
+const {calculate,validate,convert,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,bestRegistryQuery,regMatches,normalizeScenarioDefaults,generateScheduledBiocideEntries,commitScheduledBiocideEntries}=require("../js/biocide-assist.js");
 const s={purpose:"Bandomasis objektas",quote:"Sintetinis dokumento pavyzdys",page:1,mode:"dilution",basis:"l vandens",productUnit:"ml",min:20,max:40,per:10};
 assert.equal(calculate(s,{amount:20,rate:30},"ml").stock,60);
 assert.equal(calculate(s,{amount:20,rate:30},"l").stock,0.06);
@@ -47,4 +47,36 @@ assert.equal(dRes.stock,0.6);
 assert.equal(dRes.densityUsed,1.2);
 const dRev=calculate({...s,productUnit:"g",min:600,max:600,per:10},{amount:10,rate:600},"l",{densityGPerMl:1.2});
 assert.equal(dRev.stock,0.5);
-console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, documented density conversion, tablet rounding guard, manual mode, expiry, scenario formatting, registry status, regMatches and smart search cleanup.");
+// Auto-whole default for piece/tablet biocides
+const tabSc={productUnit:"vnt.",whole:false};
+normalizeScenarioDefaults(tabSc);
+assert.equal(tabSc.whole,true);
+const mlSc={productUnit:"ml",whole:false};
+normalizeScenarioDefaults(mlSc);
+assert.equal(mlSc.whole,false);
+// Periodic biocide schedule generation & commit
+const tpls=[
+  {id:"t_alk",name:"Šarminis",owner:"vet",batchId:"b_alk",med_key:"k_alk",productName:"Farm Extra",unit:"kg",purpose:"Linijos plovimas",scope:"100 l",qty:0.275,user:"Dr. Vytas",schedule:"every2_odd",timesPerDay:1},
+  {id:"t_acid",name:"Rūgštinis",owner:"vet",batchId:"b_acid",med_key:"k_acid",productName:"Acid Wash",unit:"kg",purpose:"Linijos plovimas",scope:"100 l",qty:0.25,user:"Dr. Vytas",schedule:"every2_even",timesPerDay:1},
+  {id:"t_man",name:"Rankinis",owner:"vet",batchId:"b_alk",med_key:"k_alk",productName:"Farm Extra",unit:"kg",purpose:"Rankinis",qty:0.5,user:"Dr. Vytas",schedule:"manual",timesPerDay:1}
+];
+const gen=generateScheduledBiocideEntries(tpls,"2026-12-01","2026-12-04");
+assert.equal(gen.length,4);
+assert.deepEqual(gen.map(e=>`${e.date}:${e.templateId}`),["2026-12-01:t_alk","2026-12-02:t_acid","2026-12-03:t_alk","2026-12-04:t_acid"]);
+const mockDb={
+  batches:{
+    b_alk:{id:"b_alk",owner:"vet",med_key:"k_alk",name:"Farm Extra",kind:"dezinfekcinis / biocidas",qty_left:10,unit:"kg"},
+    b_acid:{id:"b_acid",owner:"vet",med_key:"k_acid",name:"Acid Wash",kind:"dezinfekcinis / biocidas",qty_left:10,unit:"kg"}
+  },
+  movements:[]
+};
+const cRes=commitScheduledBiocideEntries(mockDb,gen);
+assert.equal(cRes.ok,true);
+assert.equal(cRes.count,4);
+assert.equal(mockDb.batches.b_alk.qty_left,9.45);
+assert.equal(mockDb.batches.b_acid.qty_left,9.5);
+assert.equal(mockDb.movements.length,4);
+// Insufficient stock blocks commit cleanly
+mockDb.batches.b_alk.qty_left=0.1;
+assert.equal(commitScheduledBiocideEntries(mockDb,gen).ok,false);
+console.log("PASS: verified rules, separate volume bases, direct/coverage calculation, stock units, documented density conversion, auto-whole defaults, periodic biocide schedule generation/commit, tablet rounding guard, manual mode, expiry, scenario formatting, registry status, regMatches and smart search cleanup.");

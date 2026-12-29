@@ -1054,3 +1054,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `tests/treatment-stage1.test.cjs` ir versijų žymekliai (`?v=20261229-modes1`): pridėti slaptažodžio, 3 režimų ir chronologinės apsaugos vienetiniai testai.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
 
+## 2026-12-29 – Biocidų greitieji šablonai, periodinis grafikas ir automatiniai „Nedalomi vienetai“ (šaka work/biocidu-sablonai-grafikas-ir-nedalomi-20261229, bazė main 4b84f00)
+- Pakeista:
+  - `js/biocide-assist.js`, `vetas3.html` (`?v=20261229-bio13`):
+    - **Automatiniai „Nedalomi vienetai“:** pridėtas `normalizeScenarioDefaults()`, kuris DI nuskaitytiems `vnt.` / `tab.` biocidų scenarijams automatiškai pažymi `whole: true` (varnelė lieka redaguojama ranka); pakeitus vienetą redaktoriuje į `vnt.`, varnelė iškart parodoma.
+    - **Greitieji biocidų šablonai ir periodinis grafikas** (`#bio-routines-card` skirtuke „Biocidų žurnalas“):
+      - 1 paspaudimo mygtukai virš panaudojimo formos (`#bio-tpl-chips`), iš karto užpildantys sandėlį, partiją, paskirtį, apimtį, kiekį ir asmenį (saugoma `mDb.biocideTemplates`).
+      - Suskleidžiamas šablonų valdymas ir laikotarpio sugeneravimas pagal grafiką (`Kasdien`, `Kas antrą dieną (nelyginėmis / lyginėmis)`, `Pasirinktomis savaitės dienomis`, `1×` arba `2×` per dieną) su peržiūros lentele, varnelėmis dienoms atžymėti, likučio tikrinimu ir vieno mygtuko patvirtinimu (`generateScheduledBiocideEntries`, `commitScheduledBiocideEntries`).
+  - `tests/biocide-assist.test.cjs`: pridėti `normalizeScenarioDefaults`, kaitaliojamo grafiko (`every2_odd` + `every2_even`) generavimo, nurašymo ir nepakankamo likučio blokavimo vienetiniai testai.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+

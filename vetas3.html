@@ -452,6 +452,55 @@
       </details>
     </section>
 
+    <section class="card" id="bio-routines-card">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <h2 style="margin:0;">Greitieji biocidų šablonai ir periodinis grafikas <span class="mut" id="bio-tpl-count"></span></h2>
+      </div>
+      <div id="bio-tpl-chips" class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
+      <p class="mut" id="bio-tpl-empty" style="margin:0 0 6px;font-size:.86rem;">Šablonų dar nėra. Užpildyk žemiau esančią panaudojimo formą ir išsaugok ją kaip šabloną (pvz., „Linijos šarminis plovimas“).</p>
+      <details id="bio-tpl-details">
+        <summary style="cursor:pointer;font-weight:600;font-size:.9rem;">Šablonų valdymas ir mėnesio / savaitės sugeneravimas pagal grafiką</summary>
+        <div style="margin-top:10px;padding:10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--bg,rgba(148,163,184,.06));">
+          <div style="font-weight:600;font-size:.88rem;margin-bottom:6px;">1. Išsaugoti dabartinę panaudojimo formą kaip šabloną</div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
+            <input type="text" id="bio-tpl-name" placeholder="Šablono pavadinimas (pvz., Linijos šarminis plovimas)" style="flex:2;min-width:220px;">
+            <select id="bio-tpl-schedule" style="width:auto;">
+              <option value="daily">Kasdien</option>
+              <option value="every2_odd">Kas antrą dieną (nelyginėmis d.: 1, 3, 5…)</option>
+              <option value="every2_even">Kas antrą dieną (lyginėmis d.: 2, 4, 6…)</option>
+              <option value="weekdays">Pasirinktomis savaitės dienomis</option>
+              <option value="manual">Tik rankinis mygtukas (be grafiko)</option>
+            </select>
+            <select id="bio-tpl-times" style="width:auto;" title="Kartų per dieną">
+              <option value="1">1× per dieną</option>
+              <option value="2">2× per dieną (rytas ir vakaras)</option>
+            </select>
+            <button type="button" id="bio-tpl-save">+ Išsaugoti šabloną iš formos</button>
+          </div>
+          <div id="bio-tpl-weekdays-row" class="row hidden" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px;font-size:.85rem;">
+            <span class="mut">Savaitės dienos:</span>
+            <label style="display:inline-flex;align-items:center;gap:3px;margin:0;"><input type="checkbox" class="bio-tpl-wd" value="1" checked style="width:auto;">Pr</label>
+            <label style="display:inline-flex;align-items:center;gap:3px;margin:0;"><input type="checkbox" class="bio-tpl-wd" value="2" style="width:auto;">An</label>
+            <label style="display:inline-flex;align-items:center;gap:3px;margin:0;"><input type="checkbox" class="bio-tpl-wd" value="3" checked style="width:auto;">Tr</label>
+            <label style="display:inline-flex;align-items:center;gap:3px;margin:0;"><input type="checkbox" class="bio-tpl-wd" value="4" style="width:auto;">Kt</label>
+            <label style="display:inline-flex;align-items:center;gap:3px;margin:0;"><input type="checkbox" class="bio-tpl-wd" value="5" checked style="width:auto;">Pn</label>
+            <label style="display:inline-flex;align-items:center;gap:3px;margin:0;"><input type="checkbox" class="bio-tpl-wd" value="6" style="width:auto;">Št</label>
+            <label style="display:inline-flex;align-items:center;gap:3px;margin:0;"><input type="checkbox" class="bio-tpl-wd" value="7" style="width:auto;">Sk</label>
+          </div>
+          <div id="bio-tpl-list" style="margin-top:8px;"></div>
+          <hr style="margin:12px 0;border:none;border-top:1px solid var(--line,#cbd5e1);">
+          <div style="font-weight:600;font-size:.88rem;margin-bottom:6px;">2. Sugeneruoti laikotarpio įrašus pagal grafiką (su peržiūra)</div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+            <label class="mut" style="margin:0;font-size:.85rem;">Nuo: <input type="date" id="bio-gen-from" style="width:auto;"></label>
+            <label class="mut" style="margin:0;font-size:.85rem;">Iki: <input type="date" id="bio-gen-to" style="width:auto;"></label>
+            <button type="button" class="sec" id="bio-gen-preview-btn">Paruošti peržiūrą pagal grafiką</button>
+          </div>
+          <div id="bio-tpl-msg"></div>
+          <div id="bio-gen-preview" class="hidden" style="margin-top:8px;"></div>
+        </div>
+      </details>
+    </section>
+
     <section class="card">
       <h2>Biocidinio produkto panaudojimo įrašas</h2>
       <p class="mut" style="margin-top:0">Pasirink produktą ir įrašyk kiekvieną panaudojimą. Panaudojus kiekis bus atimtas iš pasirinktos partijos likučio tik patvirtinus įrašą. Darbų apimtį galima palikti tuščią, jei jos neįmanoma įvertinti. Spausdinamame žurnale parašo vieta paliekama pasirašyti ranka.</p>
@@ -1099,7 +1148,7 @@
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
 <script src="js/medicine-ledgers.js?v=20261229-drafts1"></script>
-<script src="js/biocide-assist.js?v=20261229-bio12"></script>
+<script src="js/biocide-assist.js?v=20261229-bio13"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
