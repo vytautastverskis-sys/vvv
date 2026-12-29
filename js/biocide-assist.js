@@ -210,7 +210,7 @@
         else{invalidateApplied();$("bio-batch").value="";manualCardKey=mk;}
         clearConfirm();refresh();
         const details=$("bio-assist").querySelector("details");
-        if(details&&!target)details.open=true;
+        if(details)details.open=true;
         $("bio-assist").scrollIntoView({block:"start"});
       };
       actions.append(findBtn,btn);
@@ -225,7 +225,9 @@
     if(!b&&!card){selectedKey="";return;}
     const p=card?.biocideProfile;
     if(selectedKey!==k){
-      invalidateApplied();selectedKey=k;draftFile=null;$("bio-profile-json").value=p?JSON.stringify(p,null,2):"";$("bio-profile-confirm").checked=false;drawEditor();$("bio-scenario").value="";
+      invalidateApplied();selectedKey=k;draftFile=null;
+      const initialDraft=p?p:{productName:b?.name||card?.name||"",registration:card?.biocideRegistry?.authorization||"",version:"",validUntil:"",source:"",verified:false,scenarios:[]};
+      $("bio-profile-json").value=JSON.stringify(initialDraft,null,2);$("bio-profile-confirm").checked=false;drawEditor();$("bio-scenario").value="";
       $("bio-place").value="";$("bio-calc-amount").value="";$("bio-calc-rate").value="";$("bio-calc-result").textContent="";
     }
     const sel=$("bio-scenario"),old=sel.value;sel.replaceChildren(make("option","— pasirink paskirtį —"));sel.firstChild.value="";
@@ -235,7 +237,11 @@
     const ok=validProfile(p,refDate)&&regState.ok;
     if(ok&&b)p.scenarios.forEach((s,i)=>{try{validate(s);const opt=make("option",s.purpose);opt.value=String(i);sel.appendChild(opt);}catch{}});
     if(Array.from(sel.options).some(o=>o.value===old)&&old!=="")sel.value=old;
-    $("bio-profile-name").textContent=(b?.name||card?.name||k)+(linked?" · "+linked.authorization:"")+(b?"":" · tik kortelė (likutis 0)");
+    const activeName=b?.name||card?.name||k;
+    $("bio-profile-name").textContent=activeName+(linked?" · "+linked.authorization:"")+(b?"":" · tik kortelė (likutis 0)");
+    if($("bio-card-banner")){
+      $("bio-card-banner").textContent="Redaguojama kortelė: "+activeName+(linked?" · NVSC liudijimas: "+linked.authorization:" · nesusieta su NVSC")+(b?"":" (likutis 0)");
+    }
     const official=$("bio-official-link");
     official.href="https://biocidai.nvsc.lt/index.php?"+new URLSearchParams({pro_pav:registryRecord?.name||linked?.record?.name||b?.name||card?.name||"",liu_nr_pilnas:linked?.authorization||"",galioja:"1",fmt:"HTML"}).toString();
     const parts=[];
@@ -440,7 +446,7 @@
     $("bio-save").addEventListener("click",()=>{if(!$("bio-qty").value&&!$("bio-purpose").value){lastApplied=null;appliedBatch="";$("bio-calc-amount").value="";$("bio-calc-result").textContent="";}});
     $("bio-profile-json").oninput=()=>{$("bio-profile-confirm").checked=false;};
     $("bio-profile-json").onchange=drawEditor;
-    $("bio-pdf-open").onclick=async()=>{try{const p=current().card?.biocideProfile;if(!p?.pdfKey)throw Error("Šiai versijai PDF šiame įrenginyje nėra.");const d=await prepDocumentGet(p.pdfKey);if(!d?.blob)throw Error("PDF šiame įrenginyje nėra.");const url=URL.createObjectURL(d.blob),a=make("a");a.href=url;a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){status(e.message);}};
+    $("bio-pdf-open").onclick=async()=>{try{const p=current().card?.biocideProfile;if(!p?.pdfKey)throw Error("Šiai versijai PDF šiame įrenginyje nėra.");const d=await prepDocumentGet(p.pdfKey);if(!d?.blob)throw Error("PDF šiame įrenginyje nėra.");const url=URL.createObjectURL(d.blob),a=make("a");a.href=url;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){status(e.message);}};
     if($("bio-find-in-reg"))$("bio-find-in-reg").onclick=()=>{const {b,k,card}=current();if(!card&&!b)return;searchInRegistry(k,b?.id||"",b?.name||card?.name||k);};
     $("bio-reg-link").href=NVSC;
     $("bio-reg-search").oninput=renderRegistry;

@@ -954,3 +954,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Pakeista:
   - `vetas3.html`, `js/biocide-assist.js`: nuimtas `#bio-pdf-open` paslėpimas, kad abu mygtukai (**„📄 Įkelti oficialų PDF (DI)“** ir **„Atidaryti išsaugotą PDF“**) būtų visada matomi; atnaujintas `?v=20261229-bio6`.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Biocido kortelės atidarymo, PDF peržiūros ir aiškios redaguojamos kortelės juostos pataisa (šaka work/biocidu-korteles-atidarymas-20261229, bazė main 3821b7c)
+- Pakeista:
+  - `js/biocide-assist.js`, `vetas3.html`:
+    - Paspaudus **„Atidaryti“** arba **„Redaguoti kortelę“** sąraše `#bio-card-list`, kortelės `<details>` dabar visada išskleidžiamas (`details.open = true`).
+    - Kortelės redaktoriaus viršuje pridėta ryški juosta `#bio-card-banner` (*„Redaguojama kortelė: [pavadinimas] · NVSC liudijimas: ...“*) ir naujoms/tuščioms kortelėms iškart užpildomas `productName` bei `registration` juodraštyje, kad nebūtų galima supainioti, kuriam biocidui keliamas PDF.
+    - **„Atidaryti išsaugotą PDF“** (`#bio-pdf-open`) dabar patikimai atidaro PDF naujame naršyklės skirtuke (prisegant `<a>` prie `document.body` prieš `click()`).
+    - Atnaujintas `?v=20261229-bio7`.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
