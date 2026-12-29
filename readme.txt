@@ -705,20 +705,20 @@ Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to ats
 - Visi 26 raginimai sutrumpinti iki 1–3 žodžių be pavyzdžių; įjungtas nepertraukiamas klausymasis (continuous = true) su no-speech toleravimu ir Android TTS saugikliu, kad mikrofonas nebebūtų nuolat atjunginėjamas.
 - Testai: JS sintaksė OK, 54/54 ne-naršyklės Node testai PASS.
 
-2026-12-29 – gydymų juodraščių patvirtinimo saugiklis „tikrai taip“ (bandomoji šaka draft-confirm-tikrai-taip, dar nesujungta į main)
+2026-12-29 – gydymų juodraščių patvirtinimo saugiklis „tikrai taip“ (sujungta į main, atsarginė šaka backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu)
 - Paspaudus „Patvirtinti žurnalui iki datos“ arba „Patvirtinti pažymėtus“, atsidaro patvirtinimo laukelis, kuriame prieš suteikiant VMVT numerius reikia įrašyti „tikrai taip“ ir paspausti „Patvirtinti galutinai“.
-- Testai: JS sintaksė OK, tests/treatment-stage1.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
+- Testai: JS sintaksė OK, tests/treatment-stage1.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS.
 
-2026-12-29 – balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (bandomoji šaka draft-confirm-tikrai-taip, dar nesujungta į main)
+2026-12-29 – balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (sujungta į main, atsarginė šaka backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu)
 - Tešmens ketvirčių žingsnyje pridėtas rinkimas skaičiais pagal esamą tvarką nuo priekinio kairio: 1 = KP (kairys priekinis), 2 = DP (dešinys priekinis), 3 = KU (kairys užpakalinis), 4 = DU (dešinys užpakalinis).
 - Atpažįstama „vienas, du“, „vienas trys“, „pirmas ir ketvirtas“, „13“, „1234“, sujungiami per pauzes pasakyti ketvirčiai (pvz., „1“, tada „3“ -> KP, KU), o lietuviškas „du“ visada reiškia 2 (DP), ne DU.
-- Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
+- Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS.
 
-2026-12-29 – balso vedlio 5 skaitmenys nuo galo, „visas numeris“ ir keli gyvūnai (bandomoji šaka draft-confirm-tikrai-taip, dar nesujungta į main)
+2026-12-29 – balso vedlio 5 skaitmenys nuo galo, „visas numeris“ ir keli gyvūnai (sujungta į main, atsarginė šaka backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu)
 - Vedlys pagal nutylėjimą sako tik 5 paskutinius gyvulio numerio skaitmenis (po vieną skaitmenį, kad išliktų priekiniai nuliai; formoje lieka pilnas LT numeris).
 - Pridėta komanda „visas numeris“ pilnam numeriui perskaityti (veikia ir pasirenkant iš kelių panašių gyvulių).
 - Keli gyvūnai į bendrą gydymą įvedami viena fraze („4567 ir 8910“), per „pridėti gyvulį [Nr.]“ / „pridėk [Nr.]“ arba pasakius „pridėti gyvulį“ ir tada numerį.
-- Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
+- Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS.
 
 
 

@@ -1105,23 +1105,23 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
 - Liko: pakartotinis gyvas bandymas POCO X6 Pro telefone ir Vyto patikslinti pavieniai laukelių tekstai, jei norės juos dar pakoreguoti.
 
-## 2026-12-29 – Gydymų juodraščių patvirtinimo saugiklis („tikrai taip“) (bandomoji šaka `draft-confirm-tikrai-taip`, bazė `main` `16a1129`, dar nesujungta į `main`)
+## 2026-12-29 – Gydymų juodraščių patvirtinimo saugiklis („tikrai taip“) (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`, bazė `main` `16a1129`)
 - Pakeista: `js/treatments.js` (`isDraftConfirmPhraseValid`, `closeDraftFinalizeConfirm`, `executePendingDraftFinalize`, atnaujinta `finalizeTreatmentDraftsUI`), `vetas3.html` (`#t-drafts-confirm-box`, `?v=20261229-draftconfirm1`), `tests/treatment-stage1.test.cjs` ir 5 testų `treatments.js` versijos žymos.
 - Įgyvendinta: paspaudus „Patvirtinti žurnalui iki datos“ arba „Patvirtinti pažymėtus“, atsidaro patvirtinimo juosta `#t-drafts-confirm-box`, reikalaujanti tiksliai įrašyti frazę **`tikrai taip`** prieš suteikiant VMVT numerius ir užrakinant įrašus žurnale; redaguojant/trinant juodraštį ar keičiant filtrą juosta uždaroma.
 - Testai: `node --check js/*.js` OK; `tests/treatment-stage1.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
-- Liko: Vyto patvirtinimas sujungti į `main` (su `backup-main-...` kopija) ir gyvas bandymas naršyklėje.
+- Liko: gyvas bandymas naršyklėje.
 
-## 2026-12-29 – Balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
-- Pakeista: `js/voice-treatment.js` (`parseUdderQuarters`, `udder_quarters` žingsnio daugiapauzis sujungimas), `vetas3.html` (`?v=20261229-guide3`, špargalkė `[1=KP, 2=DP, 3=KU, 4=DU]`), `tests/voice-treatment.test.cjs`.
+## 2026-12-29 – Balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`)
+- Pakeista: `js/voice-treatment.js` (`parseUdderQuarters`, `udder_quarters` žingsnio daugiapauzis sujungimas), `vetas3.html` (`?v=20261229-guide4`, špargalkė `[1=KP, 2=DP, 3=KU, 4=DU]`), `tests/voice-treatment.test.cjs`.
 - Įgyvendinta: tešmens ketvirčių žingsnyje pridėtas rinkimas skaičiais pagal esamą tvarką nuo priekinio kairio: **`1` = `KP`**, **`2` = `DP`**, **`3` = `KU`**, **`4` = `DU`** (skaitmenys `1 3`, `13`, `1234`, žodžiai `vienas, du`, `pirmas ir ketvirtas`, sujungimas per pauzes tame pačiame žingsnyje, `išvalyk`, `3 toliau`); pašalinta lietuviška `du` (2 = `DP`) ir `DU` (4) kolizija.
 - Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
-- Liko: Vyto patvirtinimas sujungti abudu šakos `draft-confirm-tikrai-taip` pakeitimus („tikrai taip“ ir ketvirčiai `1–4`) į `main` (su `backup-main-...` kopija) ir gyvas bandymas telefone.
+- Liko: gyvas bandymas telefone.
 
-## 2026-12-29 – Balso vedlio 5 skaitmenys nuo galo, „visas numeris“ ir keli gyvūnai (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
+## 2026-12-29 – Balso vedlio 5 skaitmenys nuo galo, „visas numeris“ ir keli gyvūnai (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`)
 - Pakeista: `js/voice-treatment.js` (`formatAnimalNumberShort`, `formatAnimalNumberForSpeech`, `splitMultiAnimalQueries`, komanda `visas numeris`, papildytas `add_animal` ir daugiagyvulio įvedimas), `vetas3.html` (`?v=20261229-guide4`), `tests/voice-treatment.test.cjs`.
 - Įgyvendinta: vedlys garsiai ir atsakymuose pagal nutylėjimą naudoja tik 5 paskutinius gyvulio numerio skaitmenis (garsiai skaitant po vieną skaitmenį, kad išliktų priekiniai nuliai; formoje `#t-animal-num` visada lieka pilnas `LT...`), komanda **`visas numeris`** perskaito pilną (-us) numerį (-ius), o kelis gyvūnus į bendrą gydymą galima įvesti viena fraze (`4567 ir 8910`), per `pridėti gyvulį [Nr.]` / `pridėk [Nr.]` arba atskiru žingsniu pasakius `pridėti gyvulį`.
 - Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
-- Liko: Vyto patvirtinimas sujungti šakos `draft-confirm-tikrai-taip` pakeitimus („tikrai taip“, ketvirčiai `1–4`, 5 skaitmenys + `visas numeris` + keli gyvūnai) į `main` (su `backup-main-...` kopija).
+- Liko: gyvas bandymas telefone.
 
 
 

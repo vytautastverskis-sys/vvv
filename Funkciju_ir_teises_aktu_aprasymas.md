@@ -417,7 +417,7 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
   - **Stabilus mikrofonas Android Chrome naršyklėje:** įjungtas nepertraukiamas klausymasis (`continuous = true`), tylos klaida `no-speech` nebestabdo mikrofono, pridėta apsauga nuo dubliuotų Android frazių, lėtesnis atstatymo laikas po staigių Android pertraukimų ir TTS saugiklio laikmatis (`speakWatchdog`), kad po įgarsinimo mikrofonas niekada neužstrigtų.
 - **Testai:** `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS.
 
-### 2026-12-29 — Gydymų juodraščių patvirtinimo saugiklis („tikrai taip“) (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
+### 2026-12-29 — Gydymų juodraščių patvirtinimo saugiklis („tikrai taip“) (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`)
 - **Pakeista (`js/treatments.js`, `vetas3.html?v=20261229-draftconfirm1`, `tests/treatment-stage1.test.cjs`):**
   - Paspaudus **„Patvirtinti žurnalui iki datos“** arba **„Patvirtinti pažymėtus“**, vietoj paprasto naršyklės `confirm()` lango atsidaro aiški patvirtinimo juosta (`#t-drafts-confirm-box`).
   - Galutinio patvirtinimo mygtukas **„Patvirtinti galutinai“** (`#t-drafts-confirm-ok`) lieka išjungtas, o VMVT eilės numeracija nesuteikiama, kol ranka tiksliai neįrašoma frazė **`tikrai taip`** (`isDraftConfirmPhraseValid`, neskiria didžiųjų/mažųjų raidžių ir papildomų tarpų).
@@ -425,8 +425,8 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
 - **Teisės aktai:** šiame techniniame apsaugos etape teisės aktų redakcijos nekeistos; chronologinės VMVT numeracijos ir mėnesio archyvo taisyklės išlaikytos.
 - **Testai:** `node --check js/*.js` OK; `tests/treatment-stage1.test.cjs` (įsk. `isDraftConfirmPhraseValid` ir pilną `#t-drafts-confirm-box` eigą) PASS; **54/54** ne-naršyklės Node testai PASS.
 
-### 2026-12-29 — Balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
-- **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide3`, `tests/voice-treatment.test.cjs`):**
+### 2026-12-29 — Balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`)
+- **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide4`, `tests/voice-treatment.test.cjs`):**
   - Tešmens ketvirčių žingsnyje pridėtas aiškus rinkimas skaičiais pagal esamą programos eiliškumą nuo priekinio kairio: **`1` = `KP` (kairys priekinis)**, **`2` = `DP` (dešinys priekinis)**, **`3` = `KU` (kairys užpakalinis)**, **`4` = `DU` (dešinys užpakalinis)**.
   - Atpažįstami skaitmenys ir žodžiai: `1 3`, `vienas, du`, `vienas trys`, `pirmas ir ketvirtas`, sujungti skaitmenys (`13`, `24`, `1234`), taip pat ankstesni žodiniai pavadinimai (`kairys priekinis`, `visi keturi` ir t. t.).
   - Ištaisyta lietuviška dviprasmybė: žodis **`du`** (skaičius 2) visada parenka **`DP`**, o ne ketvirtį **`DU`** (kuriam skirtas `4` / `keturi` / `dešinys užpakalinis` / didžiosios `DU`).
@@ -434,7 +434,7 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
 - **Teisės aktai:** šiame techniniame patogumo etape teisės aktų redakcijos nekeistos; B1-457 gydymo duomenų struktūra ir vaistų nurašymo saugikliai išlaikyti.
 - **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
 
-### 2026-12-29 — Balso vedlio 5 paskutinių skaitmenų įgarsinimas, „visas numeris“ ir keli gyvūnai (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
+### 2026-12-29 — Balso vedlio 5 paskutinių skaitmenų įgarsinimas, „visas numeris“ ir keli gyvūnai (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`)
 - **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide4`, `tests/voice-treatment.test.cjs`):**
   - **5 skaitmenys nuo galo pagal nutylėjimą:** vedlys atsakymuose, pasirinkimo sąraše ir santraukoje rodo bei garsiai po vieną skaitmenį perskaito tik paskutinius 5 gyvulio numerio skaitmenis (pvz., `LT000012300421` → `00421`, garsiai `0 0 4 2 1`, todėl nenukandami priekiniai nuliai ir nesakomi šimtai tūkstančių). Pačioje gydymo formoje (`#t-animal-num`) visada išlieka pilnas oficialus VMVT/ŽUDC numeris.
   - **Komanda `visas numeris`** (taip pat `pilnas numeris`, `visi numeriai`): bet kuriuo metu garsiai perskaito visą pilną gyvulio (-ių) numerį (įskaitant atvejus, kai laukiama pasirinkimo tarp kelių panašių gyvulių).
