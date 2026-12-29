@@ -60,7 +60,7 @@ const path=require("node:path");
     // 0-stock card editing
     await page.locator("#tab-biocides details summary").first().click();
     await page.locator("#bio-card-count").click();
-    await page.locator("#bio-card-list > div", {hasText: "TEST nulinis"}).locator("button").click();
+    await page.locator("#bio-card-list > div", {hasText: "TEST nulinis"}).locator("button", {hasText: "Redaguoti kortelę"}).click();
     assert.equal(await page.locator("#bio-calc-section").isHidden(),true);
     await page.locator("#bio-profile-confirm").check();
     await page.locator("#bio-profile-save").click();

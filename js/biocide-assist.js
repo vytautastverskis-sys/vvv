@@ -125,7 +125,16 @@
     const syncedAt=Number.isFinite(Date.parse(reg.at))?new Date(reg.at).toLocaleDateString("lt-LT"):"–";
     return {ok:true,code:"verified",record:rec,note:"NVSC registras sutikrintas ("+syncedAt+")"+staleNote+"."};
   }
-  const api={calculate,validate,convert,parseXML,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,NVSC};
+  function cleanSearchName(name){
+    const raw=str(name);
+    if(!raw)return "";
+    const cleaned=raw
+      .replace(/\s*\([^)]*\)\s*$/g,"")
+      .replace(/\s+\d+(?:[.,]\d+)?\s*(?:ml|l|g|kg|vnt\.?|tab\.?|pak\.?)\s*$/i,"")
+      .trim();
+    return cleaned||raw;
+  }
+  const api={calculate,validate,convert,parseXML,search,validProfile,formatScenarioInfo,evaluateRegistryStatus,cleanSearchName,NVSC};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   root.vetBiocideAssist=api;
   if(!root.document)return;
@@ -146,6 +155,18 @@
     const k=b?(b.med_key||key(b.name)):manualCardKey;
     return {db,b,k,card:k?db.catalog[k]:null};
   };
+  function searchInRegistry(mk, targetBatchId, name){
+    if(targetBatchId){manualCardKey="";$("bio-batch").value=targetBatchId;}
+    else if(mk){invalidateApplied();$("bio-batch").value="";manualCardKey=mk;}
+    clearConfirm();refresh();
+    const regDetails=$("bio-reg-details");
+    if(regDetails)regDetails.open=true;
+    const q=cleanSearchName(name);
+    $("bio-reg-search").value=q;
+    renderRegistry();
+    $("bio-reg-search").scrollIntoView({block:"center"});
+    $("bio-reg-search").focus();
+  }
   function invalidateApplied(){
     if(lastApplied){
       for(const field of ["purpose","scope","qty"])if(lastApplied[field]!==undefined&&$("bio-"+field).value===lastApplied[field])$("bio-"+field).value="";
@@ -163,7 +184,11 @@
       const isOk=validProfile(c.biocideProfile,refDate)&&regState.ok;
       const target=Array.from($("bio-batch").options).find(o=>db.batches[o.value]?.med_key===mk);
       const stateTxt=isOk?"instrukcija patvirtinta":c.biocideProfile?"reikia patikros":"instrukcijos nėra";
-      const line=make("div",c.name+" — "+stateTxt+(target?"":" (likutis 0)"));
+      const line=make("div");
+      const label=make("span",c.name+" — "+stateTxt+(target?"":" (likutis 0)"));
+      const actions=make("span");actions.style.cssText="display:inline-flex;gap:6px;flex-wrap:wrap;";
+      const findBtn=make("button","Ieškoti NVSC");findBtn.type="button";findBtn.className="sec";
+      findBtn.onclick=()=>searchInRegistry(mk,target?target.value:"",c.name);
       const btn=make("button",target?"Atidaryti":"Redaguoti kortelę");btn.type="button";btn.className="sec";
       btn.onclick=()=>{
         if(target){manualCardKey="";$("bio-batch").value=target.value;}
@@ -173,7 +198,8 @@
         if(details&&!target)details.open=true;
         $("bio-assist").scrollIntoView({block:"start"});
       };
-      line.append(" ",btn);
+      actions.append(findBtn,btn);
+      line.append(label,actions);
       cardList.append(line);
     }
     if(appliedBatch&&appliedBatch!==id&&lastApplied){
@@ -398,6 +424,7 @@
     $("bio-profile-json").oninput=()=>{$("bio-profile-confirm").checked=false;};
     $("bio-profile-json").onchange=drawEditor;
     $("bio-pdf-open").onclick=async()=>{try{const p=current().card?.biocideProfile;if(!p?.pdfKey)throw Error("Šiai versijai PDF šiame įrenginyje nėra.");const d=await prepDocumentGet(p.pdfKey);if(!d?.blob)throw Error("PDF šiame įrenginyje nėra.");const url=URL.createObjectURL(d.blob),a=make("a");a.href=url;a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){status(e.message);}};
+    if($("bio-find-in-reg"))$("bio-find-in-reg").onclick=()=>{const {b,k,card}=current();if(!card&&!b)return;searchInRegistry(k,b?.id||"",b?.name||card?.name||k);};
     $("bio-reg-link").href=NVSC;
     $("bio-reg-search").oninput=renderRegistry;
     $("bio-reg-file").onchange=async e=>{try{if(e.target.files[0])await importCatalog(await e.target.files[0].text(),e.target.files[0].name);}catch(err){$("bio-reg-status").textContent=err.message;}finally{e.target.value="";}};

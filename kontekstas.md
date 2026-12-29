@@ -932,3 +932,9 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `tests/biocide-assist.test.cjs`, `tests/biocide-assist-browser.test.cjs`, `BIOCIDU_DARBU_PERDAVIMAS.md`: išplėsti vienetiniai ir naršyklės testai, pažymėti atlikti P0 punktai.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS; realios „Chromium“ naršyklės Playwright P0 patikra (10/10 scenarijų PASS, 0 JS klaidų, 0 px mobilus išlipimas 375×812). Į `main` dar NEsujungta (laukia realaus PDF juodraščio peržiūros ir Vyto patvirtinimo).
 - Sujungta į `main` pagal Vyto patvirtinimą (2026-12-29); prieš jungimą sukurta atsarginė šaka `backup/main-before-biocidu-katalogas-pr11-20261229`. Liko gyvas patikrinimas su tikru PDF (pvz. Farm Extra PNO4600) bei P1–P3 etapai (NVSC tiesioginis fetch/CORS, centralizuota DB/R2 saugykla telefonui, papildomi normų tipai).
+
+## 2026-12-29 – 1 paspaudimo biocido paieška NVSC kataloge (šaka work/biocidu-greita-nvsc-paieska-20261229, bazė main d146a85)
+- Pakeista:
+  - `js/biocide-assist.js`, `vetas3.html`: pridėtas `cleanSearchName()` (nuima pakuotės dydį pavadinimo gale, pvz., „Farm Extra 20 l“ → „Farm Extra“), mygtukas **„Ieškoti NVSC“** prie kiekvienos kortelės `#bio-card-list` sąraše ir **„Ieškoti NVSC kataloge“** (`#bio-find-in-reg`) biocido kortelėje `#bio-assist` — 1 paspaudimu atidaro NVSC katalogą, įrašo pavadinimą į paiešką ir iškart parodo atitikmenis susiejimui; atnaujintas `?v=20261229-bio3`.
+  - `tests/biocide-assist.test.cjs`, `tests/biocide-assist-browser.test.cjs`: pridėti `cleanSearchName` testai ir atnaujintas mygtuko selektorius.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo prašymą.
