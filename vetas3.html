@@ -673,7 +673,7 @@
             <summary class="mut" style="cursor:pointer;font-size:.8rem;">Greitas peršokimas į bet kurį lauką ir balso komandų atmintinė</summary>
             <div id="t-vguide-pills" class="voice-step-pills"></div>
             <p class="mut" style="font-size:.78rem;margin:6px 0 0;">
-              Komandos: <b>toliau</b>, <b>atgal</b>, <b>pakartok</b>, <b>perskaityk viską</b>, <b>išvalyk</b>, <b>pridėti vaistą</b>, <b>pridėti gyvulį [Nr.]</b>, <b>stop</b>, arba bet kurio lauko pavadinimas (pvz. <i>„temperatūra 39,8“</i>, <i>„ketvirčiai kairys užpakalinis“</i>, <i>„kiekis 15,5“</i>, <i>„peržiūra“</i>). Nurašymas vyksta tik atidarius peržiūrą ir paspaudus mygtuką arba pasakius <b>„patvirtinu ir nurašau“</b>.
+              Komandos: <b>toliau</b>, <b>atgal</b>, <b>pakartok</b>, <b>visas numeris</b>, <b>perskaityk viską</b>, <b>išvalyk</b>, <b>pridėti gyvulį [Nr.]</b> (arba <i>„4567 ir 8910“</i>), <b>pridėti vaistą</b>, <b>stop</b>, arba bet kurio lauko pavadinimas (pvz. <i>„temperatūra 39,8“</i>, <i>„ketvirčiai 1 3“</i> [1=KP, 2=DP, 3=KU, 4=DU], <i>„kiekis 15,5“</i>, <i>„peržiūra“</i>). Nurašymas vyksta tik atidarius peržiūrą ir paspaudus mygtuką arba pasakius <b>„patvirtinu ir nurašau“</b>.
             </p>
           </details>
         </div>
@@ -834,6 +834,18 @@
         </div>
       </div>
       <p class="mut" style="margin-top:0;font-size:.85rem;">Čia laikomi suvesti gydymai, kol dar nesuteikti oficialūs VMVT eilės numeriai. Išlaukos ir sandėlio likučiai jau veikia; juodraštį galima laisvai pataisyti arba ištrinti (vaistai grįš į sandėlį be pėdsako). Patvirtinus žurnalui, įrašai chronologiškai sunumeruojami pagal datą ir perkeliami į oficialų žurnalą.</p>
+      <div id="t-drafts-confirm-box" class="hidden" style="margin:8px 0;padding:10px 12px;border:2px solid #d97706;border-radius:8px;background:#fffbeb;">
+        <div id="t-drafts-confirm-text" style="font-weight:600;margin-bottom:6px;"></div>
+        <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;">
+          <label style="margin:0;flex:1;min-width:210px;">
+            <span style="display:block;font-size:.82rem;color:#92400e;">Norėdamas patvirtinti, įrašyk: <b>tikrai taip</b></span>
+            <input type="text" id="t-drafts-confirm-input" autocomplete="off" placeholder="tikrai taip" style="width:100%;">
+          </label>
+          <button type="button" id="t-drafts-confirm-ok" disabled>Patvirtinti galutinai</button>
+          <button type="button" class="sec" id="t-drafts-confirm-cancel">Atšaukti</button>
+        </div>
+        <div id="t-drafts-confirm-err" class="mut" style="font-size:.82rem;margin-top:4px;color:#b91c1c;"></div>
+      </div>
       <div id="t-drafts-msg"></div>
       <div class="tw" style="max-height:360px"><table id="t-drafts-table"></table></div>
       <p class="mut" id="t-drafts-empty">Nepatvirtintų gydymų juodraščių šiuo metu nėra.</p>
@@ -1223,9 +1235,9 @@
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
 <script src="js/diagnoses-udder.js?v=20261228-stage3-2"></script>
-<script src="js/treatments.js?v=20261229-guide1"></script>
+<script src="js/treatments.js?v=20261229-draftconfirm1"></script>
 <script src="js/voice-input.js?v=20261229-voice3"></script>
-<script src="js/voice-treatment.js?v=20261229-guide2"></script>
+<script src="js/voice-treatment.js?v=20261229-guide4"></script>
 <script src="js/settings-backup.js?v=20261228-clean2"></script>
 <script src="js/narcotics.js?v=20261229-drafts1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>

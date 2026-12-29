@@ -170,6 +170,23 @@ assert.equal(vt.parseLithuanianNumber("du ir pusė"), 2.5);
 assert.equal(vt.parseLithuanianNumber("pusantro"), 1.5);
 assert.deepEqual([...vt.parseUdderQuarters("kairys užpakalinis ir dešinys priekinis")], ["DP", "KU"]);
 assert.deepEqual([...vt.parseUdderQuarters("visi keturi")], ["KP", "DP", "KU", "DU"]);
+assert.deepEqual([...vt.parseUdderQuarters("1 3")], ["KP", "KU"]);
+assert.deepEqual([...vt.parseUdderQuarters("vienas, du")], ["KP", "DP"]);
+assert.deepEqual([...vt.parseUdderQuarters("vienas trys")], ["KP", "KU"]);
+assert.deepEqual([...vt.parseUdderQuarters("pirmas ir ketvirtas")], ["KP", "DU"]);
+assert.deepEqual([...vt.parseUdderQuarters("13")], ["KP", "KU"]);
+assert.deepEqual([...vt.parseUdderQuarters("1234")], ["KP", "DP", "KU", "DU"]);
+assert.deepEqual([...vt.parseUdderQuarters("24")], ["DP", "DU"]);
+
+assert.equal(vt.formatAnimalNumberShort("LT000011114567"), "14567");
+assert.equal(vt.formatAnimalNumberShort("LT000012300421"), "00421");
+assert.equal(vt.formatAnimalNumberShort("3 gardas"), "3 gardas");
+assert.equal(vt.formatAnimalNumberForSpeech("LT000012300421", false), "0 0 4 2 1");
+assert.equal(vt.formatAnimalNumberForSpeech("LT000012300421", true), "LT 0 0 0 0 1 2 3 0 0 4 2 1");
+assert.deepEqual([...vt.splitMultiAnimalQueries("4567 ir 8910")], ["4567", "8910"]);
+assert.deepEqual([...vt.splitMultiAnimalQueries("4567, 8910")], ["4567", "8910"]);
+assert.deepEqual([...vt.splitMultiAnimalQueries("4 5 6 7 8")], ["4 5 6 7 8"]);
+assert.deepEqual([...vt.splitMultiAnimalQueries("3 gardas ir tvartas")], ["3 gardas ir tvartas"]);
 
 const refNow = new Date(2026, 11, 29, 9, 15, 0);
 assert.equal(vt.parseLithuanianDate("šiandien", refNow), "2026-12-29");
@@ -206,12 +223,35 @@ r = ctrl.handleCommand("08:30 toliau");
 assert.equal(nodes.get("t-dose-time").value, "08:30");
 assert.equal(r.stepId, "animal");
 
-// Ambiguous animal -> pick first -> clear -> unique by spoken digits -> add second -> manual fallback -> restore
+// Ambiguous animal -> short 5 digits spoken, "visas numeris" reads full candidates -> pick first -> clear -> multi-animal & bare "pridėti gyvulį" -> manual fallback -> restore
 r = ctrl.handleCommand("0123");
 assert.match(r.reply, /Radau 2 gyvulius/);
+assert.match(r.reply, /30123/);
+assert.ok(!r.reply.includes("LT000033330123"), "Default animal reply must speak only last 5 digits");
+assert.match(spoken[spoken.length - 1], /3 0 1 2 3/);
+r = ctrl.handleCommand("visas numeris");
+assert.match(r.reply, /LT000033330123/);
+assert.match(spoken[spoken.length - 1], /LT 0 0 0 0 3 3 3 3 0 1 2 3/);
 r = ctrl.handleCommand("pirmas");
 assert.equal(nodes.get("t-animal-num").value, "LT000033330123");
+assert.equal(r.reply, "Gyvulys: 30123.");
+assert.equal(spoken[spoken.length - 1], "Gyvulys: 3 0 1 2 3.");
 assert.equal(r.stepId, "animal");
+r = ctrl.handleCommand("visas numeris");
+assert.equal(r.reply, "Visas numeris: LT000033330123.");
+assert.equal(spoken[spoken.length - 1], "Visas numeris: LT 0 0 0 0 3 3 3 3 0 1 2 3.");
+
+ctrl.handleCommand("išvalyk");
+// Multiple animals in one phrase ("4567 ir 8910") + bare "pridėti gyvulį" for a 3rd
+r = ctrl.handleCommand("4567 ir 8910");
+assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910");
+assert.match(r.reply, /14567, 28910/);
+r = ctrl.handleCommand("pridėti gyvulį");
+assert.equal(r.reply, "Pridėk gyvulį.");
+r = ctrl.handleCommand("30123");
+assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910, LT000033330123");
+assert.match(r.reply, /30123.*iš viso 3/);
+
 ctrl.handleCommand("išvalyk");
 r = ctrl.handleCommand("keturi penki šeši septyni");
 assert.equal(nodes.get("t-animal-num").value, "LT000011114567");
@@ -262,7 +302,15 @@ r = ctrl.handleCommand("mastitas toliau");
 assert.equal(nodes.get("t-diag").value, "Klinikinis mastitas");
 assert.equal(r.stepId, "udder_quarters");
 
-r = ctrl.handleCommand("kairys užpakalinis toliau");
+// Multi-pause numeric udder quarters: "1" then "3" merges to KP + KU, clear resets, then "3 toliau" selects KU
+r = ctrl.handleCommand("1");
+assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], ["KP"]);
+assert.equal(r.stepId, "udder_quarters");
+r = ctrl.handleCommand("3");
+assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], ["KP", "KU"]);
+ctrl.handleCommand("išvalyk");
+assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], []);
+r = ctrl.handleCommand("3 toliau");
 assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], ["KU"]);
 assert.equal(r.stepId, "med_batch");
 
@@ -353,6 +401,6 @@ assert.ok(html.includes('id="t-voice-panel"'));
 assert.ok(html.includes('id="t-vguide-bar"'));
 assert.ok(html.includes('id="t-vguide-auto"'));
 assert.ok(html.includes('js/voice-input.js?v=20261229-voice3'));
-assert.ok(html.includes('js/voice-treatment.js?v=20261229-guide2'));
+assert.ok(html.includes('js/voice-treatment.js?v=20261229-guide4'));
 
 console.log("PASS: voice-treatment (26 fields, steady pace) — short prompts, no premature jump, multi-pause append, trailing toliau, udder quarters, 🎤 badge, stale-review & narcotic safety.");

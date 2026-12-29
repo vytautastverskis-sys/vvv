@@ -265,6 +265,105 @@ const s1 = loadStage1();
   assert.equal(s1.verifyAdminPin(tDb, ""), true);
 }
 
+// 8b. Draft confirmation phrase ("tikrai taip") + inline UI gate
+{
+  assert.equal(s1.isDraftConfirmPhraseValid(""), false);
+  assert.equal(s1.isDraftConfirmPhraseValid("taip"), false);
+  assert.equal(s1.isDraftConfirmPhraseValid("tikrai"), false);
+  assert.equal(s1.isDraftConfirmPhraseValid("tikrai taip!"), false);
+  assert.equal(s1.isDraftConfirmPhraseValid("tikrai taip"), true);
+  assert.equal(s1.isDraftConfirmPhraseValid("  Tikrai   TAIP  "), true);
+
+  // Full UI gate test with real slice of treatments.js
+  const code = fs.readFileSync(path.join(ROOT, "js", "treatments.js"), "utf8");
+  const slice = code.slice(code.indexOf("// ===== Automatinis „8. Sveikatos būklė“"));
+  const mkEl = (id) => {
+    const cls = new Set(id === "t-drafts-confirm-box" ? ["hidden"] : []);
+    return {
+      id,
+      value: "",
+      disabled: id === "t-drafts-confirm-ok",
+      textContent: "",
+      classList: {
+        add: (c) => cls.add(c),
+        remove: (c) => cls.delete(c),
+        contains: (c) => cls.has(c),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c)))
+      },
+      addEventListener() {},
+      scrollIntoView() {},
+      focus() {}
+    };
+  };
+  const uiNodes = {};
+  for (const id of [
+    "tview-mode", "tview-farm", "t-drafts-upto", "t-drafts-msg",
+    "t-drafts-finalize-upto", "t-drafts-finalize-sel",
+    "t-drafts-confirm-box", "t-drafts-confirm-text", "t-drafts-confirm-input",
+    "t-drafts-confirm-ok", "t-drafts-confirm-cancel", "t-drafts-confirm-err"
+  ]) uiNodes[id] = mkEl(id);
+  uiNodes["tview-mode"].value = "farm";
+  uiNodes["tview-farm"].value = "f1";
+  uiNodes["t-drafts-upto"].value = "2026-12-31";
+
+  let tDbMem = { treatments: [{ id: "dr_ui1", farm_id: "f1", date: "2026-12-20", seq_no: null, journal_status: "draft", outcome: "Gydoma", meds: [] }] };
+  let mDbMem = { batches: {}, catalog: {}, movements: [] };
+  let nDbMem = { pending: [], withdrawals: [], corrections: [] };
+  const uiCtx = vm.createContext({
+    console, Date, Number, String, Array, Object, RegExp, Math,
+    STORE_M: "m", STORE_T: "t", STORE_N: "n",
+    norm: (v) => String(v ?? "").trim(),
+    todayStr: () => "2026-12-29",
+    $: (id) => uiNodes[id] || null,
+    msg: (box, kind, text) => { if (box) box.textContent = `${kind}:${text}`; },
+    alert: (m) => { throw new Error("Unexpected alert: " + m); },
+    loadA: () => ({ farms: {}, animals: {} }),
+    loadM: () => JSON.parse(JSON.stringify(mDbMem)),
+    loadT: () => JSON.parse(JSON.stringify(tDbMem)),
+    loadN: () => JSON.parse(JSON.stringify(nDbMem)),
+    persistMany: (pairs) => {
+      for (const [k, v] of pairs) {
+        if (k === "t") tDbMem = v;
+        if (k === "m") mDbMem = v;
+        if (k === "n") nDbMem = v;
+      }
+    },
+    renderM: () => {}, renderT: () => {}, renderN: () => {},
+    tSelectedAnimals: [], tMedRows: [], tEditingDraftId: null,
+    ageMonths: () => "",
+    document: { querySelectorAll: () => [] },
+    window: {}
+  });
+  uiCtx.window = uiCtx;
+  vm.runInContext(slice, uiCtx, { filename: "js/treatments.js#stage1-ui" });
+
+  const box = uiNodes["t-drafts-confirm-box"];
+  const inp = uiNodes["t-drafts-confirm-input"];
+  const okBtn = uiNodes["t-drafts-confirm-ok"];
+
+  uiNodes["t-drafts-finalize-upto"].onclick();
+  assert.equal(box.classList.contains("hidden"), false, "Patvirtinimo langas turi atsidaryti");
+  assert.equal(okBtn.disabled, true, "Mygtukas turi būti išjungtas kol neįrašyta „tikrai taip“");
+  assert.equal(tDbMem.treatments[0].journal_status, "draft", "Vien paspaudus mygtuką juodraštis dar nepatvirtinamas");
+
+  // Wrong phrase keeps button disabled and blocks finalization
+  inp.value = "taip";
+  inp.oninput();
+  assert.equal(okBtn.disabled, true);
+  okBtn.onclick();
+  assert.equal(tDbMem.treatments[0].journal_status, "draft", "Su neteisinga fraze juodraštis nepatvirtinamas");
+  assert.match(uiNodes["t-drafts-confirm-err"].textContent, /tikrai taip/);
+
+  // Exact phrase ("Tikrai taip") enables button and finalizes cleanly
+  inp.value = "Tikrai taip";
+  inp.oninput();
+  assert.equal(okBtn.disabled, false);
+  okBtn.onclick();
+  assert.equal(box.classList.contains("hidden"), true, "Po patvirtinimo langas užsidaro");
+  assert.equal(tDbMem.treatments[0].journal_status, "finalized");
+  assert.equal(tDbMem.treatments[0].seq_no, 1);
+}
+
 // 9. vetas3.html Stage 1 UI wiring
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
@@ -272,12 +371,16 @@ const s1 = loadStage1();
   assert.ok(html.includes('id="t-active-table"'));
   assert.ok(html.includes('id="t-continue-banner"'));
   assert.ok(html.includes('id="t-drafts-card"'));
+  assert.ok(html.includes('id="t-drafts-confirm-box"'));
+  assert.ok(html.includes('id="t-drafts-confirm-input"'));
+  assert.ok(html.includes('id="t-drafts-confirm-ok"'));
+  assert.ok(html.includes('id="t-drafts-confirm-cancel"'));
   assert.ok(html.includes('id="t-draft-edit-banner"'));
   assert.ok(html.includes('id="t-commit-direct"'));
   assert.ok(html.includes('id="admin-settings-card"'));
   assert.ok(html.includes('<select id="t-outcome">'));
   assert.ok(html.includes('js/animals.js?v=20261229-drafts1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-guide1'));
+  assert.ok(html.includes('js/treatments.js?v=20261229-draftconfirm1'));
 }
 
 console.log("OK treatment-stage1");

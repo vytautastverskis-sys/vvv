@@ -3180,6 +3180,7 @@ function startEditDraftTreatment(treatmentId){
   tContinueTargetAnimalNum = null;
   tEditingDraftId = t.id;
   tDraft = null;
+  closeDraftFinalizeConfirm();
   if($("t-review-card")) $("t-review-card").classList.add("hidden");
 
   if($("t-farm") && t.farm_id){
@@ -3245,6 +3246,7 @@ function startEditDraftTreatment(treatmentId){
 }
 
 function deleteDraftTreatment(treatmentId){
+  closeDraftFinalizeConfirm();
   const tDb = loadT();
   const t = (tDb.treatments || []).find(x => x && x.id === treatmentId);
   if(!t || !isTreatmentDraft(t)){
@@ -3277,6 +3279,63 @@ function deleteDraftTreatment(treatmentId){
   }
 }
 
+let tPendingDraftFinalize = null;
+
+function isDraftConfirmPhraseValid(text){
+  return String(text || "").trim().toLowerCase().replace(/\s+/g, " ") === "tikrai taip";
+}
+
+function closeDraftFinalizeConfirm(){
+  tPendingDraftFinalize = null;
+  const box = $("t-drafts-confirm-box");
+  if(box) box.classList.add("hidden");
+  const inp = $("t-drafts-confirm-input");
+  if(inp) inp.value = "";
+  const okBtn = $("t-drafts-confirm-ok");
+  if(okBtn) okBtn.disabled = true;
+  const errEl = $("t-drafts-confirm-err");
+  if(errEl) errEl.textContent = "";
+}
+
+function executePendingDraftFinalize(){
+  if(!tPendingDraftFinalize) return;
+  const inp = $("t-drafts-confirm-input");
+  const errEl = $("t-drafts-confirm-err");
+  const typed = inp ? inp.value : "";
+  if(!isDraftConfirmPhraseValid(typed)){
+    if(errEl) errEl.textContent = "Įrašyk tiksliai: tikrai taip";
+    if(inp && typeof inp.focus === "function") inp.focus();
+    return;
+  }
+  const { opts } = tPendingDraftFinalize;
+  const tDb = loadT(), mDb = loadM(), nDb = loadN();
+  const res = finalizeTreatmentDraftsData(tDb, mDb, nDb, opts);
+  if(!res.ok || !res.count){
+    closeDraftFinalizeConfirm();
+    msg($("t-drafts-msg"), "warn", res.error || "Nepavyko patvirtinti juodraščių.");
+    return;
+  }
+  try{
+    persistMany([[STORE_M, mDb], [STORE_T, tDb], [STORE_N, nDb]]);
+  }catch(e){
+    alert("Nepavyko išsaugoti patvirtinimo: " + e.message);
+    return;
+  }
+  closeDraftFinalizeConfirm();
+  if(tEditingDraftId && res.assigned.some(a => a.id === tEditingDraftId)) cancelEditDraftTreatment();
+  const numsSummary = res.assigned.length <= 5
+    ? res.assigned.map(a => `Nr. ${a.seq_no} (${a.date})`).join(", ")
+    : `Nr. ${res.assigned[0].seq_no}–${res.assigned[res.assigned.length - 1].seq_no}`;
+  msg($("t-drafts-msg"), "ok", `Patvirtinta žurnalui: ${res.count} įr. (${numsSummary}). Įrašai perkelti į oficialų VMVT žurnalą.`);
+  renderM();
+  renderT();
+  renderN();
+  if(typeof renderA === "function") renderA();
+  if(typeof renderAnimalCard === "function" && typeof activeAnimalCardKey === "string" && activeAnimalCardKey){
+    renderAnimalCard(activeAnimalCardKey);
+  }
+}
+
 function finalizeTreatmentDraftsUI(mode){
   const tDb = loadT();
   const viewMode = $("tview-mode")?.value || "farm";
@@ -3285,6 +3344,7 @@ function finalizeTreatmentDraftsUI(mode){
   if(mode === "selected"){
     const ids = [...document.querySelectorAll("#t-drafts-table input.t-draft-chk:checked")].map(el => el.value).filter(Boolean);
     if(!ids.length){
+      closeDraftFinalizeConfirm();
       msg($("t-drafts-msg"), "warn", "Pažymėk bent vieną juodraštį varnele.");
       return;
     }
@@ -3301,38 +3361,50 @@ function finalizeTreatmentDraftsUI(mode){
     return true;
   }).length;
   if(!previewCount){
+    closeDraftFinalizeConfirm();
     msg($("t-drafts-msg"), "warn", "Nėra juodraščių, atitinkančių pasirinktą datą ar pažymėjimą.");
     return;
   }
   const scopeTxt = opts.ids
     ? `${previewCount} pažymėtus juodraščius`
     : `${previewCount} juodraščius iki ${opts.upToDate}`;
-  if(!confirm(`Patvirtinti ${scopeTxt} oficialiam VMVT gydymų žurnalui?\n\nĮrašai bus chronologiškai surikiuoti pagal gydymo datą, gaus oficialius VMVT eilės numerius ir bus užrakinti žurnale.`)) return;
 
-  const mDb = loadM(), nDb = loadN();
-  const res = finalizeTreatmentDraftsData(tDb, mDb, nDb, opts);
-  if(!res.ok || !res.count){
-    msg($("t-drafts-msg"), "warn", res.error || "Nepavyko patvirtinti juodraščių.");
+  const box = $("t-drafts-confirm-box");
+  if(!box){
+    const typed = typeof prompt === "function"
+      ? prompt(`Patvirtinti ${scopeTxt} oficialiam VMVT gydymų žurnalui?\n\nĮrašai bus chronologiškai sunumeruoti ir užrakinti žurnale.\nNorėdamas patvirtinti, įrašyk: tikrai taip`)
+      : "";
+    if(!isDraftConfirmPhraseValid(typed)){
+      msg($("t-drafts-msg"), "warn", "Patvirtinimas atšauktas – reikia įrašyti „tikrai taip“.");
+      return;
+    }
+    tPendingDraftFinalize = { opts, scopeTxt };
+    const mDb = loadM(), nDb = loadN();
+    const res = finalizeTreatmentDraftsData(tDb, mDb, nDb, opts);
+    tPendingDraftFinalize = null;
+    if(!res.ok || !res.count){ msg($("t-drafts-msg"), "warn", res.error || "Nepavyko patvirtinti juodraščių."); return; }
+    try{ persistMany([[STORE_M, mDb], [STORE_T, tDb], [STORE_N, nDb]]); }catch(e){ alert("Nepavyko išsaugoti patvirtinimo: " + e.message); return; }
+    renderM(); renderT(); renderN();
     return;
   }
-  try{
-    persistMany([[STORE_M, mDb], [STORE_T, tDb], [STORE_N, nDb]]);
-  }catch(e){
-    alert("Nepavyko išsaugoti patvirtinimo: " + e.message);
-    return;
+
+  tPendingDraftFinalize = { opts, scopeTxt };
+  if($("t-drafts-msg")) $("t-drafts-msg").textContent = "";
+  const txtEl = $("t-drafts-confirm-text");
+  if(txtEl){
+    txtEl.textContent = `Patvirtinti ${scopeTxt} oficialiam VMVT gydymų žurnalui? Įrašai bus chronologiškai sunumeruoti pagal datą ir užrakinti žurnale.`;
   }
-  if(tEditingDraftId && res.assigned.some(a => a.id === tEditingDraftId)) cancelEditDraftTreatment();
-  const numsSummary = res.assigned.length <= 5
-    ? res.assigned.map(a => `Nr. ${a.seq_no} (${a.date})`).join(", ")
-    : `Nr. ${res.assigned[0].seq_no}–${res.assigned[res.assigned.length - 1].seq_no}`;
-  msg($("t-drafts-msg"), "ok", `Patvirtinta žurnalui: ${res.count} įr. (${numsSummary}). Įrašai perkelti į oficialų VMVT žurnalą.`);
-  renderM();
-  renderT();
-  renderN();
-  if(typeof renderA === "function") renderA();
-  if(typeof renderAnimalCard === "function" && typeof activeAnimalCardKey === "string" && activeAnimalCardKey){
-    renderAnimalCard(activeAnimalCardKey);
+  const inp = $("t-drafts-confirm-input");
+  if(inp) inp.value = "";
+  const okBtn = $("t-drafts-confirm-ok");
+  if(okBtn) okBtn.disabled = true;
+  const errEl = $("t-drafts-confirm-err");
+  if(errEl) errEl.textContent = "";
+  box.classList.remove("hidden");
+  if(typeof box.scrollIntoView === "function"){
+    try{ box.scrollIntoView({ behavior: "smooth", block: "center" }); }catch(_){}
   }
+  if(inp && typeof inp.focus === "function") inp.focus();
 }
 
 function renderTreatmentDrafts(){
@@ -3645,7 +3717,24 @@ if($("t-continue-cancel")) $("t-continue-cancel").onclick = cancelTreatmentConti
 if($("t-draft-edit-cancel")) $("t-draft-edit-cancel").onclick = cancelEditDraftTreatment;
 if($("t-drafts-finalize-upto")) $("t-drafts-finalize-upto").onclick = () => finalizeTreatmentDraftsUI("upto");
 if($("t-drafts-finalize-sel")) $("t-drafts-finalize-sel").onclick = () => finalizeTreatmentDraftsUI("selected");
-if($("t-drafts-voice-filter")) $("t-drafts-voice-filter").onchange = renderTreatmentDrafts;
+if($("t-drafts-confirm-input")){
+  $("t-drafts-confirm-input").oninput = () => {
+    const ok = isDraftConfirmPhraseValid($("t-drafts-confirm-input").value);
+    if($("t-drafts-confirm-ok")) $("t-drafts-confirm-ok").disabled = !ok;
+    if($("t-drafts-confirm-err")) $("t-drafts-confirm-err").textContent = "";
+  };
+  $("t-drafts-confirm-input").addEventListener("keydown", ev => {
+    if(ev.key === "Enter"){
+      ev.preventDefault();
+      executePendingDraftFinalize();
+    } else if(ev.key === "Escape"){
+      closeDraftFinalizeConfirm();
+    }
+  });
+}
+if($("t-drafts-confirm-ok")) $("t-drafts-confirm-ok").onclick = executePendingDraftFinalize;
+if($("t-drafts-confirm-cancel")) $("t-drafts-confirm-cancel").onclick = closeDraftFinalizeConfirm;
+if($("t-drafts-voice-filter")) $("t-drafts-voice-filter").onchange = () => { closeDraftFinalizeConfirm(); renderTreatmentDrafts(); };
 
 window.vetTreatmentVoiceApply = function vetTreatmentVoiceApply(parsed, transcript){
   if(!parsed || typeof parsed !== "object") return "Nieko neatpažinta.";
@@ -3755,6 +3844,7 @@ window.vetTreatmentStage1 = Object.freeze({
   reverseBatchMovement,
   removeDraftTreatmentData,
   finalizeTreatmentDraftsData,
+  isDraftConfirmPhraseValid,
   hashAdminPin,
   getTreatmentAdminSettings,
   getTreatmentWorkflowMode,

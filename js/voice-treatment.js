@@ -268,14 +268,37 @@
   }
 
   function parseUdderQuarters(text){
-    const folded = cleanCommand(text);
+    const raw = String(text || "");
+    const folded = cleanCommand(raw);
     if(!folded) return [];
     if(/\b(?:visi|visus|visos)\s*(?:4|keturi|keturis)?\b/.test(folded)) return ["KP", "DP", "KU", "DU"];
     const found = new Set();
     if(/\bkp\b|kair\w*\s+priek\w*/.test(folded)) found.add("KP");
     if(/\bdp\b|desin\w*\s+priek\w*/.test(folded)) found.add("DP");
     if(/\bku\b|kair\w*\s+(?:uzpak|galin)\w*/.test(folded)) found.add("KU");
-    if(/\bdu\b|desin\w*\s+(?:uzpak|galin)\w*/.test(folded)) found.add("DU");
+    // Lietuviškas skaičius „du“ reiškia 2 (DP), todėl santrumpą DU atpažįstame tik didžiosiomis raidėmis arba kartu su KP/DP/KU
+    if(/\bDU\b/.test(raw) || /desin\w*\s+(?:uzpak|galin)\w*/.test(folded) || (/\b(?:kp|dp|ku)\b/.test(folded) && /\bdu\b/.test(folded))){
+      found.add("DU");
+    }
+
+    // Skaitinė ketvirčių numeracija: 1 = KP (kairys priekinis), 2 = DP, 3 = KU, 4 = DU
+    const numToQuarter = { "1": "KP", "2": "DP", "3": "KU", "4": "DU" };
+    const wordToQuarter = {
+      vienas: "KP", viena: "KP", vieno: "KP", pirmas: "KP", pirma: "KP", pirmoji: "KP",
+      du: "DP", dvi: "DP", dvieju: "DP", antras: "DP", antra: "DP", antroji: "DP",
+      trys: "KU", tris: "KU", triju: "KU", trecias: "KU", trecia: "KU", trecioji: "KU",
+      keturi: "DU", keturios: "DU", keturis: "DU", keturiu: "DU", ketvirtas: "DU", ketvirta: "DU", ketvirtoji: "DU"
+    };
+    const isCodeList = /\b(?:KP|DP|KU|DU)\b/.test(raw) || /\b(?:kp|dp|ku)\b/.test(folded);
+    const tokens = folded.split(/[\s,.;:/+-]+/).filter(Boolean);
+    for(const tok of tokens){
+      if(tok === "du" && isCodeList) continue;
+      if(Object.prototype.hasOwnProperty.call(wordToQuarter, tok)){
+        found.add(wordToQuarter[tok]);
+      } else if(/^[1-4]{1,4}$/.test(tok)){
+        for(const ch of tok) found.add(numToQuarter[ch]);
+      }
+    }
     return ["KP", "DP", "KU", "DU"].filter(q => found.has(q));
   }
 
@@ -293,6 +316,62 @@
       return w;
     });
     return parts.join("").replace(/[^0-9]/g, "");
+  }
+
+  function formatAnimalNumberShort(num){
+    const s = String(num || "").trim();
+    if(!s) return "";
+    const digits = s.replace(/[^0-9]/g, "");
+    if(digits.length > 5) return digits.slice(-5);
+    return s;
+  }
+
+  function formatAnimalNumbersShortList(rawStr){
+    return String(rawStr || "")
+      .split(",")
+      .map(s => formatAnimalNumberShort(s))
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  function spaceDigits(str){
+    return String(str || "").replace(/\d/g, d => `${d} `).replace(/\s+/g, " ").trim();
+  }
+
+  function formatAnimalNumberForSpeech(num, full){
+    const s = String(num || "").trim();
+    if(!s) return "";
+    if(full){
+      const m = s.match(/^([A-Za-z]+)([0-9]+)$/);
+      if(m) return `${m[1].toUpperCase()} ${spaceDigits(m[2])}`;
+      if(/[0-9]{4,}/.test(s)) return s.replace(/[0-9]+/g, d => spaceDigits(d));
+      return s;
+    }
+    const shortVal = formatAnimalNumberShort(s);
+    if(/^[0-9]{2,}$/.test(shortVal)) return spaceDigits(shortVal);
+    return shortVal;
+  }
+
+  function formatAnimalListForSpeech(rawStr, full){
+    return String(rawStr || "")
+      .split(",")
+      .map(s => formatAnimalNumberForSpeech(s, full))
+      .filter(Boolean)
+      .join("; ");
+  }
+
+  function splitMultiAnimalQueries(text){
+    const raw = String(text || "").trim();
+    if(!raw) return [];
+    const parts = raw
+      .split(/(?:[,;]+|\s+(?:ir|plius|dar|taip\s+pat)\s+)/i)
+      .map(s => s.trim())
+      .filter(Boolean);
+    if(parts.length <= 1) return [raw];
+    if(parts.every(p => extractSpokenDigits(p).length >= 3)){
+      return parts;
+    }
+    return [raw];
   }
 
   function levenshtein(a, b){
@@ -479,6 +558,9 @@
     if(/^(?:perskaityk viska|perskaityk|ka irasiau|santrauka|ka suvedziau|patikrink viska|ka parinkau)$/.test(q)){
       return { type: "summary" };
     }
+    if(/^(?:visas numeris|visa numeri|pilnas numeris|pilna numeri|perskaityk visa numeri|koks visas numeris|visi numeriai|pilni numeriai)$/.test(q)){
+      return { type: "full_animal_number" };
+    }
     if(/^(?:isvalyk|isvalyti|trink|istrink|istrinti|tuscia|valyk)$/.test(q)){
       return { type: "clear" };
     }
@@ -498,12 +580,7 @@
       return { type: "remove_med" };
     }
 
-    const addAnimal = String(rawText || "").trim().match(/^(?:prid[eė]ti|prid[eė]k|dar vien[aą]|plius)\s+(?:gyvul[įi]|karv[ęe]|ver[šs]el[įi])\s+(.+)$/i);
-    if(addAnimal){
-      return { type: "add_animal", value: addAnimal[1].trim() };
-    }
-
-    // Galima užbaigti frazę komanda vienu įkvėpimu: „mastitas toliau“, „39,8 toliau“, „vakar atgal“
+    // Galima užbaigti frazę komanda vienu įkvėpimu: „mastitas toliau“, „39,8 toliau“, „pridėti gyvulį 8910 toliau“
     const trailingMatch = String(rawText || "").trim().match(/^(.+?)[,;:\s]+(toliau|kitas(?:\s+laukas)?|pirmyn|atgal|ankstesnis(?:\s+laukas)?)[.,!?;:\s]*$/i);
     if(trailingMatch){
       const lead = trailingMatch[1].trim();
@@ -513,6 +590,11 @@
         const leadCmd = parseGlobalCommand(lead);
         return { type: "compound", first: leadCmd, after };
       }
+    }
+
+    const addAnimal = String(rawText || "").trim().match(/^(?:prid[eė]ti|prid[eė]k|dar\s+vien[aąs]?|plius)\s+(?:gyv[uū][ln][a-zA-ZąčęėįšųūžĄČĘĖĮŠŲŪŽ]*|karv[a-zA-ZąčęėįšųūžĄČĘĖĮŠŲŪŽ]*|ver[šs]el[a-zA-ZąčęėįšųūžĄČĘĖĮŠŲŪŽ]*)(?:\s+(.+))?$/i);
+    if(addAnimal){
+      return { type: "add_animal", value: (addAnimal[1] || "").trim() };
     }
 
     const strippedRaw = String(rawText || "").trim().replace(/^(?:eik|pereik|persok|gr[iį][zž]k|atgal)?\s*(?:[iį]|prie)\s+/i, "").trim();
@@ -556,6 +638,7 @@
       stepId: "farm",
       activeMedIndex: 0,
       fieldDictated: false,
+      appendNextAnimal: false,
       speakEnabled: true,
       pendingChoice: null,
       lastPrompt: "",
@@ -593,7 +676,7 @@
         }
         case "date": return v("t-date");
         case "dose_time": return v("t-dose-time");
-        case "animal": return v("t-animal-num");
+        case "animal": return formatAnimalNumbersShortList(v("t-animal-num"));
         case "species_sex": return v("t-species-sex");
         case "withhold_species": return v("t-withhold-species");
         case "animal_category": {
@@ -645,9 +728,12 @@
       }
     }
 
-    function buildStepPrompt(){
+    function buildStepPrompt(forSpeech){
       const step = currentStep();
-      const curVal = getStepValueDisplay(step.id);
+      const rawAnimal = step.id === "animal" ? String(getEl("t-animal-num")?.value || "").trim() : "";
+      const curVal = (step.id === "animal" && forSpeech && rawAnimal)
+        ? formatAnimalListForSpeech(rawAnimal, false)
+        : getStepValueDisplay(step.id);
       const medPrefix = step.medField && state.activeMedIndex > 0 ? `${state.activeMedIndex + 1} vaistas: ` : "";
       if(curVal && step.id !== "review"){
         return `${medPrefix}${step.label}: ${curVal}.`;
@@ -655,13 +741,14 @@
       return `${medPrefix}${step.prompt}`;
     }
 
-    function buildFullSummary(){
+    function buildFullSummary(forSpeech){
       const parts = [];
       const add = (label, val) => { if(val) parts.push(`${label}: ${val}`); };
+      const rawAnimal = String(getEl("t-animal-num")?.value || "").trim();
       add("Ūkis", getStepValueDisplay("farm"));
       add("Data", getStepValueDisplay("date"));
       add("Laikas", getStepValueDisplay("dose_time"));
-      add("Gyvulys", getStepValueDisplay("animal"));
+      add("Gyvulys", forSpeech ? formatAnimalListForSpeech(rawAnimal, false) : formatAnimalNumbersShortList(rawAnimal));
       add("Rūšis ir lytis", getStepValueDisplay("species_sex"));
       add("Amžius", getStepValueDisplay("age"));
       add("Būklė", getStepValueDisplay("condition"));
@@ -694,12 +781,13 @@
 
     function emit(reply, opts){
       state.lastReply = reply;
-      state.lastPrompt = buildStepPrompt();
+      state.lastPrompt = buildStepPrompt(false);
       if(onStateChange) onStateChange(getSnapshot());
+      const spoken = (opts && opts.speakText) ? opts.speakText : reply;
       if(state.speakEnabled && speakFn && !(opts && opts.silent)){
-        speakFn(reply);
+        speakFn(spoken);
       }
-      return { ok: true, reply, stepId: state.stepId, activeMedIndex: state.activeMedIndex, state: getSnapshot() };
+      return { ok: true, reply, spoken, stepId: state.stepId, activeMedIndex: state.activeMedIndex, state: getSnapshot() };
     }
 
     function invalidateReviewIfOpen(){
@@ -719,34 +807,42 @@
       }
     }
 
-    function moveToStep(stepId, announcePrefix){
+    function moveToStep(stepId, announcePrefix, announceSpeakPrefix){
       state.pendingChoice = null;
       state.fieldDictated = false;
+      state.appendNextAnimal = false;
       state.stepId = stepId;
       if(stepId === "review"){
         const rev = api ? api.openReview() : { ok: false, message: "Forma nepasiekiama." };
         if(rev.ok){
-          return emit(`${announcePrefix ? announcePrefix + " " : ""}Peržiūra atidaryta. Patikrink ir paspausk arba sakyk „patvirtinu ir nurašau“.`);
+          const body = "Peržiūra atidaryta. Patikrink ir paspausk arba sakyk „patvirtinu ir nurašau“.";
+          return emit(announcePrefix ? `${announcePrefix} ${body}` : body, {
+            speakText: announceSpeakPrefix ? `${announceSpeakPrefix} ${body}` : (announcePrefix ? `${announcePrefix} ${body}` : body)
+          });
         }
-        return emit(`${announcePrefix ? announcePrefix + " " : ""}Trūksta duomenų: ${rev.message || "patikrink privalomus laukus"}.`);
+        const errBody = `Trūksta duomenų: ${rev.message || "patikrink privalomus laukus"}.`;
+        return emit(announcePrefix ? `${announcePrefix} ${errBody}` : errBody);
       }
-      const prompt = buildStepPrompt();
-      return emit(announcePrefix ? `${announcePrefix} ${prompt}` : prompt);
+      const prompt = buildStepPrompt(false);
+      const spokenPrompt = buildStepPrompt(true);
+      const fullReply = announcePrefix ? `${announcePrefix} ${prompt}` : prompt;
+      const fullSpoken = (announceSpeakPrefix || announcePrefix) ? `${announceSpeakPrefix || announcePrefix} ${spokenPrompt}` : spokenPrompt;
+      return emit(fullReply, { speakText: fullSpoken });
     }
 
-    function moveRelative(delta, announcePrefix){
+    function moveRelative(delta, announcePrefix, announceSpeakPrefix){
       const list = getStepList();
       const idx = currentStepIndex();
       const nextIdx = Math.max(0, Math.min(list.length - 1, idx + delta));
-      return moveToStep(list[nextIdx].id, announcePrefix);
+      return moveToStep(list[nextIdx].id, announcePrefix, announceSpeakPrefix);
     }
 
-    function finishField(confirmText){
+    function finishField(confirmText, confirmSpeakText){
       state.fieldDictated = true;
       if(state.autoAdvance){
-        return moveRelative(1, confirmText);
+        return moveRelative(1, confirmText, confirmSpeakText);
       }
-      return emit(confirmText);
+      return emit(confirmText, confirmSpeakText ? { speakText: confirmSpeakText } : undefined);
     }
 
     function setFreeTextInput(elId, text, step){
@@ -776,7 +872,10 @@
       if(pending.kind === "animal"){
         api.selectAnimal(`${picked.farm_id}::${picked.number}`, { append: Boolean(pending.append) });
         markVoice(`gyvulys: ${picked.number}`);
-        return finishField(`Gyvulys: ${picked.number}.`);
+        const shortNum = formatAnimalNumberShort(picked.number);
+        const spokenNum = formatAnimalNumberForSpeech(picked.number, false);
+        const prefix = pending.append ? "Pridėtas" : "Gyvulys";
+        return finishField(`${prefix}: ${shortNum}.`, `${prefix}: ${spokenNum}.`);
       }
       if(pending.kind === "batch"){
         api.updateMedRow(state.activeMedIndex, { batchId: picked.id });
@@ -788,29 +887,96 @@
 
     function applyAnimalInput(text, append){
       invalidateReviewIfOpen();
+      let cleanInput = String(text || "").trim();
+      let effectiveAppend = Boolean(append || state.appendNextAnimal);
+      state.appendNextAnimal = false;
+
+      // Kelių gyvulių papildymas esant gyvulio žingsnyje: „pridėk 8910“, „dar 8910“, „plius 8910“
+      const inlineAdd = cleanInput.match(/^(?:prid[eė]k|prid[eė]ti|dar|plius)\s+(.+)$/i);
+      if(inlineAdd){
+        effectiveAppend = true;
+        cleanInput = inlineAdd[1].trim();
+      }
+
       const farmId = getEl("t-farm")?.value || "";
       const animals = api ? api.getFarmAnimals(farmId) : [];
-      const res = matchAnimal(text, animals);
+      const parts = splitMultiAnimalQueries(cleanInput);
+
+      if(parts.length > 1){
+        const addedNums = [];
+        const notFound = [];
+        let firstAmbiguous = null;
+        parts.forEach((part, idx) => {
+          const shouldAppend = idx === 0 ? effectiveAppend : true;
+          const res = matchAnimal(part, animals);
+          if(res.matches.length === 1){
+            const a = res.matches[0];
+            api.selectAnimal(`${a.farm_id}::${a.number}`, { append: shouldAppend });
+            addedNums.push(a.number);
+          } else if(res.matches.length > 1 && !firstAmbiguous){
+            firstAmbiguous = { part, matches: res.matches.slice(0, 5), append: true };
+          } else if(res.matches.length === 0){
+            notFound.push(part);
+          }
+        });
+        if(addedNums.length){
+          markVoice(`gyvuliai: ${addedNums.join(", ")}`);
+          const shortList = addedNums.map(formatAnimalNumberShort).join(", ");
+          const spokenList = addedNums.map(n => formatAnimalNumberForSpeech(n, false)).join("; ");
+          const totalCount = typeof api.getSelectedAnimals === "function" ? api.getSelectedAnimals().length : addedNums.length;
+          if(firstAmbiguous){
+            state.pendingChoice = { kind: "animal", items: firstAmbiguous.matches, append: true };
+            const optDisp = firstAmbiguous.matches.map((a, i) => `${i + 1}) ${formatAnimalNumberShort(a.number)}${a.name ? " " + a.name : ""}`).join("; ");
+            const optSpoken = firstAmbiguous.matches.map((a, i) => `${i + 1}) ${formatAnimalNumberForSpeech(a.number, false)}${a.name ? " " + a.name : ""}`).join("; ");
+            return emit(
+              `Pridėta: ${shortList}. Dar radau kelis (${firstAmbiguous.part}): ${optDisp}. Sakyk pirmas arba antras.`,
+              { speakText: `Pridėta: ${spokenList}. Dar radau kelis: ${optSpoken}. Sakyk pirmas arba antras.` }
+            );
+          }
+          const missDisp = notFound.length ? ` Neradau: ${notFound.join(", ")}.` : "";
+          const countLabel = effectiveAppend ? `Pridėti ${addedNums.length} (iš viso ${totalCount}): ${shortList}.${missDisp}` : `Gyvuliai (${totalCount}): ${shortList}.${missDisp}`;
+          const countSpoken = effectiveAppend ? `Pridėti ${addedNums.length}, iš viso ${totalCount}: ${spokenList}.${missDisp}` : `Gyvuliai, ${totalCount}: ${spokenList}.${missDisp}`;
+          return effectiveAppend ? emit(countLabel, { speakText: countSpoken }) : finishField(countLabel, countSpoken);
+        }
+      }
+
+      const res = matchAnimal(cleanInput, animals);
       if(res.matches.length === 1){
         const a = res.matches[0];
-        api.selectAnimal(`${a.farm_id}::${a.number}`, { append: Boolean(append) });
+        api.selectAnimal(`${a.farm_id}::${a.number}`, { append: effectiveAppend });
         markVoice(`gyvulys: ${a.number}`);
-        return append ? emit(`Pridėtas: ${a.number}.`) : finishField(`Gyvulys: ${a.number}.`);
+        const shortNum = formatAnimalNumberShort(a.number);
+        const spokenNum = formatAnimalNumberForSpeech(a.number, false);
+        const totalCount = typeof api.getSelectedAnimals === "function" ? api.getSelectedAnimals().length : 1;
+        if(effectiveAppend){
+          const extraCnt = totalCount > 1 ? ` (iš viso ${totalCount})` : "";
+          const extraSpoken = totalCount > 1 ? `, iš viso ${totalCount}` : "";
+          return emit(`Pridėtas: ${shortNum}${extraCnt}.`, { speakText: `Pridėtas: ${spokenNum}${extraSpoken}.` });
+        }
+        return finishField(`Gyvulys: ${shortNum}.`, `Gyvulys: ${spokenNum}.`);
       }
       if(res.matches.length > 1){
         const top = res.matches.slice(0, 5);
-        state.pendingChoice = { kind: "animal", items: top, append: Boolean(append) };
-        const listTxt = top.map((a, i) => `${i + 1}) ${a.number}${a.name ? " " + a.name : ""}`).join("; ");
-        return emit(`Radau ${res.matches.length} gyvulius: ${listTxt}. Sakyk pirmas arba antras.`);
+        state.pendingChoice = { kind: "animal", items: top, append: effectiveAppend };
+        const listTxt = top.map((a, i) => `${i + 1}) ${formatAnimalNumberShort(a.number)}${a.name ? " " + a.name : ""}`).join("; ");
+        const spokenTxt = top.map((a, i) => `${i + 1}) ${formatAnimalNumberForSpeech(a.number, false)}${a.name ? " " + a.name : ""}`).join("; ");
+        return emit(
+          `Radau ${res.matches.length} gyvulius: ${listTxt}. Sakyk pirmas arba antras.`,
+          { speakText: `Radau ${res.matches.length} gyvulius: ${spokenTxt}. Sakyk pirmas arba antras.` }
+        );
       }
-      const manualVal = String(text || "").trim();
+      const manualVal = cleanInput;
       const inp = getEl("t-animal-num");
       if(inp){
-        inp.value = (append && inp.value.trim()) ? `${inp.value.trim()}, ${manualVal}` : manualVal;
+        inp.value = (effectiveAppend && inp.value.trim()) ? `${inp.value.trim()}, ${manualVal}` : manualVal;
         fireElEvent(inp, "input");
       }
       markVoice(`gyvulys: ${manualVal}`);
-      return append ? emit(`Pridėta: ${manualVal}.`) : finishField(`Įrašiau ranka: ${manualVal}.`);
+      const shortManual = formatAnimalNumbersShortList(manualVal);
+      const spokenManual = formatAnimalListForSpeech(manualVal, false);
+      return effectiveAppend
+        ? emit(`Pridėta: ${shortManual}.`, { speakText: `Pridėta: ${spokenManual}.` })
+        : finishField(`Įrašiau ranka: ${shortManual}.`, `Įrašiau ranka: ${spokenManual}.`);
     }
 
     function setSimpleInput(elId, val, eventType){
@@ -934,9 +1100,11 @@
           if(!qs.length){
             return emit(`Ketvirčių neatpažinau: „${text}“.`);
           }
-          if(typeof api.setUdderQuarters === "function") api.setUdderQuarters(qs);
-          markVoice(`ketvirčiai: ${qs.join(", ")}`);
-          return finishField(`Ketvirčiai: ${qs.join(", ")}.`);
+          const existing = (state.fieldDictated && typeof api.getUdderQuarters === "function") ? api.getUdderQuarters() : [];
+          const merged = ["KP", "DP", "KU", "DU"].filter(q => existing.includes(q) || qs.includes(q));
+          if(typeof api.setUdderQuarters === "function") api.setUdderQuarters(merged);
+          markVoice(`ketvirčiai: ${merged.join(", ")}`);
+          return finishField(`Ketvirčiai: ${merged.join(", ")}.`);
         }
         case "med_batch": {
           if(/^(?:be vaistu|nera vaistu|be vaisto|nenaudojau)$/.test(folded)){
@@ -1077,22 +1245,40 @@
           state.active = false;
           state.listening = false;
           state.pendingChoice = null;
+          state.appendNextAnimal = false;
           return emit("Sustabdyta.");
         case "next":
           return moveRelative(1, "");
         case "prev":
           return moveRelative(-1, "");
         case "repeat":
-          return emit(buildStepPrompt());
+          return emit(buildStepPrompt(false), { speakText: buildStepPrompt(true) });
         case "summary":
-          return emit(buildFullSummary());
+          return emit(buildFullSummary(false), { speakText: buildFullSummary(true) });
+        case "full_animal_number": {
+          if(state.pendingChoice && state.pendingChoice.kind === "animal" && state.pendingChoice.items?.length){
+            const items = state.pendingChoice.items;
+            const disp = items.map((a, i) => `${i + 1}) ${a.number}${a.name ? " " + a.name : ""}`).join("; ");
+            const spk = items.map((a, i) => `${i + 1}) ${formatAnimalNumberForSpeech(a.number, true)}${a.name ? " " + a.name : ""}`).join("; ");
+            return emit(`Pilni numeriai: ${disp}.`, { speakText: `Pilni numeriai: ${spk}.` });
+          }
+          const rawFull = String(getEl("t-animal-num")?.value || "").trim();
+          if(!rawFull) return emit("Gyvulio numeris neįvestas.");
+          const list = rawFull.split(",").map(s => s.trim()).filter(Boolean);
+          const label = list.length > 1 ? "Visi numeriai" : "Visas numeris";
+          return emit(`${label}: ${rawFull}.`, { speakText: `${label}: ${formatAnimalListForSpeech(rawFull, true)}.` });
+        }
         case "clear":
+          state.appendNextAnimal = false;
           return clearCurrentStep();
         case "help":
-          return emit("Komandos: toliau, atgal, pakartok, išvalyk, perskaityk viską, pridėti vaistą, peržiūra, stop.");
+          return emit("Komandos: toliau, atgal, pakartok, visas numeris, išvalyk, perskaityk viską, pridėti gyvulį, pridėti vaistą, peržiūra, stop.");
         case "mode":
           state.mode = parsed.mode;
-          return emit(parsed.mode === "quick" ? `Greitas režimas. ${buildStepPrompt()}` : `Visi laukai. ${buildStepPrompt()}`);
+          return emit(
+            parsed.mode === "quick" ? `Greitas režimas. ${buildStepPrompt(false)}` : `Visi laukai. ${buildStepPrompt(false)}`,
+            { speakText: parsed.mode === "quick" ? `Greitas režimas. ${buildStepPrompt(true)}` : `Visi laukai. ${buildStepPrompt(true)}` }
+          );
         case "add_med": {
           invalidateReviewIfOpen();
           const newIdx = api ? api.addMedRow() : 0;
@@ -1104,12 +1290,17 @@
           if(api && api.getMedRows().length > 0){
             api.removeMedRow(state.activeMedIndex);
             state.activeMedIndex = Math.max(0, Math.min(state.activeMedIndex, api.getMedRows().length - 1));
-            return emit(`Pašalinta. ${buildStepPrompt()}`);
+            return emit(`Pašalinta. ${buildStepPrompt(false)}`, { speakText: `Pašalinta. ${buildStepPrompt(true)}` });
           }
           return emit("Vaistų nėra.");
         }
         case "add_animal":
           state.stepId = "animal";
+          if(!parsed.value){
+            state.pendingChoice = null;
+            state.appendNextAnimal = true;
+            return emit("Pridėk gyvulį.");
+          }
           return applyAnimalInput(parsed.value, true);
         case "jump": {
           if(parsed.stepId === "review" && !parsed.inlineValue){
@@ -1117,6 +1308,7 @@
           }
           state.pendingChoice = null;
           state.fieldDictated = false;
+          state.appendNextAnimal = false;
           state.stepId = parsed.stepId;
           if(parsed.inlineValue){
             return applyValueToCurrentStep(parsed.inlineValue);
@@ -1145,6 +1337,7 @@
             state.activeMedIndex = 0;
             state.stepId = "farm";
             state.fieldDictated = false;
+            state.appendNextAnimal = false;
             state.pendingChoice = null;
             return emit(res.message || "Išsaugota.");
           }
@@ -1168,7 +1361,8 @@
       state.active = true;
       state.pendingChoice = null;
       state.fieldDictated = false;
-      return emit(buildStepPrompt());
+      state.appendNextAnimal = false;
+      return emit(buildStepPrompt(false), { speakText: buildStepPrompt(true) });
     }
 
     function setStep(stepId, medIndex){
@@ -1580,6 +1774,9 @@
     parseLithuanianTime,
     parseUdderQuarters,
     extractSpokenDigits,
+    formatAnimalNumberShort,
+    formatAnimalNumberForSpeech,
+    splitMultiAnimalQueries,
     matchFarm,
     matchAnimal,
     matchBatch,
