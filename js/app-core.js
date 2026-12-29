@@ -1,6 +1,7 @@
 "use strict";
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const STORE_A = "vet_gyvuliai_v1", STORE_M = "vet_vaistai_v1", STORE_T = "vet_gydymai_v1", STORE_N = "vet_narkotiniai_v1", STORE_SUP = "vet_tiekejai_v1", KEYSTORE = "vet_api_key", VETSTORE = "vet_doctor_name", PROVIDER_STORE = "vet_provider_profile_v1";
+if (typeof window !== "undefined") Object.assign(window, { STORE_A, STORE_M, STORE_T, STORE_N, STORE_SUP, KEYSTORE, VETSTORE, PROVIDER_STORE });
 const MODEL = "claude-sonnet-5-5";
 const VET_OWNER = "vet";
 

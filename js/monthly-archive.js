@@ -334,7 +334,8 @@
   function buildMonthlyArchiveCoverHtml(ym, evalResult, meta) {
     const m = meta && typeof meta === "object" ? meta : {};
     const provider = m.provider || (typeof root.loadProviderProfile === "function" ? root.loadProviderProfile() : {});
-    const vetName = cleanStr(m.vetName || (typeof localStorage !== "undefined" && typeof root.VETSTORE !== "undefined" ? localStorage.getItem(root.VETSTORE) : ""));
+    const vetStoreKey = typeof VETSTORE !== "undefined" ? VETSTORE : (root.VETSTORE || "vet_doctor_name");
+    const vetName = cleanStr(m.vetName || (typeof localStorage !== "undefined" ? localStorage.getItem(vetStoreKey) : ""));
     const providerBits = [
       provider?.providerName ? `Paslaugų teikėjas: <b>${escHtml(provider.providerName)}</b>` : "",
       provider?.providerCode ? `Įm. kodas: <b>${escHtml(provider.providerCode)}</b>` : "",
@@ -556,14 +557,16 @@
         confBtn.type = "button";
         confBtn.textContent = r.status === "pasikeite" ? "Patvirtinti naują PDF" : "Patvirtinti PDF išsaugojimą";
         confBtn.onclick = () => {
-          const actor = cleanStr(typeof root.VETSTORE !== "undefined" ? localStorage.getItem(root.VETSTORE) : "");
+          const vetStoreKey = typeof VETSTORE !== "undefined" ? VETSTORE : (root.VETSTORE || "vet_doctor_name");
+          const actor = cleanStr(typeof localStorage !== "undefined" ? localStorage.getItem(vetStoreKey) : "");
           if (!actor) { alert("Pirmiausia nurodyk gydytojo vardą ir pavardę nustatymuose."); return; }
           const folder = cleanStr(document.getElementById("archive-folder-note")?.value) || `Byla ${ym.slice(0, 4)}/${ym}`;
           if (!confirm(`Patvirtini, kad ${ym} mėnesio „${r.journal.title}“ jau išsaugotas PDF formatu aplanke „${folder}“?`)) return;
           const liveM = root.loadM();
           try {
             confirmMonthlyPdfArchived(liveM, { ym, journal_id: r.journal.id, archived_by: actor, folder_note: folder }, getDbs());
-            root.persist(root.STORE_M, liveM);
+            const storeMKey = typeof STORE_M !== "undefined" ? STORE_M : (root.STORE_M || "vet_vaistai_v1");
+            root.persist(storeMKey, liveM);
             renderMonthlyArchive();
           } catch (e) {
             alert(e.message || "Nepavyko išsaugoti patvirtinimo.");

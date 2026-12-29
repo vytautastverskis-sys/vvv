@@ -907,3 +907,10 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - js/medicine-ledgers.js: `usedBatchInMonth`, `usedBatchInPeriod`, `batchBalanceUpToMonth`, `usedInMonth` ir `balanceUpToMonth` dabar įskaito `loadN().corrections` (grąžintus nepanaudotų narkotinių nurašymų korekcinius įrašus bei likučio tikslinimus), todėl po narkotinio nurašymo atšaukimo sandėlio išrašuose ir žurnaluose likutis bei sunaudotas kiekis sutampa su realiu partijos likučiu, išlaikant pirminių įrašų atsekamumą.
   - vetas3.html, tests/clean-start.test.cjs, tests/medicine-ledgers-integrity.test.cjs: atnaujintas `js/medicine-ledgers.js?v=20261228-narcbal1` ir pridėtas vienetinis testas atšaukto narkotinio nurašymo grąžinimui (20 ml − 13 ml + 13 ml = 20 ml, sunaudota 0 ml).
 - Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.
+
+## 2026-12-28 – Pataisyta PDF išsaugojimo patvirtinimo klaida dėl gydytojo vardo (`root.VETSTORE` / `root.STORE_M`) (šaka work/pdf-patvirtinimo-vardo-pataisa-20261228, bazė main b5dab74)
+- Pakeista:
+  - js/app-core.js: konstantos `STORE_A`, `STORE_M`, `STORE_T`, `STORE_N`, `STORE_SUP`, `KEYSTORE`, `VETSTORE`, `PROVIDER_STORE` papildomai priskirtos `window`, nes `const` nėra pasiekiamos per `window.*` / `root.*` IIFE moduliuose (`monthly-archive.js`, `medical-waste.js`, `paraiskos.js`).
+  - js/monthly-archive.js: `buildMonthlyArchiveCoverHtml` ir „Patvirtinti PDF išsaugojimą“ (`confBtn.onclick`) dabar saugiai skaito `VETSTORE` (`"vet_doctor_name"`) ir saugo į `STORE_M` (`"vet_vaistai_v1"`), todėl paspaudus mygtuką nebepraneša apie neįrašytą gydytojo vardą.
+  - vetas3.html, tests/clean-start.test.cjs, tests/animal-card.test.cjs: atnaujinti `?v=20261228-pdfname1` žymekliai.
+- Testai: `node --check js/*.js` OK; **50/50** vietiniai `.cjs` testai PASS. Sujungta į `main` pagal vartotojo patvirtinimą.
