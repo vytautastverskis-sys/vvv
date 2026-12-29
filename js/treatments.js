@@ -6,11 +6,13 @@ let tMedRows = [];
 let tDraft = null;
 let tSelectedAnimals = [];
 let tCommitBusy = false;
+let tEditingDraftId = null;
 
 $("t-date").value = todayStr();
 $("t-dose-time").value = currentLocalTimeValue();
 $("t-onset").value = todayStr();
 $("t-vet").value = localStorage.getItem(VETSTORE) || "";
+if($("t-drafts-upto")) $("t-drafts-upto").value = todayStr();
 
 function currentTreatmentEvalTimeMs(){
   const iso = localDateTimeToIso($("t-date")?.value, $("t-dose-time")?.value);
@@ -1242,7 +1244,9 @@ $("t-to-review").onclick = () => {
   }
 
   tDraft = {
-    seq_no: nextSeq,
+    seq_no: null,
+    journal_status: "draft",
+    ...(tEditingDraftId ? { editingDraftId: tEditingDraftId } : {}),
     farm_id: farmId,
     holder_info: `${farm.holder}${farm.holding ? ", valda " + farm.holding : ""}${farm.herd_address ? ", " + farm.herd_address : ""}`,
     date,
@@ -1282,12 +1286,15 @@ $("t-to-review").onclick = () => {
   const chkBox = $("t-review-checks"); chkBox.textContent = "";
   const p = el("div");
   const splitNote = tDraft.splitTargets
-    ? `<br><b>Režimas:</b> Po atskirą įrašą kiekvienam gyvuliui (${tDraft.splitTargets.length} įrašai: Nr. ${tDraft.seq_no}–${tDraft.seq_no + tDraft.splitTargets.length - 1}; bendras vaistų kiekis bus padalintas po lygiai).`
+    ? `<br><b>Režimas:</b> Po atskirą juodraštį kiekvienam gyvuliui (${tDraft.splitTargets.length} įrašai; bendras vaistų kiekis bus padalintas).`
     : "";
   const contNote = tDraft.parent_treatment_id
     ? `<br><b>Tęsinys:</b> Susietas su ankstesniu etapu (išsaugojus ankstesnis etapas taps „Gydymas tęsiamas“).`
     : "";
-  p.innerHTML = `<b>Ūkio gydymų žurnalo Nr.:</b> ${tDraft.seq_no}${tDraft.splitTargets ? "–" + (tDraft.seq_no + tDraft.splitTargets.length - 1) : ""} (${year} m.) &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
+  const statusHead = tDraft.editingDraftId
+    ? `<b>Būsena:</b> Taisomas gydymo juodraštis (be VMVT numerio)`
+    : `<b>Būsena:</b> Gydymo juodraštis (VMVT eilės Nr. bus suteiktas patvirtinus žurnalui)`;
+  p.innerHTML = `${statusHead} &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
     <b>Laikytojas:</b> ${esc(tDraft.holder_info)}<br>
     <b>Būklė:</b> ${esc(tDraft.state || "–")} &nbsp;|&nbsp; <b>Tyrimai:</b> ${esc(tDraft.tests || "–")} &nbsp;|&nbsp; <b>Baigtis:</b> ${esc(tDraft.outcome || "Gydoma")}<br>
     <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}${splitNote}${contNote}`;
@@ -1337,13 +1344,24 @@ $("t-commit").onclick = () => {
   if(commitBtn){ commitBtn.disabled = true; commitBtn.textContent = "Saugoma..."; }
   try{
     const tDb = loadT(), mDb = loadM(), now = new Date().toISOString();
+    const nDb = loadN();
+    const wasEditingDraft = Boolean(tDraft.editingDraftId);
+    let origCreatedAt = null;
+    let tid = uid();
+    if(wasEditingDraft){
+      const rem = removeDraftTreatmentData(tDb, mDb, nDb, tDraft.editingDraftId);
+      if(!rem.ok){
+        alert(rem.error || "Nepavyko pakeisti juodraščio.");
+        return;
+      }
+      tid = rem.removed.id;
+      origCreatedAt = rem.removed.created_at || now;
+    }
     const contCheck = commitContinuationCheck(tDb, tDraft);
     if(!contCheck.ok){
       alert(contCheck.error);
       return;
     }
-    const tid = uid();
-    const nDb = loadN();
     const ov = window.vetOpenedVials;
     const evalMs = Date.parse(tDraft.firstDoseAt || "");
     if(tDraft.meds.length && (!ov || !Number.isFinite(evalMs) || evalMs>Date.now())){
@@ -1431,7 +1449,7 @@ $("t-commit").onclick = () => {
 
     for(let k = 0; k < targetCount; k++){
       const recId = k === 0 ? tid : uid();
-      const recSeq = tDraft.seq_no + k;
+      const recSeq = null;
       const target = splitList ? splitList[k] : null;
       const recAnimalNum = target ? target.number : tDraft.animal_num;
       const recSpeciesSex = target ? ([norm(target.species), norm(target.sex)].filter(Boolean).join(", ") || tDraft.species_sex) : tDraft.species_sex;
@@ -1521,9 +1539,11 @@ $("t-commit").onclick = () => {
 
       const rec = {
         id: recId,
-        created_at: now,
+        created_at: (k === 0 && origCreatedAt) ? origCreatedAt : now,
+        ...(wasEditingDraft ? { updated_at: now } : {}),
         ...tDraft,
         seq_no: recSeq,
+        journal_status: "draft",
         animal_num: recAnimalNum,
         species_sex: recSpeciesSex,
         age: recAge,
@@ -1535,6 +1555,7 @@ $("t-commit").onclick = () => {
       delete rec.splitTargets;
       delete rec.continueTargetAnimalNum;
       delete rec.udder_quarters_by_animal;
+      delete rec.editingDraftId;
       tDb.treatments.push(rec);
       createdRecords.push(rec);
     }
@@ -1561,8 +1582,6 @@ $("t-commit").onclick = () => {
       return;
     }
 
-    const firstSeq = createdRecords[0]?.seq_no;
-    const lastSeq = createdRecords[createdRecords.length - 1]?.seq_no;
     const hasPendingNarc = createdRecords.some(r => r.meds.some(m => m.narcoticStatus === "pending"));
     const wasContinuation = Boolean(contCheck.parent);
     tDraft = null;
@@ -1570,11 +1589,13 @@ $("t-commit").onclick = () => {
     tSelectedAnimals = [];
     tContinueParentId = null;
     tContinueTargetAnimalNum = null;
+    tEditingDraftId = null;
     tOutcomeManualOverride = false;
     tUdderQuartersByAnimal = {};
     tDiagGroupOverride = "";
     tDiagCatalogOpen = false;
     updateContinueBannerUI();
+    if(typeof updateDraftEditBannerUI === "function") updateDraftEditBannerUI();
     $("t-review-card").classList.add("hidden");
     $("t-animal-num").value = "";
     $("t-species-sex").value = "";
@@ -1595,13 +1616,17 @@ $("t-commit").onclick = () => {
     if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
     renderTreatMedRows();
     const contMsg = wasContinuation ? " Ankstesnis etapas pažymėtas kaip „Gydymas tęsiamas“." : "";
-    const baseMsg = createdRecords.length > 1
+    const baseMsg = wasEditingDraft
       ? (hasPendingNarc
-          ? `Sukurti ${createdRecords.length} atskiri gydymo įrašai (Nr. ${firstSeq}–${lastSeq}). Narkotinių vaistų kiekiai rezervuoti; kiti vaistai nurašyti.`
-          : `Sukurti ${createdRecords.length} atskiri gydymo įrašai (Nr. ${firstSeq}–${lastSeq}), o vaistai nurašyti iš likučių.`)
-      : (hasPendingNarc
-          ? `Gydymo įrašas Nr. ${firstSeq} išsaugotas. Narkotinių vaistų kiekis rezervuotas ir laukia atskiro patvirtinimo; kiti vaistai nurašyti.`
-          : `Gydymo įrašas Nr. ${firstSeq} išsaugotas, o vaistai nurašyti iš likučių.`);
+          ? "Gydymo juodraštis atnaujintas. Narkotinių vaistų kiekis rezervuotas; kiti vaistai perskaičiuoti."
+          : "Gydymo juodraštis atnaujintas, o vaistų likučiai perskaičiuoti.")
+      : (createdRecords.length > 1
+          ? (hasPendingNarc
+              ? `Išsaugoti ${createdRecords.length} gydymo juodraščiai (be VMVT numerio). Narkotiniai rezervuoti; kiti vaistai nurašyti, išlaukos aktyvios.`
+              : `Išsaugoti ${createdRecords.length} gydymo juodraščiai (be VMVT numerio). Vaistai nurašyti, išlaukos aktyvios.`)
+          : (hasPendingNarc
+              ? "Gydymo juodraštis išsaugotas (be VMVT numerio). Narkotinių vaistų kiekis rezervuotas; kiti vaistai nurašyti, išlaukos aktyvios."
+              : "Gydymo juodraštis išsaugotas (be VMVT numerio). Vaistai nurašyti, išlaukos aktyvios."));
     msg($("t-msgs"), "ok", baseMsg + contMsg);
     renderM();
     renderT();
@@ -1790,6 +1815,7 @@ function getFilteredTreatments(){
   if(from > to) [from, to] = [to, from];
 
   return tDb.treatments.filter(t => {
+    if(isTreatmentDraft(t)) return false;
     const ym = (t.date || "").slice(0, 7);
     if(ym < from || ym > to) return false;
     if(mode === "farm"){
@@ -1804,12 +1830,13 @@ function getFilteredTreatments(){
       if(!hay.includes(q)) return false;
     }
     return true;
-  }).sort((a,b) => (b.date||"").localeCompare(a.date||"") || b.seq_no - a.seq_no);
+  }).sort((a,b) => (b.date||"").localeCompare(a.date||"") || (Number(b.seq_no || 0) - Number(a.seq_no || 0)));
 }
 
 function renderT(){
   renderActiveWithholds();
   if(typeof renderActiveTreatments === "function") renderActiveTreatments();
+  if(typeof renderTreatmentDrafts === "function") renderTreatmentDrafts();
   const rows = getFilteredTreatments();
   $("tcount").textContent = rows.length ? `(${rows.length})` : "";
   $("tempty").classList.toggle("hidden", rows.length > 0);
@@ -2817,8 +2844,10 @@ function renderActiveTreatments(){
     tdDate.style.cssText = "padding:2px 6px;line-height:1.08;white-space:nowrap;";
     const dLine = el("div", t.date || "");
     dLine.style.cssText = "font-size:.86rem;font-weight:600;line-height:1.1;";
-    const nLine = el("div", `Nr. ${t.seq_no || "?"}${stageTag}`);
-    nLine.style.cssText = "font-size:.78rem;color:var(--mut);line-height:1.08;";
+    const nLine = el("div", (isTreatmentDraft(t) ? "Juodraštis" : `Nr. ${t.seq_no || "?"}`) + stageTag);
+    nLine.style.cssText = isTreatmentDraft(t)
+      ? "font-size:.76rem;color:#1d4ed8;font-weight:600;line-height:1.08;"
+      : "font-size:.78rem;color:var(--mut);line-height:1.08;";
     if(t.parent_treatment_id) nLine.title = "Gydymo tęsinys";
     tdDate.appendChild(dLine);
     tdDate.appendChild(nLine);
@@ -2890,7 +2919,458 @@ function renderActiveTreatments(){
   tbl.appendChild(tb);
 }
 
+// ===== Gydymų juodraščiai (be VMVT numerio iki patvirtinimo žurnalui) =====
+function isTreatmentDraft(t){
+  return Boolean(t && t.journal_status === "draft");
+}
+
+function reverseBatchMovement(mDb, mv){
+  if(!mDb || !mDb.batches || !mv || !mv.batch) return;
+  const b = mDb.batches[mv.batch];
+  if(!b) return;
+  const addQty = Math.abs(Number(mv.qty) || 0);
+  if(addQty > 0){
+    b.qty_left = Math.round(((Number(b.qty_left) || 0) + addQty) * 1000) / 1000;
+  }
+  if(Array.isArray(mv.vialAllocations) && Array.isArray(b.openedVials)){
+    for(const a of mv.vialAllocations){
+      if(!a || !a.vialId) continue;
+      const idx = b.openedVials.findIndex(v => v && v.id === a.vialId);
+      if(idx < 0) continue;
+      const vial = b.openedVials[idx];
+      const take = Number(a.take) || 0;
+      const cap = Number(vial.capacity) || 0;
+      if(a.type === "new" && cap > 0 && Math.abs((Number(vial.qty_left) || 0) + take - cap) <= 0.002){
+        b.openedVials.splice(idx, 1);
+      } else {
+        const nextLeft = Math.round(((Number(vial.qty_left) || 0) + take) * 1000) / 1000;
+        vial.qty_left = cap > 0 ? Math.min(cap, nextLeft) : nextLeft;
+        if(vial.qty_left > 0.0005 && vial.status === "empty"){
+          vial.status = "open";
+          delete vial.emptied_at;
+        }
+      }
+    }
+  }
+}
+
+function removeDraftTreatmentData(tDb, mDb, nDb, treatmentId){
+  const list = Array.isArray(tDb?.treatments) ? tDb.treatments : [];
+  const idx = list.findIndex(x => x && x.id === treatmentId);
+  if(idx < 0) return { ok: false, error: "Gydymo juodraštis nerastas." };
+  const t = list[idx];
+  if(!isTreatmentDraft(t)){
+    return { ok: false, error: "Jau patvirtinto (sunumeruoto) VMVT žurnalo įrašo ištrinti negalima." };
+  }
+  const hasApprovedNarc = (Array.isArray(t.meds) ? t.meds : []).some(m => m && m.kind === "narkotinis" && m.narcoticStatus === "approved");
+  if(hasApprovedNarc){
+    return { ok: false, error: "Šio juodraščio negalima tiesiog ištrinti, nes jame yra jau patvirtintas narkotinio vaisto nurašymas. Pirmiausia atšauk jį skirtuke „Narkotiniai“." };
+  }
+  let reversedMovementsCount = 0;
+  if(mDb && Array.isArray(mDb.movements)){
+    const keepMovs = [];
+    for(const mv of mDb.movements){
+      if(mv && mv.treatment_id === treatmentId && mv.type === "nurašymas"){
+        reverseBatchMovement(mDb, mv);
+        reversedMovementsCount++;
+      } else {
+        keepMovs.push(mv);
+      }
+    }
+    mDb.movements = keepMovs;
+  }
+  if(nDb){
+    if(Array.isArray(nDb.pending)) nDb.pending = nDb.pending.filter(p => !p || p.treatment_id !== treatmentId);
+    if(Array.isArray(nDb.withdrawals)) nDb.withdrawals = nDb.withdrawals.filter(w => !w || w.treatment_id !== treatmentId);
+  }
+  list.splice(idx, 1);
+  if(t.parent_treatment_id){
+    const stillHasChild = list.some(x => x && x.parent_treatment_id === t.parent_treatment_id);
+    if(!stillHasChild){
+      const parent = list.find(x => x && x.id === t.parent_treatment_id);
+      if(parent && /^gydymas\s+t[ęe]siam/i.test(norm(parent.outcome || ""))){
+        parent.outcome = "Gydoma";
+        parent.outcome_date = null;
+      }
+    }
+  }
+  return { ok: true, removed: t, reversedMovementsCount };
+}
+
+function finalizeTreatmentDraftsData(tDb, mDb, nDb, opts = {}){
+  const list = Array.isArray(tDb?.treatments) ? tDb.treatments : [];
+  const idsSet = Array.isArray(opts.ids) && opts.ids.length ? new Set(opts.ids) : null;
+  const upToDate = norm(opts.upToDate || "");
+  const farmId = norm(opts.farmId || "");
+  const nowIso = opts.nowIso || new Date().toISOString();
+
+  const targets = list.filter(t => {
+    if(!isTreatmentDraft(t)) return false;
+    if(idsSet) return idsSet.has(t.id);
+    if(farmId && t.farm_id !== farmId) return false;
+    if(upToDate && (t.date || "") > upToDate) return false;
+    return true;
+  });
+  if(!targets.length) return { ok: true, count: 0, assigned: [] };
+
+  targets.sort((a, b) =>
+    String(a.date || "").localeCompare(String(b.date || ""))
+    || String(a.created_at || "").localeCompare(String(b.created_at || ""))
+    || String(a.id || "").localeCompare(String(b.id || ""))
+  );
+
+  const maxSeqByKey = new Map();
+  for(const t of list){
+    if(!t || isTreatmentDraft(t)) continue;
+    const yr = String(t.date || "").slice(0, 4);
+    const key = `${t.farm_id || ""}::${yr}`;
+    const cur = maxSeqByKey.get(key) || 0;
+    const s = Number(t.seq_no) || 0;
+    if(s > cur) maxSeqByKey.set(key, s);
+  }
+
+  const assignedMap = new Map();
+  const assigned = [];
+  for(const t of targets){
+    const yr = String(t.date || "").slice(0, 4);
+    const key = `${t.farm_id || ""}::${yr}`;
+    const nextSeq = (maxSeqByKey.get(key) || 0) + 1;
+    maxSeqByKey.set(key, nextSeq);
+    t.seq_no = nextSeq;
+    t.journal_status = "finalized";
+    t.finalized_at = nowIso;
+    assignedMap.set(t.id, nextSeq);
+    assigned.push({ id: t.id, farm_id: t.farm_id, date: t.date, seq_no: nextSeq });
+  }
+
+  if(mDb && Array.isArray(mDb.movements)){
+    for(const mv of mDb.movements){
+      if(mv && mv.treatment_id && assignedMap.has(mv.treatment_id)){
+        mv.seq_no = assignedMap.get(mv.treatment_id);
+      }
+    }
+  }
+  if(nDb){
+    for(const p of (nDb.pending || [])){
+      if(p && p.treatment_id && assignedMap.has(p.treatment_id)) p.seq_no = assignedMap.get(p.treatment_id);
+    }
+    for(const w of (nDb.withdrawals || [])){
+      if(w && w.treatment_id && assignedMap.has(w.treatment_id)) w.seq_no = assignedMap.get(w.treatment_id);
+    }
+  }
+  return { ok: true, count: assigned.length, assigned };
+}
+
+function updateDraftEditBannerUI(){
+  const banner = $("t-draft-edit-banner");
+  const txt = $("t-draft-edit-banner-text");
+  if(!banner || !txt) return;
+  if(!tEditingDraftId){
+    banner.classList.add("hidden");
+    txt.textContent = "";
+    return;
+  }
+  const t = (loadT().treatments || []).find(x => x && x.id === tEditingDraftId);
+  if(!t || !isTreatmentDraft(t)){
+    tEditingDraftId = null;
+    banner.classList.add("hidden");
+    txt.textContent = "";
+    return;
+  }
+  const who = typeof shortAnimalNumber === "function" ? shortAnimalNumber(t.animal_num) : (t.animal_num || "–");
+  txt.textContent = `✏️ Taisomas gydymo juodraštis: ${t.date || ""} • gyvulys ${who} • ${t.diag || "–"}. Išsaugojus pakeitimus, vaistų likučiai bus perskaičiuoti automatiškai.`;
+  banner.classList.remove("hidden");
+}
+
+function cancelEditDraftTreatment(){
+  tEditingDraftId = null;
+  tDraft = null;
+  if($("t-review-card")) $("t-review-card").classList.add("hidden");
+  updateDraftEditBannerUI();
+}
+
+function startEditDraftTreatment(treatmentId){
+  const tDb = loadT();
+  const t = (tDb.treatments || []).find(x => x && x.id === treatmentId);
+  if(!t || !isTreatmentDraft(t)){
+    alert("Taisyti galima tik nepatvirtintus gydymo juodraščius.");
+    return;
+  }
+  if((t.meds || []).some(m => m && m.kind === "narkotinis" && m.narcoticStatus === "approved")){
+    alert("Šio juodraščio taisyti negalima, nes jame yra jau patvirtintas narkotinio vaisto nurašymas. Pirmiausia atšauk jį skirtuke „Narkotiniai“.");
+    return;
+  }
+  tContinueParentId = t.parent_treatment_id || null;
+  tContinueTargetAnimalNum = null;
+  tEditingDraftId = t.id;
+  tDraft = null;
+  if($("t-review-card")) $("t-review-card").classList.add("hidden");
+
+  if($("t-farm") && t.farm_id){
+    $("t-farm").value = t.farm_id;
+    if(typeof syncTreatForm === "function") syncTreatForm();
+  }
+  if($("t-date") && t.date) $("t-date").value = t.date;
+  if($("t-dose-time") && t.firstDoseAt && String(t.firstDoseAt).includes("T")){
+    const mTime = String(t.firstDoseAt).match(/T(\d{2}:\d{2})/);
+    if(mTime) $("t-dose-time").value = mTime[1];
+  }
+  if($("t-onset")) $("t-onset").value = t.onset || t.date || todayStr();
+
+  const aDb = loadA();
+  const nums = typeof splitAnimalNumbers === "function" ? splitAnimalNumbers(t.animal_num) : [norm(t.animal_num)].filter(Boolean);
+  tSelectedAnimals = nums.map(n => `${t.farm_id}::${n}`).filter(k => aDb.animals && aDb.animals[k]);
+  if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
+
+  if($("t-animal-num")) $("t-animal-num").value = t.animal_num || "";
+  if($("t-species-sex")) $("t-species-sex").value = t.species_sex || "";
+  if($("t-withhold-species")) $("t-withhold-species").value = t.withdrawalSpecies || "";
+  if($("t-animal-category")) $("t-animal-category").value = t.animalCategory || "";
+  if($("t-age")) $("t-age").value = t.age || "";
+  if($("t-state")) $("t-state").value = t.state || "";
+  if($("t-tests")) $("t-tests").value = t.tests || "";
+  if($("t-diag")) $("t-diag").value = t.diag || "";
+  if($("t-withhold")) $("t-withhold").value = t.withhold || "";
+  if($("t-outcome")) $("t-outcome").value = t.outcome || "Gydoma";
+  if($("t-vet") && t.vet) $("t-vet").value = t.vet;
+  tOutcomeManualOverride = true;
+  tConditionManualOverride = true;
+  tTestsManualOverride = true;
+
+  if(Array.isArray(t.udder_quarters) && t.udder_quarters.length){
+    const k = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
+    tUdderQuartersByAnimal = { [k]: t.udder_quarters.slice() };
+  } else {
+    tUdderQuartersByAnimal = {};
+  }
+
+  tMedRows = (t.meds || []).map(m => ({
+    batchId: m.batchId || "",
+    qty: m.qty !== undefined && m.qty !== null ? String(m.qty) : "",
+    dose: m.dose || "",
+    route: m.route || "",
+    course: m.course || "",
+    courseDays: m.courseDays !== undefined && m.courseDays !== null ? String(m.courseDays) : "",
+    courseMode: m.courseMode === "doses" ? "doses" : "days",
+    intervalHours: m.intervalHours !== undefined && m.intervalHours !== null ? String(m.intervalHours) : "",
+    vialChoice: m.vialChoice || "auto",
+    vialOpenedAt: m.vialOpenedAt || "",
+    handoverToKeeper: Boolean(m.handoverToKeeper),
+    withdrawalRulesDraft: Array.isArray(m.withdrawalRulesSnapshot)
+      ? m.withdrawalRulesSnapshot.map(r => ({ ...r, duration: r.duration === null || r.duration === undefined ? "" : String(r.duration) }))
+      : null,
+    withdrawalRuleContext: ""
+  }));
+  renderTreatMedRows();
+  if(typeof renderUdderSelectorUI === "function") renderUdderSelectorUI();
+  updateContinueBannerUI();
+  updateDraftEditBannerUI();
+  $("t-new-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function deleteDraftTreatment(treatmentId){
+  const tDb = loadT();
+  const t = (tDb.treatments || []).find(x => x && x.id === treatmentId);
+  if(!t || !isTreatmentDraft(t)){
+    alert("Ištrinti galima tik nepatvirtintus gydymo juodraščius.");
+    return;
+  }
+  const who = typeof shortAnimalNumber === "function" ? shortAnimalNumber(t.animal_num) : (t.animal_num || "–");
+  if(!confirm(`Ištrinti gydymo juodraštį (${t.date || ""}, gyvulys ${who}, ${t.diag || "–"})?\n\nĮrašas dings iš visur (gyvulio kortelės, išlaukų ir ataskaitų), o paprasti vaistai grįš atgal į sandėlio likučius.`)) return;
+
+  const mDb = loadM(), nDb = loadN();
+  const res = removeDraftTreatmentData(tDb, mDb, nDb, treatmentId);
+  if(!res.ok){
+    alert(res.error || "Nepavyko ištrinti juodraščio.");
+    return;
+  }
+  try{
+    persistMany([[STORE_M, mDb], [STORE_T, tDb], [STORE_N, nDb]]);
+  }catch(e){
+    alert("Nepavyko išsaugoti pakeitimų: " + e.message);
+    return;
+  }
+  if(tEditingDraftId === treatmentId) cancelEditDraftTreatment();
+  msg($("t-drafts-msg"), "ok", `Juodraštis (${t.date || ""}, gyvulys ${who}) ištrintas, vaistai grąžinti į sandėlio likučius.`);
+  renderM();
+  renderT();
+  renderN();
+  if(typeof renderA === "function") renderA();
+  if(typeof renderAnimalCard === "function" && typeof activeAnimalCardKey === "string" && activeAnimalCardKey){
+    renderAnimalCard(activeAnimalCardKey);
+  }
+}
+
+function finalizeTreatmentDraftsUI(mode){
+  const tDb = loadT();
+  const viewMode = $("tview-mode")?.value || "farm";
+  const farmId = viewMode === "farm" ? ($("tview-farm")?.value || "") : "";
+  let opts = {};
+  if(mode === "selected"){
+    const ids = [...document.querySelectorAll("#t-drafts-table input.t-draft-chk:checked")].map(el => el.value).filter(Boolean);
+    if(!ids.length){
+      msg($("t-drafts-msg"), "warn", "Pažymėk bent vieną juodraštį varnele.");
+      return;
+    }
+    opts = { ids };
+  } else {
+    const upTo = $("t-drafts-upto")?.value || todayStr();
+    opts = { upToDate: upTo, farmId };
+  }
+  const previewCount = (tDb.treatments || []).filter(t => {
+    if(!isTreatmentDraft(t)) return false;
+    if(opts.ids) return opts.ids.includes(t.id);
+    if(opts.farmId && t.farm_id !== opts.farmId) return false;
+    if(opts.upToDate && (t.date || "") > opts.upToDate) return false;
+    return true;
+  }).length;
+  if(!previewCount){
+    msg($("t-drafts-msg"), "warn", "Nėra juodraščių, atitinkančių pasirinktą datą ar pažymėjimą.");
+    return;
+  }
+  const scopeTxt = opts.ids
+    ? `${previewCount} pažymėtus juodraščius`
+    : `${previewCount} juodraščius iki ${opts.upToDate}`;
+  if(!confirm(`Patvirtinti ${scopeTxt} oficialiam VMVT gydymų žurnalui?\n\nĮrašai bus chronologiškai surikiuoti pagal gydymo datą, gaus oficialius VMVT eilės numerius ir bus užrakinti žurnale.`)) return;
+
+  const mDb = loadM(), nDb = loadN();
+  const res = finalizeTreatmentDraftsData(tDb, mDb, nDb, opts);
+  if(!res.ok || !res.count){
+    msg($("t-drafts-msg"), "warn", res.error || "Nepavyko patvirtinti juodraščių.");
+    return;
+  }
+  try{
+    persistMany([[STORE_M, mDb], [STORE_T, tDb], [STORE_N, nDb]]);
+  }catch(e){
+    alert("Nepavyko išsaugoti patvirtinimo: " + e.message);
+    return;
+  }
+  if(tEditingDraftId && res.assigned.some(a => a.id === tEditingDraftId)) cancelEditDraftTreatment();
+  const numsSummary = res.assigned.length <= 5
+    ? res.assigned.map(a => `Nr. ${a.seq_no} (${a.date})`).join(", ")
+    : `Nr. ${res.assigned[0].seq_no}–${res.assigned[res.assigned.length - 1].seq_no}`;
+  msg($("t-drafts-msg"), "ok", `Patvirtinta žurnalui: ${res.count} įr. (${numsSummary}). Įrašai perkelti į oficialų VMVT žurnalą.`);
+  renderM();
+  renderT();
+  renderN();
+  if(typeof renderA === "function") renderA();
+  if(typeof renderAnimalCard === "function" && typeof activeAnimalCardKey === "string" && activeAnimalCardKey){
+    renderAnimalCard(activeAnimalCardKey);
+  }
+}
+
+function renderTreatmentDrafts(){
+  const card = $("t-drafts-card");
+  const tbl = $("t-drafts-table");
+  const emp = $("t-drafts-empty");
+  const cnt = $("t-drafts-count");
+  if(!card || !tbl || !emp) return;
+
+  const tDb = loadT();
+  const farmsMap = loadA().farms || {};
+  const viewMode = $("tview-mode")?.value || "farm";
+  const fId = viewMode === "farm" ? ($("tview-farm")?.value || "") : "";
+  const drafts = (tDb.treatments || [])
+    .filter(t => {
+      if(!isTreatmentDraft(t)) return false;
+      if(fId && t.farm_id !== fId) return false;
+      return true;
+    })
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.created_at || "").localeCompare(String(b.created_at || "")));
+
+  if(cnt) cnt.textContent = drafts.length ? `(${drafts.length})` : "";
+  emp.classList.toggle("hidden", drafts.length > 0);
+  tbl.classList.toggle("hidden", !drafts.length);
+  if(!drafts.length){
+    tbl.textContent = "";
+    return;
+  }
+
+  tbl.textContent = "";
+  const thead = el("thead"), hr = el("tr");
+  const thChk = el("th");
+  const chkAll = document.createElement("input");
+  chkAll.type = "checkbox";
+  chkAll.title = "Pažymėti visus";
+  chkAll.style.width = "auto";
+  chkAll.onchange = () => {
+    tbl.querySelectorAll("input.t-draft-chk").forEach(c => { c.checked = chkAll.checked; });
+  };
+  thChk.appendChild(chkAll);
+  hr.appendChild(thChk);
+  ["Data", "Ūkis", "Gyvulys", "Diagnozė", "Vaistai", "Baigtis", "Veiksmai"].forEach(h => hr.appendChild(el("th", h)));
+  thead.appendChild(hr);
+  tbl.appendChild(thead);
+
+  const tb = el("tbody");
+  const duMini = window.vetDiagnosesUdder;
+  for(const t of drafts){
+    const tr = el("tr");
+    const tdChk = el("td");
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.className = "t-draft-chk";
+    chk.value = t.id;
+    chk.style.width = "auto";
+    tdChk.appendChild(chk);
+    tr.appendChild(tdChk);
+
+    const tdDate = el("td", t.date || "");
+    tdDate.style.whiteSpace = "nowrap";
+    tr.appendChild(tdDate);
+
+    const farmName = (t.farm_id && farmsMap[t.farm_id]?.shortName) ? norm(farmsMap[t.farm_id].shortName) : (t.holder_info || "–");
+    const tdFarm = el("td", farmName);
+    if(t.holder_info) tdFarm.title = t.holder_info;
+    tr.appendChild(tdFarm);
+
+    const tdAnim = el("td", typeof shortAnimalNumber === "function" ? (shortAnimalNumber(t.animal_num) || "–") : (t.animal_num || "–"));
+    tdAnim.style.fontWeight = "600";
+    if(t.animal_num) tdAnim.title = t.animal_num;
+    tr.appendChild(tdAnim);
+
+    const tdDiag = el("td");
+    const qs = duMini ? duMini.normalizeUdderQuarters(t.udder_quarters || duMini.parseUdderQuartersFromDiagnosis(t.diag)) : [];
+    const baseDiag = duMini && qs.length ? (duMini.stripUdderQuartersFromDiagnosis(t.diag) || t.diag || "–") : (t.diag || "–");
+    tdDiag.appendChild(document.createTextNode(baseDiag));
+    if(duMini && qs.length){
+      const svg = duMini.createUdderMiniSvg(qs);
+      if(svg) tdDiag.appendChild(svg);
+    }
+    tr.appendChild(tdDiag);
+
+    tr.appendChild(el("td", formatTreatmentMeds(t.meds, { omitWeight: true })));
+    tr.appendChild(el("td", t.outcome || "Gydoma"));
+
+    const tdAct = el("td");
+    tdAct.style.whiteSpace = "nowrap";
+    const bar = el("div");
+    bar.style.cssText = "display:flex;gap:4px;flex-wrap:nowrap;";
+    const btnEdit = document.createElement("button");
+    btnEdit.type = "button";
+    btnEdit.className = "sec";
+    btnEdit.style.cssText = "padding:2px 7px;font-size:.8rem;";
+    btnEdit.textContent = "Taisyti";
+    btnEdit.onclick = () => startEditDraftTreatment(t.id);
+    const btnDel = document.createElement("button");
+    btnDel.type = "button";
+    btnDel.className = "danger";
+    btnDel.style.cssText = "padding:2px 7px;font-size:.8rem;";
+    btnDel.textContent = "Ištrinti";
+    btnDel.onclick = () => deleteDraftTreatment(t.id);
+    bar.appendChild(btnEdit);
+    bar.appendChild(btnDel);
+    tdAct.appendChild(bar);
+    tr.appendChild(tdAct);
+    tb.appendChild(tr);
+  }
+  tbl.appendChild(tb);
+}
+
 if($("t-continue-cancel")) $("t-continue-cancel").onclick = cancelTreatmentContinuation;
+if($("t-draft-edit-cancel")) $("t-draft-edit-cancel").onclick = cancelEditDraftTreatment;
+if($("t-drafts-finalize-upto")) $("t-drafts-finalize-upto").onclick = () => finalizeTreatmentDraftsUI("upto");
+if($("t-drafts-finalize-sel")) $("t-drafts-finalize-sel").onclick = () => finalizeTreatmentDraftsUI("selected");
 if($("t-outcome")){
   $("t-outcome").addEventListener("change", () => {
     tOutcomeManualOverride = true;
@@ -2906,6 +3386,10 @@ window.vetTreatmentStage1 = Object.freeze({
   formatChainWithdrawalSummary,
   suggestInitialOutcome,
   isTreatmentActiveStage1,
+  isTreatmentDraft,
+  reverseBatchMovement,
+  removeDraftTreatmentData,
+  finalizeTreatmentDraftsData,
   needsOutcomeEvaluation,
   commitContinuationCheck,
   startTreatmentContinuation,

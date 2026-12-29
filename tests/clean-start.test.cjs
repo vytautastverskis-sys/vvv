@@ -88,10 +88,10 @@ const api = loadCleanStart();
   assert.ok(html.includes('id="narc-stock-card"'));
   assert.ok(html.includes('id="narc-stock-table"'));
   assert.ok(html.includes('js/app-core.js?v=20261229-narcsep1'));
-  assert.ok(html.includes('js/monthly-archive.js?v=20261228-pdfname1'));
-  assert.ok(html.includes('js/medicine-ledgers.js?v=20261229-narcsep1'));
-  assert.ok(html.includes('js/animals.js?v=20261229-cancel1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-warn1'));
+  assert.ok(html.includes('js/monthly-archive.js?v=20261229-drafts1'));
+  assert.ok(html.includes('js/medicine-ledgers.js?v=20261229-drafts1'));
+  assert.ok(html.includes('js/animals.js?v=20261229-drafts1'));
+  assert.ok(html.includes('js/treatments.js?v=20261229-drafts1'));
   assert.ok(html.includes('js/settings-backup.js?v=20261228-clean2'));
 }
 

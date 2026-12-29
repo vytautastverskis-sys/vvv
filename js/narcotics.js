@@ -194,7 +194,9 @@ function getNarcEntries(accountingFilter){
         expiry:m.expiry||"–",serial:m.serial||"–",use_date:"–",animal_reg:"–",vet:m.vet||""});
     } else if(m.type === "nurašymas"){
       const f = m.farm_id ? farms[m.farm_id] : null;
-      const regText = `Gyd. žurn. Nr. ${m.seq_no || "?"} (${m.animal_num || ""}${f ? ", " + f.holder : ""})`;
+      const regText = m.seq_no
+        ? `Gyd. žurn. Nr. ${m.seq_no} (${m.animal_num || ""}${f ? ", " + f.holder : ""})`
+        : `Gyd. žurn. (juodraštis) (${m.animal_num || ""}${f ? ", " + f.holder : ""})`;
       rawEvents.push({
         sortDate: m.received_at || "", at: m.at || "", med_key: mk, ...identityFields, name: identity.name, unit: identity.unit,
         in_date: "–", supplier: "–", doc: "–", qty_in: 0,
@@ -375,7 +377,7 @@ function renderN(){
       const statusText={pending:"Laukia patvirtinimo",editing:"Taisomas",approved:"Nurašytas",cancelled:"Atšauktas"}[status]||"Laukia patvirtinimo";
       const tr=el("tr",null,status==="pending"||status==="editing"?"warn":"");
       tr.appendChild(el("td",row.date||""));
-      tr.appendChild(el("td",`Nr. ${row.seq_no||"?"}`));
+      tr.appendChild(el("td",row.seq_no?`Nr. ${row.seq_no}`:"Juodraštis"));
       const numDisp = typeof shortAnimalNumber === "function" ? shortAnimalNumber(row.animal_num) : (row.animal_num || "");
       const tdWho = el("td", `${numDisp} (${row.holder_info || ""})`);
       if(row.animal_num) tdWho.title = `${row.animal_num} (${row.holder_info || ""})`;

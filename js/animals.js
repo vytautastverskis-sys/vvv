@@ -457,7 +457,7 @@ function renderAnimalCard(animalKey){
   for(const t of history){
     const tr = el("tr");
     tr.appendChild(el("td", t.date || ""));
-    tr.appendChild(el("td", (t.seq_no ? String(t.seq_no) : "–") + (t.parent_treatment_id ? " ↻" : "")));
+    tr.appendChild(el("td", (t.journal_status === "draft" ? "Juodr." : (t.seq_no ? String(t.seq_no) : "–")) + (t.parent_treatment_id ? " ↻" : "")));
     const tdDiag = el("td");
     const duCard = window.vetDiagnosesUdder;
     const cardQs = duCard ? duCard.normalizeUdderQuarters(t.udder_quarters || duCard.parseUdderQuartersFromDiagnosis(t.diag)) : [];

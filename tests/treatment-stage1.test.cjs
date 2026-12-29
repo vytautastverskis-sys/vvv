@@ -165,15 +165,74 @@ const s1 = loadStage1();
   assert.equal(wCancelled.milk.status, "none");
 }
 
-// 7. vetas3.html Stage 1 UI wiring
+// 7. Treatment drafts: delete with full stock reversal & chronological finalization
+{
+  const tDb = {
+    treatments: [
+      { id: "fin1", farm_id: "f1", date: "2026-12-01", seq_no: 5, outcome: "Pasveiko", meds: [] },
+      { id: "d_late", farm_id: "f1", date: "2026-12-20", created_at: "2026-12-20T10:00:00Z", seq_no: null, journal_status: "draft", outcome: "Gydoma", meds: [{ batchId: "b1", qty: 10 }] },
+      { id: "d_early", farm_id: "f1", date: "2026-12-10", created_at: "2026-12-22T10:00:00Z", seq_no: null, journal_status: "draft", outcome: "Gydoma", meds: [{ batchId: "b1", qty: 5 }] },
+      { id: "d_jan", farm_id: "f1", date: "2027-01-02", created_at: "2027-01-02T10:00:00Z", seq_no: null, journal_status: "draft", outcome: "Gydoma", meds: [] },
+      { id: "d_del", farm_id: "f1", date: "2026-12-15", created_at: "2026-12-15T10:00:00Z", seq_no: null, journal_status: "draft", outcome: "Gydoma", meds: [{ batchId: "b1", qty: 12 }] }
+    ]
+  };
+  const mDb = {
+    batches: {
+      b1: { id: "b1", qty_left: 73, openedVials: [{ id: "v1", capacity: 50, qty_left: 38, status: "open" }] }
+    },
+    movements: [
+      { id: "m1", type: "nurašymas", batch: "b1", qty: -10, treatment_id: "d_late", seq_no: null },
+      { id: "m2", type: "nurašymas", batch: "b1", qty: -5, treatment_id: "d_early", seq_no: null },
+      { id: "m3", type: "nurašymas", batch: "b1", qty: -12, treatment_id: "d_del", seq_no: null, vialAllocations: [{ type: "new", vialId: "v1", take: 12 }] }
+    ]
+  };
+  const nDb = {
+    pending: [{ id: "p1", treatment_id: "d_early", seq_no: null }, { id: "p2", treatment_id: "d_del", seq_no: null }],
+    withdrawals: [{ id: "p1", treatment_id: "d_early", seq_no: null }, { id: "p2", treatment_id: "d_del", seq_no: null }]
+  };
+
+  assert.equal(s1.isTreatmentDraft(tDb.treatments[0]), false);
+  assert.equal(s1.isTreatmentDraft(tDb.treatments[1]), true);
+
+  // Deleting finalized record is blocked
+  assert.equal(s1.removeDraftTreatmentData(tDb, mDb, nDb, "fin1").ok, false);
+
+  // Deleting draft reverses stock, removes opened new vial, clears movement & pending narcotic
+  const delRes = s1.removeDraftTreatmentData(tDb, mDb, nDb, "d_del");
+  assert.equal(delRes.ok, true);
+  assert.equal(mDb.batches.b1.qty_left, 85);
+  assert.equal(mDb.batches.b1.openedVials.length, 0);
+  assert.equal(mDb.movements.some(m => m.treatment_id === "d_del"), false);
+  assert.equal(nDb.pending.some(p => p.treatment_id === "d_del"), false);
+  assert.equal(tDb.treatments.some(t => t.id === "d_del"), false);
+
+  // Finalize drafts up to 2026-12-31: d_early (Dec 10) gets Nr. 6, d_late (Dec 20) gets Nr. 7, d_jan stays draft!
+  const finRes = s1.finalizeTreatmentDraftsData(tDb, mDb, nDb, { upToDate: "2026-12-31", farmId: "f1" });
+  assert.equal(finRes.ok, true);
+  assert.equal(finRes.count, 2);
+  const earlyRec = tDb.treatments.find(t => t.id === "d_early");
+  const lateRec = tDb.treatments.find(t => t.id === "d_late");
+  const janRec = tDb.treatments.find(t => t.id === "d_jan");
+  assert.equal(earlyRec.seq_no, 6);
+  assert.equal(earlyRec.journal_status, "finalized");
+  assert.equal(lateRec.seq_no, 7);
+  assert.equal(janRec.journal_status, "draft");
+  assert.equal(janRec.seq_no, null);
+  assert.equal(mDb.movements.find(m => m.treatment_id === "d_early").seq_no, 6);
+  assert.equal(nDb.pending.find(p => p.treatment_id === "d_early").seq_no, 6);
+}
+
+// 8. vetas3.html Stage 1 UI wiring
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="t-active-card"'));
   assert.ok(html.includes('id="t-active-table"'));
   assert.ok(html.includes('id="t-continue-banner"'));
+  assert.ok(html.includes('id="t-drafts-card"'));
+  assert.ok(html.includes('id="t-draft-edit-banner"'));
   assert.ok(html.includes('<select id="t-outcome">'));
-  assert.ok(html.includes('js/animals.js?v=20261229-cancel1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-warn1'));
+  assert.ok(html.includes('js/animals.js?v=20261229-drafts1'));
+  assert.ok(html.includes('js/treatments.js?v=20261229-drafts1'));
 }
 
 console.log("OK treatment-stage1");

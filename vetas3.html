@@ -580,7 +580,11 @@
         <div id="t-continue-banner-text" style="font-size:.86rem;"></div>
         <button type="button" class="sec" id="t-continue-cancel" style="padding:3px 9px;font-size:.8rem;">Atšaukti tęsinį</button>
       </div>
-      <p class="mut" style="margin-top:0">Įrašas atsiras ūkio gydymų žurnale (ir tavo bendrame veterinaro žurnale, jei naudojai savo vaistus). Įprasti vaistai nurašomi patvirtinus gydymą; narkotiniai vaistai rezervuojami ir atskirai patvirtinami skirtuke „Narkotiniai“.</p>
+      <div id="t-draft-edit-banner" class="hidden" style="margin-bottom:10px;padding:8px 10px;border:1px solid #3b82f6;border-radius:6px;background:#eff6ff;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div id="t-draft-edit-banner-text" style="font-size:.86rem;font-weight:600;color:#1e40af;"></div>
+        <button type="button" class="sec" id="t-draft-edit-cancel" style="padding:3px 9px;font-size:.8rem;">Atšaukti taisymą</button>
+      </div>
+      <p class="mut" style="margin-top:0">Įrašas išsaugomas kaip juodraštis (vaistai nurašomi ir išlaukos skaičiuojamos iškart, o oficialus VMVT eilės numeris suteikiamas tik patvirtinus žurnalui). Narkotiniai vaistai rezervuojami ir atskirai patvirtinami skirtuke „Narkotiniai“.</p>
       <div class="kv">
         <label><span>1. Ūkis / Laikytojas *</span><select id="t-farm"></select></label>
         <label><span>2. Gydymo data *</span><input type="date" id="t-date"></label>
@@ -719,6 +723,21 @@
         <button type="button" id="t-commit">Patvirtinti gydymą ir nurašyti</button>
         <button type="button" class="sec" id="t-cancel">Atšaukti</button>
       </div>
+    </section>
+
+    <section class="card" id="t-drafts-card">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <h2 style="margin:0;">Gydymų juodraščiai (be VMVT numerio) <span class="mut" id="t-drafts-count"></span></h2>
+        <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;">
+          <label class="mut" style="margin:0;font-size:.84rem;">Patvirtinti iki datos: <input type="date" id="t-drafts-upto" style="width:auto;padding:4px 6px;"></label>
+          <button type="button" id="t-drafts-finalize-upto">Patvirtinti žurnalui iki datos</button>
+          <button type="button" class="sec" id="t-drafts-finalize-sel">Patvirtinti pažymėtus</button>
+        </div>
+      </div>
+      <p class="mut" style="margin-top:0;font-size:.85rem;">Čia laikomi suvesti gydymai, kol dar nesuteikti oficialūs VMVT eilės numeriai. Išlaukos ir sandėlio likučiai jau veikia; juodraštį galima laisvai pataisyti arba ištrinti (vaistai grįš į sandėlį be pėdsako). Patvirtinus žurnalui, įrašai chronologiškai sunumeruojami pagal datą ir perkeliami į oficialų žurnalą.</p>
+      <div id="t-drafts-msg"></div>
+      <div class="tw" style="max-height:360px"><table id="t-drafts-table"></table></div>
+      <p class="mut" id="t-drafts-empty">Nepatvirtintų gydymų juodraščių šiuo metu nėra.</p>
     </section>
 
     <section class="card">
@@ -1027,7 +1046,7 @@
 <div id="print-sheet"></div>
 
 <script src="js/app-core.js?v=20261229-narcsep1"></script>
-<script src="js/animals.js?v=20261229-cancel1"></script>
+<script src="js/animals.js?v=20261229-drafts1"></script>
 <script src="js/paraiskos.js?v=20261227-autofill1"></script>
 <script src="js/invoices.js?v=20261228-supplies1"></script>
 <script src="js/preparation-documents.js"></script>
@@ -1037,18 +1056,18 @@
 <script src="js/upd-api-documents.js?v=20261228-islaukos7"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
-<script src="js/medicine-ledgers.js?v=20261229-narcsep1"></script>
+<script src="js/medicine-ledgers.js?v=20261229-drafts1"></script>
 <script src="js/biocide-assist.js?v=20261229-bio12"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
 <script src="js/diagnoses-udder.js?v=20261228-stage3-2"></script>
-<script src="js/treatments.js?v=20261229-warn1"></script>
+<script src="js/treatments.js?v=20261229-drafts1"></script>
 <script src="js/settings-backup.js?v=20261228-clean2"></script>
-<script src="js/narcotics.js?v=20261229-cancel1"></script>
+<script src="js/narcotics.js?v=20261229-drafts1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
-<script src="js/monthly-archive.js?v=20261228-pdfname1"></script>
+<script src="js/monthly-archive.js?v=20261229-drafts1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase.js?v=20261226reset1"></script>
 <script src="js/r2-storage-checks.js"></script>

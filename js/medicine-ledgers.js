@@ -2052,7 +2052,7 @@ function bioRows(db, product, from, to){
       const doc=`Sąskaita ${((m.invoice||{}).number)||"–"}${((m.invoice||{}).date)?", "+m.invoice.date:""}${((m.invoice||{}).supplier)?" ("+m.invoice.supplier+")":""}`;
       rows.push({type:"užpajamavimas",date,at:m.at||"",cells:[date,doc,fmtQ(m.qty)+" "+(m.unit||""),m.manufacture_date||batch.manufacture_date||"–",m.expiry||batch.expiry||"–",m.serial||batch.serial||"–","","","","","",""]});
     }else if(m.type==="nurašymas"){
-      const treatmentInfo=m.seq_no?`Panaudota pagal gydymo įrašą Nr. ${m.seq_no}${m.animal_num?" (gyvulys "+m.animal_num+")":""}`:"";
+      const treatmentInfo=m.seq_no?`Panaudota pagal gydymo įrašą Nr. ${m.seq_no}${m.animal_num?" (gyvulys "+m.animal_num+")":""}`:(m.treatment_id?`Panaudota gydymo juodraštyje${m.animal_num?" (gyvulys "+m.animal_num+")":""}`:"");
       const user=m.bio_user||m.vet||localStorage.getItem(VETSTORE)||"";
       rows.push({type:"nurašymas",date,at:m.at||"",needsContext:!m.bio_purpose,cells:["","","","","","",date,m.bio_purpose||treatmentInfo,m.bio_scope||"",fmtQ(Math.abs(num(m.qty)))+" "+(m.unit||""),fmtQ(balance)+" "+(m.unit||""),user+(user?" / ":"")+"________________"]});
     }else if(m.type==="nuostolis"){

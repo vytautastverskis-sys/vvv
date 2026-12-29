@@ -258,6 +258,14 @@
     if (!archivedBy) throw new Error("Nurodyk atsakingo gydytojo vardą ir pavardę.");
 
     const resolvedDbs = dbs ? { ...dbs, mDb } : { ...getDbs(), mDb };
+    if (["animals_treat", "medicines", "narcotics"].includes(journalId)) {
+      const unfinalized = (resolvedDbs.tDb?.treatments || []).filter(t =>
+        t && t.journal_status === "draft" && String(t.date || "").slice(0, 7) <= ym
+      );
+      if (unfinalized.length) {
+        throw new Error(`Negalima užfiksuoti ${ym} mėnesio ataskaitos: dar yra ${unfinalized.length} nepatvirtintų gydymų juodraščių iki ${ym} mėn. pabaigos. Pirmiausia patvirtink juos skirtuke „Gydymai“.`);
+      }
+    }
     const digest = computeMonthJournalDigest(ym, journalId, resolvedDbs);
     const nowIso = data.archived_at || new Date().toISOString();
     const retentionUntil = computeRetentionUntil(ym, j.retentionYears);

@@ -1032,3 +1032,14 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `vetas3.html` (`?v=20261229-warn1`) ir 6 testų versijų patikros.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
 
+## 2026-12-29 – Gydymų juodraščiai (be VMVT numerio iki patvirtinimo žurnalui), švarus taisymas/trynimas ir chronologinis numeravimas (šaka work/gydymu-juodrasciai-ir-patvirtinimas-20261229, bazė main 0d6441a)
+- Pakeista:
+  - `js/treatments.js`, `vetas3.html`:
+    - Nauji gydymo įrašai dabar išsaugomi kaip **juodraščiai** (`journal_status: "draft"`, `seq_no: null`). Vaistai nurašomi, aktyvios išlaukos, aktyvūs gydymai, gyvulio kortelė ir recidyvai veikia iškart, bet įrašas nepatenka į oficialų sunumeruotą VMVT Gydymų žurnalą (`getFilteredTreatments` / PDF) iki galutinio patvirtinimo.
+    - Pridėta kortelė **„Gydymų juodraščiai (be VMVT numerio)“** (`#t-drafts-card`) su mygtukais **„Patvirtinti žurnalui iki datos“** (chronologiškai surikiuoja juodraščius pagal gydymo datą, kiekvienam ūkiui/metams iš eilės suteikia oficialius VMVT eilės numerius ir atnaujina `seq_no` vaistų judėjimuose bei narkotinių įrašuose), **„Patvirtinti pažymėtus“**, **„Taisyti“** (įkelia juodraštį atgal į formą su `#t-draft-edit-banner` ir išsaugojant atomiškai perskaičiuoja vaistų likučius) ir **„Ištrinti“** (visiškai pašalina juodraštį be pėdsako iš visų sąrašų ir ataskaitų, grąžindamas vaistus bei praimtus flakonus į sandėlį).
+    - Esami seni įrašai su numeriais lieka nepaliesti (laikomi patvirtintais).
+  - `js/narcotics.js`, `js/animals.js`, `js/medicine-ledgers.js`: kol gydymas yra juodraštis, vietoj `Nr. ?` rodoma `Juodraštis` / `Juodr.`, o patvirtinus žurnalui automatiškai atsiranda oficialus `Nr. X`.
+  - `js/monthly-archive.js`: bandant užfiksuoti mėnesio PDF archyvą (`animals_treat`, `medicines`, `narcotics`), sistema neleidžia užrakinti mėnesio, kol dar yra nepatvirtintų gydymų juodraščių iki to mėnesio pabaigos.
+  - `tests/treatment-stage1.test.cjs` ir versijų žymekliai (`?v=20261229-drafts1`): pridėti vienetiniai testai juodraščio trynimui su flakonų/likučių grąžinimu ir chronologiniam numeravimui iki datos.
+- Testai: `node --check js/*.js` OK; mėnesio archyvo juodraščių apsauga OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
