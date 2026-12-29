@@ -1064,3 +1064,15 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `tests/biocide-assist.test.cjs`: pridėti `normalizeScenarioDefaults`, kaitaliojamo grafiko (`every2_odd` + `every2_even`) generavimo, nurašymo ir nepakankamo likučio blokavimo vienetiniai testai.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
 
+## 2026-12-29 – Atjungiamas balso įvedimo modulis (offline + Gemini/Claude), 🎤 balso žyma ir filtras juodraščiuose (šaka work/balso-ivedimo-modulis-20261229, bazė main 821311a)
+- Pakeista:
+  - `js/voice-input.js` (naujas atskiras modulis):
+    - Nustatymuose (`#voice-settings-card`) įjungiamas/išjungiamas jungikliu (`vet_voice_enabled_v1`, numatytasis `false`) — kol išjungtas, jokių mygtukų ekrane nėra ir mikrofonas nejungiamas; sustabdžius įrašą garso resursai iškart atlaisvinami.
+    - Pasirenkamas variklis (`vet_voice_engine_v1`): `auto` (Gemini/Claude su ryšiu, vietinis be ryšio), `gemini` (garso įrašymas su naršyklės triukšmo slopinimu + tekstas), `claude` (tekstas + diktavimas) arba `offline` (100 % vietinis lietuviškas skaidytojas be interneto ir be DI raktų).
+    - `parseTreatmentVoiceOffline()` be interneto atpažįsta gyvulio numerį iš aktyvaus ūkio sąrašo, diagnozę, tešmens ketvirčius (`KP`/`DP`/`KU`/`DU`/`visi 4`), temperatūrą, vaistą iš sandėlio partijų, dozę, kursą ir naudojimo būdą.
+  - `js/treatments.js`, `vetas3.html` (`?v=20261229-voice1`):
+    - Pridėta `#t-voice-panel` juosta gydymo formos viršuje ir atskirta sąsaja `window.vetTreatmentVoiceApply(parsed, transcript)` — balsas tik užpildo formą ir iškart tikrina sandėlio likučius, niekada pats nenurašo vaistų.
+    - Balso įvedimu sukurti juodraščiai bendrame juodraščių sąraše pažymimi žyma **🎤 Balsu** (`input_source: "voice"`, su originaliu tekstu užvedus), pridėtas filtras **`Visi juodraščiai` / `🎤 Tik suvesti balsu`** (`#t-drafts-voice-filter`), o pataisius ir išsaugojus juodraštį žyma automatiškai nuimama (lieka įprastas juodraštis).
+  - `tests/voice-input.test.cjs` (naujas testas) ir versijų patikros: patikrintas vietinis lietuviškas skaidymas, DI užklausos formavimas ir HTML jungtys.
+- Testai: `node --check js/*.js` OK; **52/52** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+

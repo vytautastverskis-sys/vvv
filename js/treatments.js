@@ -7,6 +7,8 @@ let tDraft = null;
 let tSelectedAnimals = [];
 let tCommitBusy = false;
 let tEditingDraftId = null;
+let tVoiceSourced = false;
+let tVoiceTranscript = "";
 
 $("t-date").value = todayStr();
 $("t-dose-time").value = currentLocalTimeValue();
@@ -1247,6 +1249,7 @@ $("t-to-review").onclick = () => {
     seq_no: null,
     journal_status: "draft",
     ...(tEditingDraftId ? { editingDraftId: tEditingDraftId } : {}),
+    ...(!tEditingDraftId && tVoiceSourced ? { input_source: "voice", ...(tVoiceTranscript ? { voice_transcript: tVoiceTranscript } : {}) } : {}),
     farm_id: farmId,
     holder_info: `${farm.holder}${farm.holding ? ", valda " + farm.holding : ""}${farm.herd_address ? ", " + farm.herd_address : ""}`,
     date,
@@ -1623,6 +1626,9 @@ function commitTreatmentDraft(commitMode = "draft"){
     tContinueParentId = null;
     tContinueTargetAnimalNum = null;
     tEditingDraftId = null;
+    tVoiceSourced = false;
+    tVoiceTranscript = "";
+    if($("t-voice-text")) $("t-voice-text").value = "";
     tOutcomeManualOverride = false;
     tUdderQuartersByAnimal = {};
     tDiagGroupOverride = "";
@@ -3323,10 +3329,12 @@ function renderTreatmentDrafts(){
   const farmsMap = loadA().farms || {};
   const viewMode = $("tview-mode")?.value || "farm";
   const fId = viewMode === "farm" ? ($("tview-farm")?.value || "") : "";
+  const voiceFilter = $("t-drafts-voice-filter")?.value || "all";
   const drafts = (tDb.treatments || [])
     .filter(t => {
       if(!isTreatmentDraft(t)) return false;
       if(fId && t.farm_id !== fId) return false;
+      if(voiceFilter === "voice" && t.input_source !== "voice") return false;
       return true;
     })
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.created_at || "").localeCompare(String(b.created_at || "")));
@@ -3372,8 +3380,15 @@ function renderTreatmentDrafts(){
     tdChk.appendChild(chk);
     tr.appendChild(tdChk);
 
-    const tdDate = el("td", t.date || "");
+    const tdDate = el("td");
     tdDate.style.whiteSpace = "nowrap";
+    tdDate.appendChild(document.createTextNode(t.date || ""));
+    if(t.input_source === "voice"){
+      const vb = el("div", "🎤 Balsu");
+      vb.style.cssText = "display:inline-block;margin-left:5px;padding:0 5px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:.72rem;font-weight:600;";
+      if(t.voice_transcript) vb.title = `Padiktuota: ${t.voice_transcript}`;
+      tdDate.appendChild(vb);
+    }
     tr.appendChild(tdDate);
 
     const farmName = (t.farm_id && farmsMap[t.farm_id]?.shortName) ? norm(farmsMap[t.farm_id].shortName) : (t.holder_info || "–");
@@ -3613,6 +3628,97 @@ if($("t-continue-cancel")) $("t-continue-cancel").onclick = cancelTreatmentConti
 if($("t-draft-edit-cancel")) $("t-draft-edit-cancel").onclick = cancelEditDraftTreatment;
 if($("t-drafts-finalize-upto")) $("t-drafts-finalize-upto").onclick = () => finalizeTreatmentDraftsUI("upto");
 if($("t-drafts-finalize-sel")) $("t-drafts-finalize-sel").onclick = () => finalizeTreatmentDraftsUI("selected");
+if($("t-drafts-voice-filter")) $("t-drafts-voice-filter").onchange = renderTreatmentDrafts;
+
+window.vetTreatmentVoiceApply = function vetTreatmentVoiceApply(parsed, transcript){
+  if(!parsed || typeof parsed !== "object") return "Nieko neatpažinta.";
+  const filled = [];
+  const farmId = $("t-farm")?.value || "";
+  const aDb = loadA();
+
+  if(parsed.animal_num){
+    const rawNum = norm(parsed.animal_num);
+    const farmAnimals = Object.values(aDb.animals || {}).filter(a => a && (!farmId || a.farm_id === farmId));
+    const exact = farmAnimals.find(a => String(a.number || "").toUpperCase() === rawNum.toUpperCase())
+      || farmAnimals.find(a => String(a.number || "").replace(/\D/g, "").endsWith(rawNum.replace(/\D/g, "")));
+    if(exact){
+      const key = `${exact.farm_id}::${exact.number}`;
+      tSelectedAnimals = [key];
+      if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
+      if(typeof syncSelectedAnimalsToFields === "function") syncSelectedAnimalsToFields();
+      else if($("t-animal-num")) $("t-animal-num").value = exact.number;
+      filled.push(`gyvulys ${typeof shortAnimalNumber === "function" ? shortAnimalNumber(exact.number) : exact.number}`);
+    } else if($("t-animal-num")){
+      $("t-animal-num").value = rawNum;
+      filled.push(`gyvulys ${rawNum}`);
+    }
+  }
+
+  if(parsed.temperature !== null && parsed.temperature !== undefined && $("t-temp")){
+    $("t-temp").value = String(parsed.temperature).replace(".", ",");
+    $("t-temp").dispatchEvent(new Event("input"));
+    filled.push(`t° ${parsed.temperature} °C`);
+  }
+
+  if(parsed.diag && $("t-diag")){
+    $("t-diag").value = norm(parsed.diag);
+    $("t-diag").dispatchEvent(new Event("input"));
+    filled.push(`diagnozė „${norm(parsed.diag)}“`);
+  }
+
+  const duApi = window.vetDiagnosesUdder;
+  if(Array.isArray(parsed.udder_quarters) && parsed.udder_quarters.length && duApi){
+    const qs = duApi.normalizeUdderQuarters(parsed.udder_quarters);
+    if(qs.length){
+      const k = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
+      tUdderQuartersByAnimal[k] = qs;
+      if(typeof renderUdderSelectorUI === "function") renderUdderSelectorUI();
+      filled.push(`ketvirčiai ${qs.join(", ")}`);
+    }
+  }
+
+  if(parsed.notes && $("t-state")){
+    const cur = norm($("t-state").value);
+    $("t-state").value = cur ? `${cur}; ${norm(parsed.notes)}` : norm(parsed.notes);
+  }
+
+  if(Array.isArray(parsed.meds) && parsed.meds.length){
+    const avail = availableBatchesForFarm(farmId);
+    const addedNames = [];
+    const newRows = [];
+    for(const m of parsed.meds){
+      let b = m.batchId ? avail.find(x => x.id === m.batchId) : null;
+      if(!b && m.name){
+        const needle = norm(m.name).toLowerCase();
+        b = avail.find(x => String(x.name || "").toLowerCase().includes(needle) || needle.includes(String(x.name || "").toLowerCase().split(" ")[0]));
+      }
+      if(!b) continue;
+      newRows.push({
+        batchId: b.id,
+        qty: m.qty !== null && m.qty !== undefined ? String(m.qty) : "",
+        dose: m.dosePerTime ? `${m.dosePerTime} ${b.unit || ""}`.trim() : "",
+        route: norm(m.route || ""),
+        course: "",
+        courseDays: m.courseDays ? String(m.courseDays) : "",
+        courseMode: m.courseMode === "doses" ? "doses" : "days",
+        intervalHours: m.intervalHours ? String(m.intervalHours) : "",
+        vialChoice: "auto",
+        vialOpenedAt: "",
+        handoverToKeeper: false
+      });
+      addedNames.push(`${b.name}${m.qty ? " " + m.qty + " " + (b.unit || "") : ""}`);
+    }
+    if(newRows.length){
+      tMedRows = newRows;
+      renderTreatMedRows();
+      filled.push(`vaistai: ${addedNames.join(", ")}`);
+    }
+  }
+
+  tVoiceSourced = true;
+  tVoiceTranscript = norm(transcript || parsed.transcript || "");
+  return filled.length ? `užpildyta: ${filled.join(" • ")}.` : "atpažintas tekstas įkeltas, bet laukus reikės patikslinti ranka.";
+};
 if($("t-outcome")){
   $("t-outcome").addEventListener("change", () => {
     tOutcomeManualOverride = true;

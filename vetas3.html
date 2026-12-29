@@ -633,6 +633,17 @@
         <div id="t-draft-edit-banner-text" style="font-size:.86rem;font-weight:600;color:#1e40af;"></div>
         <button type="button" class="sec" id="t-draft-edit-cancel" style="padding:3px 9px;font-size:.8rem;">Atšaukti taisymą</button>
       </div>
+      <div id="t-voice-panel" class="hidden" style="margin-bottom:10px;padding:8px 10px;border:1px solid #0284c7;border-radius:8px;background:rgba(2,132,199,.06);">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;">
+            <button type="button" id="t-voice-rec-btn">🎤 Diktuoti garsu</button>
+            <button type="button" class="sec" id="t-voice-parse-btn">Išskaidyti tekstą į formą</button>
+          </div>
+          <span id="voice-engine-badge" class="mut" style="font-size:.8rem;font-weight:600;"></span>
+        </div>
+        <textarea id="t-voice-text" rows="2" placeholder="Padiktuok čia (per 🎤 arba telefono klaviatūros mikrofoną, veikia ir be interneto), pvz.: Karvė 4521, mastitas kairys užpakalinis, 39,8, Synulox 1 švirkštas 3 kartus kas 12 val. į tešmenį" style="width:100%;box-sizing:border-box;font-size:.88rem;"></textarea>
+        <div id="t-voice-status" style="margin-top:4px;"></div>
+      </div>
       <p class="mut" style="margin-top:0">Įrašas išsaugomas kaip juodraštis (vaistai nurašomi ir išlaukos skaičiuojamos iškart, o oficialus VMVT eilės numeris suteikiamas tik patvirtinus žurnalui). Narkotiniai vaistai rezervuojami ir atskirai patvirtinami skirtuke „Narkotiniai“.</p>
       <div class="kv">
         <label><span>1. Ūkis / Laikytojas *</span><select id="t-farm"></select></label>
@@ -779,6 +790,10 @@
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
         <h2 style="margin:0;">Gydymų juodraščiai (be VMVT numerio) <span class="mut" id="t-drafts-count"></span></h2>
         <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;">
+          <select id="t-drafts-voice-filter" style="width:auto;padding:4px 6px;font-size:.84rem;">
+            <option value="all">Visi juodraščiai</option>
+            <option value="voice">🎤 Tik suvesti balsu</option>
+          </select>
           <label class="mut" style="margin:0;font-size:.84rem;">Patvirtinti iki datos: <input type="date" id="t-drafts-upto" style="width:auto;padding:4px 6px;"></label>
           <button type="button" id="t-drafts-finalize-upto">Patvirtinti žurnalui iki datos</button>
           <button type="button" class="sec" id="t-drafts-finalize-sel">Patvirtinti pažymėtus</button>
@@ -937,6 +952,26 @@
         </div>
       </div>
       <div id="admin-settings-msg" style="margin-top:8px;"></div>
+    </section>
+
+    <section class="card" id="voice-settings-card">
+      <h2 style="margin-top:0;">Balso įvedimo nustatymai (atjungiamas modulis)</h2>
+      <p class="mut" style="margin-top:0">Jei balso įvedimo nenaudoji – palik išjungtą: neužima vietos ekrane ir nejungia mikrofono. Įjungus gydymų formoje atsiras 🎤 diktavimo juosta (veikia ir be interneto su vietiniu skaidytoju, o esant ryšiui – ir su pasirinktu DI modeliu).</p>
+      <div class="row" style="gap:12px;flex-wrap:wrap;align-items:center;">
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:600;cursor:pointer;">
+          <input type="checkbox" id="voice-enable-chk" style="width:auto;">
+          <span>Įjungti balso įvedimą gydymuose</span>
+        </label>
+        <label class="mut" style="margin:0;font-size:.88rem;">Atpažinimo variklis:
+          <select id="voice-engine-sel" style="width:auto;margin-left:4px;">
+            <option value="auto">Automatinis (Gemini / Claude su ryšiu, vietinis be ryšio)</option>
+            <option value="gemini">Gemini DI (garsas + tekstas)</option>
+            <option value="claude">Claude DI (tekstas + diktavimas)</option>
+            <option value="offline">Tik vietinis (100 % be interneto ir be DI raktų)</option>
+          </select>
+        </label>
+      </div>
+      <div id="voice-settings-msg" style="margin-top:6px;"></div>
     </section>
 
     <section class="card">
@@ -1154,7 +1189,8 @@
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
 <script src="js/diagnoses-udder.js?v=20261228-stage3-2"></script>
-<script src="js/treatments.js?v=20261229-modes1"></script>
+<script src="js/treatments.js?v=20261229-voice1"></script>
+<script src="js/voice-input.js?v=20261229-voice1"></script>
 <script src="js/settings-backup.js?v=20261228-clean2"></script>
 <script src="js/narcotics.js?v=20261229-drafts1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
