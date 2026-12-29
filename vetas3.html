@@ -473,7 +473,14 @@
             <input id="bio-pdf" type="file" accept=".pdf,application/pdf" hidden>
             <button type="button" class="sec" id="bio-find-in-reg">Ieškoti NVSC kataloge</button>
             <a id="bio-official-link" target="_blank" rel="noopener noreferrer">Atidaryti NVSC produkto paiešką</a>
-            <button type="button" class="sec" id="bio-pdf-open">Atidaryti išsaugotą PDF</button>
+            <button type="button" class="sec" id="bio-pdf-open">Atidaryti PDF naujame lange</button>
+          </div>
+          <div id="bio-pdf-preview" hidden style="margin:8px 0;border:1px solid var(--line,#cbd5e1);border-radius:8px;overflow:hidden;">
+            <div class="row" style="justify-content:space-between;align-items:center;padding:6px 10px;background:var(--surface-2,rgba(148,163,184,.12));">
+              <strong id="bio-pdf-preview-title" style="font-size:.86rem;">Įkeltas PDF</strong>
+              <button type="button" class="sec" id="bio-pdf-preview-close" style="padding:2px 8px;font-size:.8rem;">Slėpti peržiūrą</button>
+            </div>
+            <iframe id="bio-pdf-frame" title="Biocido PDF peržiūra" style="width:100%;height:420px;border:0;display:block;background:#fff;"></iframe>
           </div>
           <div id="bio-profile-editor"></div>
           <details>
@@ -1020,7 +1027,7 @@
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
 <script src="js/medicine-ledgers.js?v=20261229-bio1"></script>
-<script src="js/biocide-assist.js?v=20261229-bio7"></script>
+<script src="js/biocide-assist.js?v=20261229-bio8"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>

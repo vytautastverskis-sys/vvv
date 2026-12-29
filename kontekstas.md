@@ -963,3 +963,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
     - **„Atidaryti išsaugotą PDF“** (`#bio-pdf-open`) dabar patikimai atidaro PDF naujame naršyklės skirtuke (prisegant `<a>` prie `document.body` prieš `click()`).
     - Atnaujintas `?v=20261229-bio7`.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Tiesioginė PDF peržiūra biocido kortelėje, sustiprintas DI promptas (`per`) ir aiškesnis redaktorius (šaka work/biocidu-pdf-perziura-juodrastyje-20261229, bazė main f4c1547)
+- Pakeista:
+  - `vetas3.html`, `js/biocide-assist.js`:
+    - Įkėlus PDF failą, kortelės viduje iškart parodomas įterptas PDF peržiūros skydelis (`#bio-pdf-preview` su `<iframe>` ir mygtuku „Slėpti peržiūrą“), o mygtukas **„Atidaryti PDF naujame lange“** (`#bio-pdf-open`) dabar veikia tiek nepatvirtintam juodraščio PDF (`draftFile`), tiek jau išsaugotam PDF (`p.pdfKey`).
+    - Sustiprintas DI promptas, kad `direct`/`dilution`/`coverage` režimuose visada užpildytų privalomą `per` (pvz., `50–100 ml / 10 l vandens → per: 10`).
+    - `drawEditor()` dabar rodo lietuviškus skaičiavimo būdų pavadinimus, slepia konkrečiam režimui nereikalingus laukus (pvz. `Išeiga` ir `Apimties vienetas` rodomi tik `coverage` režime), raudonai paryškina trūkstamus privalomus laukus (pvz. `per`) ir padidina teksto laukus (`Leidžiama paskirtis`, `Tiksli PDF ištrauka`).
+    - Atnaujintas `?v=20261229-bio8`.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
