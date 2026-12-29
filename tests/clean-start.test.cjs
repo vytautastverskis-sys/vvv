@@ -90,8 +90,8 @@ const api = loadCleanStart();
   assert.ok(html.includes('js/app-core.js?v=20261229-narcsep1'));
   assert.ok(html.includes('js/monthly-archive.js?v=20261228-pdfname1'));
   assert.ok(html.includes('js/medicine-ledgers.js?v=20261229-narcsep1'));
-  assert.ok(html.includes('js/animals.js?v=20261228-shortnum1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-nobio1'));
+  assert.ok(html.includes('js/animals.js?v=20261229-cancel1'));
+  assert.ok(html.includes('js/treatments.js?v=20261229-cancel1'));
   assert.ok(html.includes('js/settings-backup.js?v=20261228-clean2'));
 }
 

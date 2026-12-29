@@ -150,6 +150,19 @@ const s1 = loadStage1();
   // Continuation of already-closed parent rejected
   const badCont = s1.commitContinuationCheck(tDb, { idempotency_key: "key_new2", parent_treatment_id: "p2" });
   assert.equal(badCont.ok, false);
+
+  // Cancelled-unused narcotic treatment is not active and adds no chain withdrawal
+  const cancelledTr = {
+    id: "c1",
+    outcome: "Atšaukta",
+    milk_withdrawal_until: "2099-01-01T12:00:00",
+    milk_withdrawal_status: "known",
+    meds: [{ narcoticStatus: "cancelled", narcoticActualUse: "unused" }]
+  };
+  assert.equal(s1.isTreatmentActiveStage1(cancelledTr), false);
+  const wCancelled = s1.aggregateChainWithdrawals([cancelledTr]);
+  assert.equal(wCancelled.milk.until, null);
+  assert.equal(wCancelled.milk.status, "none");
 }
 
 // 7. vetas3.html Stage 1 UI wiring
@@ -159,8 +172,8 @@ const s1 = loadStage1();
   assert.ok(html.includes('id="t-active-table"'));
   assert.ok(html.includes('id="t-continue-banner"'));
   assert.ok(html.includes('<select id="t-outcome">'));
-  assert.ok(html.includes('js/animals.js?v=20261228-shortnum1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-nobio1'));
+  assert.ok(html.includes('js/animals.js?v=20261229-cancel1'));
+  assert.ok(html.includes('js/treatments.js?v=20261229-cancel1'));
 }
 
 console.log("OK treatment-stage1");

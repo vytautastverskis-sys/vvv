@@ -255,6 +255,24 @@ const outcomes = ctx.window.vetTreatmentOutcomes;
   assert.equal(res2.countWithMeds, 3);
   assert.equal(res2.perTreatment.get("t3").unknown, true);
   assert.equal(res2.perTreatment.get("t4").selected, 0);
+
+  // Cancelled-unused narcotic med must not count toward cost or active withdrawal
+  const cancelledTr = {
+    id: "t5",
+    animal_num: "LT0001",
+    outcome: "Atšaukta",
+    meds: [{ batchId: "B1", qty: 5, narcoticStatus: "cancelled", narcoticActualUse: "unused", plannedLastDoseAt: "2099-01-01T12:00:00", withdrawalRulesSnapshot: [{ production: "Pienas", duration: 5, unit: "days" }] }]
+  };
+  const res3 = cards.calculateAnimalMedicineSpend([cancelledTr], mDb);
+  assert.equal(res3.total, 0, "atšauktas nesuleistas narkotinis vaistas nesiskaičiuoja į savikainą");
+  assert.equal(cards.isTreatmentWithdrawalFinished(cancelledTr, Date.parse("2026-12-29T12:00:00Z")), true, "atšauktas gydymas neturi aktyvios išlaukos");
+  const legacyCancelled = {
+    id: "t6",
+    animal_num: "LT0001",
+    outcome: "Gydoma",
+    meds: [{ batchId: "B1", qty: 5, narcoticStatus: "cancelled", plannedLastDoseAt: "2099-01-01T12:00:00", withdrawalRulesSnapshot: [{ production: "Pienas", duration: 5, unit: "days" }] }]
+  };
+  assert.equal(cards.isTreatmentWithdrawalFinished(legacyCancelled, Date.parse("2026-12-29T12:00:00Z")), true, "senas atšauktas narkotinis įrašas taip pat neturi išlaukos");
 }
 
 // 8. vetas3.html wiring & cache-busting check
@@ -265,8 +283,8 @@ const outcomes = ctx.window.vetTreatmentOutcomes;
   assert.ok(html.includes('id="animal-card-cost-toggle"'));
   assert.ok(html.includes('id="animal-card-cost-summary"'));
   assert.ok(html.includes('js/app-core.js?v=20261229-narcsep1'));
-  assert.ok(html.includes('js/animals.js?v=20261228-shortnum1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-nobio1'));
+  assert.ok(html.includes('js/animals.js?v=20261229-cancel1'));
+  assert.ok(html.includes('js/treatments.js?v=20261229-cancel1'));
 }
 
 console.log("OK animal-card");

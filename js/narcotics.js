@@ -523,6 +523,18 @@ function renderN(){
             if(!saved){ saved={...current}; nd.withdrawals.push(saved); }
             Object.assign(saved,{status:"cancelled",cancel_reason:why,cancelled_at:now,cancelled_by:actor,returned_to_stock:returned,returned_qty:returned?qty:0,actual_use:usage.value});
             linked.med.narcoticStatus="cancelled"; linked.med.narcoticCancelledAt=now; linked.med.narcoticCancelledBy=actor;
+            linked.med.narcoticActualUse=usage.value; linked.med.narcoticCancelReason=why;
+            if(returned && linked.treatment && Array.isArray(linked.treatment.meds)){
+              const allCancelledUnused = linked.treatment.meds.every(m => m && m.narcoticStatus === "cancelled" && m.narcoticActualUse !== "used");
+              if(allCancelledUnused){
+                linked.treatment.outcome = "Atšaukta";
+                linked.treatment.outcome_date = todayStr();
+                linked.treatment.milk_withdrawal_until = null;
+                linked.treatment.milk_withdrawal_status = "none";
+                linked.treatment.meat_withdrawal_until = null;
+                linked.treatment.meat_withdrawal_status = "none";
+              }
+            }
             try{ persistMany([[STORE_M,md],[STORE_T,td],[STORE_N,nd]]); }
             catch(e){ alert("Nepavyko išsaugoti atšaukimo: "+e.message); return; }
             cancellingWithdrawalId=null; renderM(); renderT(); renderN();

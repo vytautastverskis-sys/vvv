@@ -120,7 +120,10 @@ function treatmentsForAnimal(treatments, animal){
 
 function isTreatmentWithdrawalFinished(t, nowMs = Date.now()){
   if(!t) return false;
-  const meds = Array.isArray(t.meds) ? t.meds : [];
+  if(/^at[šs]aukt/i.test(String(t.outcome || "").trim())) return true;
+  const allMeds = Array.isArray(t.meds) ? t.meds : [];
+  const meds = allMeds.filter(m => !(m && m.narcoticStatus === "cancelled" && m.narcoticActualUse !== "used"));
+  if(allMeds.length > 0 && !meds.length) return true;
   if(!meds.length){
     const dMs = Date.parse((t.date || "") + "T23:59:59");
     return Number.isFinite(dMs) && dMs <= nowMs;
@@ -326,6 +329,7 @@ function calculateAnimalMedicineSpend(history, mDb){
     const pt = { total: 0, unknown: false, selected: 0 };
     for(const m of meds){
       if(!m || (!m.batchId && !m.qty)) continue;
+      if(m.narcoticStatus === "cancelled" && m.narcoticActualUse !== "used") continue;
       pt.selected++;
       const q = Number(m.qty);
       const batch = mDb && mDb.batches ? mDb.batches[m.batchId] : null;

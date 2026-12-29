@@ -65,6 +65,7 @@
   #bio-stock-detail table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:6px}
   #bio-stock-detail th,#bio-stock-detail td{padding:4px 7px;border-bottom:1px solid var(--line,#cbd5e1);text-align:left;vertical-align:top;overflow-wrap:anywhere}
   #bio-stock-detail th{font-weight:700;font-size:.8rem;color:var(--mut,#64748b)}
+  tr.cancelled-row td{text-decoration:line-through;opacity:.72}
 
   #print-sheet{display:none}
   @media print{
@@ -80,6 +81,7 @@
     #print-sheet thead{display:table-header-group}
     #print-sheet tr{break-inside:avoid;page-break-inside:avoid}
     #print-sheet th,#print-sheet td{border:1px solid #333;padding:4px 5px;text-align:left;vertical-align:top;white-space:normal;background:#fff!important;color:#000!important;overflow-wrap:anywhere;word-break:break-word}
+    #print-sheet tr.cancelled-row td{text-decoration:line-through!important;color:#555!important}
     #print-sheet th{background:#efefef!important;font-weight:700}
     #print-sheet td.num,#print-sheet th.num{text-align:right;white-space:nowrap}
     #print-sheet .p-treat-journal table{table-layout:fixed;width:100%;font-size:8.5px;line-height:1.25}

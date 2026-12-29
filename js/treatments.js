@@ -1640,6 +1640,7 @@ function stripAnimalWeightForPrint(doseText){
 function formatTreatmentMeds(meds, options = {}){
   if(!meds || !meds.length) return "–";
   return meds.map(m => {
+    const cancelReason = m.narcoticCancelReason ? `: ${m.narcoticCancelReason}` : "";
     const status = m.narcoticStatus === "pending"
       ? " [narkotinio nurašymas laukia patvirtinimo]"
       : m.narcoticStatus === "editing"
@@ -1647,7 +1648,9 @@ function formatTreatmentMeds(meds, options = {}){
         : m.narcoticStatus === "rejected"
           ? ` [ankstesnėje versijoje atmestas nurašymas: ${m.narcoticStatusReason || "priežastis nenurodyta"}]`
           : m.narcoticStatus === "cancelled"
-            ? " [narkotinio nurašymas atšauktas]"
+            ? (m.narcoticActualUse === "used"
+              ? ` [narkotinio nurašymas atšauktas (vaistas panaudotas)${cancelReason}]`
+              : ` [ATŠAUKTAS — nesuleistas, grąžintas į likutį${cancelReason}]`)
             : "";
     const handoverTag = m.handoverToKeeper ? " [perduota tęstiniam gydymui]" : "";
     const cDays = Number(m.courseDays);
@@ -1692,9 +1695,13 @@ function formatMedicationWithhold(med){
 }
 
 function formatTreatmentWithhold(treatment){
+  if(isCancelledTreatment(treatment)) return "Netaikoma (atšaukta)";
   const parts=[];
   if(norm(treatment.withhold)) parts.push(norm(treatment.withhold));
-  for(const med of treatment.meds||[]) parts.push(formatMedicationWithhold(med));
+  for(const med of treatment.meds||[]){
+    if(isCancelledUnusedMed(med)) continue;
+    parts.push(formatMedicationWithhold(med));
+  }
   return parts.join("; ");
 }
 
@@ -1702,7 +1709,9 @@ function renderActiveWithholds(){
   const now=Date.now(), farms=loadA().farms, entries=[];
   let unknownCount=0;
   for(const treatment of loadT().treatments){
+    if(isCancelledTreatment(treatment)) continue;
     for(const med of treatment.meds||[]){
+      if(isCancelledUnusedMed(med)) continue;
       const rules=Array.isArray(med.withdrawalRulesSnapshot)?med.withdrawalRulesSnapshot:[];
       const details=[formatMedicationWithhold(med)];
       const unknown=!rules.length||rules.some(rule=>!hasKnownWithdrawalDuration(rule))
@@ -1815,6 +1824,8 @@ function renderT(){
   rows.forEach((t, idx) => {
     const tr = trNodes[idx];
     if(!tr) return;
+    const isCancelled = isCancelledTreatment(t);
+    if(isCancelled) tr.classList.add("cancelled-row");
     const tds = tr.children;
     if(tds[2] && t.holder_info) tds[2].title = t.holder_info;
     if(tds[5] && t.animal_num) tds[5].title = t.animal_num;
@@ -1853,7 +1864,9 @@ function renderT(){
       }
     }
     const outTd = tds[12];
-    if(outTd && typeof setTreatmentOutcomeById === "function"){
+    if(outTd && isCancelled){
+      if(!/^at[šs]aukt/i.test(norm(t.outcome || ""))) outTd.textContent = "Atšaukta";
+    } else if(outTd && typeof setTreatmentOutcomeById === "function"){
       const cur = norm(t.outcome);
       const isOpen = typeof isTreatmentOutcomeOpen === "function"
         ? isTreatmentOutcomeOpen(t)
@@ -1930,11 +1943,13 @@ $("tprint").onclick = () => {
 
   const duPrint = window.vetDiagnosesUdder;
   for(const t of rows){
+    const isCancelled = isCancelledTreatment(t);
     const pQs = duPrint ? duPrint.normalizeUdderQuarters(t.udder_quarters || duPrint.parseUdderQuartersFromDiagnosis(t.diag)) : [];
     const diagHtml = (duPrint && pQs.length)
       ? `${esc(duPrint.stripUdderQuartersFromDiagnosis(t.diag) || t.diag || "")}${duPrint.createUdderMiniSvgHtml(pQs, 18)}`
       : esc(t.diag || "");
-    html += `<tr>
+    const outcomeText = isCancelled && !/^at[šs]aukt/i.test(norm(t.outcome || "")) ? "Atšaukta" : (t.outcome || "");
+    html += `<tr${isCancelled ? ' class="cancelled-row"' : ""}>
       <td>${esc(t.seq_no || "")}</td>
       <td>${esc(t.date || "")}</td>
       <td>${esc(t.holder_info || "")}</td>
@@ -1947,7 +1962,7 @@ $("tprint").onclick = () => {
       <td>${diagHtml}</td>
       <td>${esc(formatTreatmentMeds(t.meds, { omitWeight: true }))}</td>
       <td>${esc(formatTreatmentWithhold(t))}</td>
-      <td>${esc(t.outcome || "")}</td>
+      <td>${esc(outcomeText)}</td>
       <td>${esc(t.vet || "")}</td>
     </tr>`;
   }
@@ -2527,13 +2542,24 @@ function computeTreatmentWithdrawalSummary(meds, fallbackFirstDoseAt = ""){
   };
 }
 
+function isCancelledUnusedMed(m){
+  return Boolean(m && m.narcoticStatus === "cancelled" && m.narcoticActualUse !== "used");
+}
+
+function isCancelledTreatment(t){
+  if(!t) return false;
+  if(/^at[šs]aukt/i.test(norm(t.outcome || ""))) return true;
+  const meds = Array.isArray(t.meds) ? t.meds : [];
+  return meds.length > 0 && meds.every(isCancelledUnusedMed);
+}
+
 function aggregateChainWithdrawals(treatments){
   const list = Array.isArray(treatments) ? treatments : [];
   let milkUntil = null, milkMs = NaN, milkUnknown = false, milkProhibited = false, milkKnown = false;
   let meatUntil = null, meatMs = NaN, meatUnknown = false, meatProhibited = false, meatKnown = false;
 
   for(const t of list){
-    if(!t) continue;
+    if(!t || isCancelledTreatment(t)) continue;
     const hasSaved = Boolean(t.milk_withdrawal_status || t.meat_withdrawal_status);
     const w = hasSaved
       ? {
@@ -2621,7 +2647,7 @@ function suggestInitialOutcome({ diag = "", medTexts = [], hasAntimicrobial = fa
 }
 
 function isTreatmentActiveStage1(t){
-  if(!t) return false;
+  if(!t || isCancelledTreatment(t)) return false;
   const o = norm(t.outcome || "").toLowerCase();
   if(!o) return true; // seni įrašai be baigties
   if(/^gydymas\s+t[ęe]siam/.test(o)) return false;
