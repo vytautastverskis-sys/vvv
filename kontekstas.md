@@ -1096,4 +1096,14 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
 - Liko: gyvas bandymas POCO X6 Pro telefone su mikrofonu (offline ir online).
 
+## 2026-12-29 – Balso vedlio tempo, trumpų frazių ir stabilaus mikrofono pataisa (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-balso-tempo-pataisa`, bazė `main` `a3ec4ce`)
+- Pakeista: `js/voice-treatment.js`, `vetas3.html` (`#t-vguide-auto`, `?v=20261229-guide2`), `tests/voice-treatment.test.cjs`.
+- Įgyvendinta pagal gyvo bandymo telefone pastabas:
+  - Automatinis peršokimas pagal nutylėjimą išjungtas (`autoAdvance = false`, yra pasirenkama varnelė „Auto-toliau“): vedlys lieka laukelyje ir pauzėse papildo tekstą iki komandos `toliau` / `atgal` (palaikoma ir vienu įkvėpimu, pvz., `mastitas toliau`).
+  - Visi 26 laukų raginimai sutrumpinti iki 1–3 žodžių be pavyzdžių (`Ūkis.`, `Diagnozė.`, `Temperatūra: 39,8 °C.`).
+  - Perjungta į nepertraukiamą klausymą (`continuous = true`) su `no-speech` toleravimu, Android dubliavimo apsauga, lėtesniu atstatymu ir TTS saugiklio laikmačiu (`speakWatchdog`), kad mikrofonas nebebūtų nuolat atjunginėjamas.
+- Testai: `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
+- Liko: pakartotinis gyvas bandymas POCO X6 Pro telefone ir Vyto patikslinti pavieniai laukelių tekstai, jei norės juos dar pakoreguoti.
+
+
 
