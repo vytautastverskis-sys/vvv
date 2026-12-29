@@ -705,4 +705,9 @@ Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to ats
 - Visi 26 raginimai sutrumpinti iki 1–3 žodžių be pavyzdžių; įjungtas nepertraukiamas klausymasis (continuous = true) su no-speech toleravimu ir Android TTS saugikliu, kad mikrofonas nebebūtų nuolat atjunginėjamas.
 - Testai: JS sintaksė OK, 54/54 ne-naršyklės Node testai PASS.
 
+2026-12-29 – gydymų juodraščių patvirtinimo saugiklis „tikrai taip“ (bandomoji šaka draft-confirm-tikrai-taip, dar nesujungta į main)
+- Paspaudus „Patvirtinti žurnalui iki datos“ arba „Patvirtinti pažymėtus“, atsidaro patvirtinimo laukelis, kuriame prieš suteikiant VMVT numerius reikia įrašyti „tikrai taip“ ir paspausti „Patvirtinti galutinai“.
+- Testai: JS sintaksė OK, tests/treatment-stage1.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
+
+
 

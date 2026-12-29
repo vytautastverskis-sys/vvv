@@ -417,4 +417,13 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
   - **Stabilus mikrofonas Android Chrome naršyklėje:** įjungtas nepertraukiamas klausymasis (`continuous = true`), tylos klaida `no-speech` nebestabdo mikrofono, pridėta apsauga nuo dubliuotų Android frazių, lėtesnis atstatymo laikas po staigių Android pertraukimų ir TTS saugiklio laikmatis (`speakWatchdog`), kad po įgarsinimo mikrofonas niekada neužstrigtų.
 - **Testai:** `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS.
 
+### 2026-12-29 — Gydymų juodraščių patvirtinimo saugiklis („tikrai taip“) (bandomoji šaka `draft-confirm-tikrai-taip`, dar nesujungta į `main`)
+- **Pakeista (`js/treatments.js`, `vetas3.html?v=20261229-draftconfirm1`, `tests/treatment-stage1.test.cjs`):**
+  - Paspaudus **„Patvirtinti žurnalui iki datos“** arba **„Patvirtinti pažymėtus“**, vietoj paprasto naršyklės `confirm()` lango atsidaro aiški patvirtinimo juosta (`#t-drafts-confirm-box`).
+  - Galutinio patvirtinimo mygtukas **„Patvirtinti galutinai“** (`#t-drafts-confirm-ok`) lieka išjungtas, o VMVT eilės numeracija nesuteikiama, kol ranka tiksliai neįrašoma frazė **`tikrai taip`** (`isDraftConfirmPhraseValid`, neskiria didžiųjų/mažųjų raidžių ir papildomų tarpų).
+  - Pataisius ar ištrynus juodraštį, pakeitus balsu suvestų įrašų filtrą arba paspaudus **Atšaukti**, patvirtinimo juosta automatiškai uždaroma.
+- **Teisės aktai:** šiame techniniame apsaugos etape teisės aktų redakcijos nekeistos; chronologinės VMVT numeracijos ir mėnesio archyvo taisyklės išlaikytos.
+- **Testai:** `node --check js/*.js` OK; `tests/treatment-stage1.test.cjs` (įsk. `isDraftConfirmPhraseValid` ir pilną `#t-drafts-confirm-box` eigą) PASS; **54/54** ne-naršyklės Node testai PASS.
+
+
 

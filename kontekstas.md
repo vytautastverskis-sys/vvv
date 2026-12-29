@@ -1105,5 +1105,12 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
 - Liko: pakartotinis gyvas bandymas POCO X6 Pro telefone ir Vyto patikslinti pavieniai laukelių tekstai, jei norės juos dar pakoreguoti.
 
+## 2026-12-29 – Gydymų juodraščių patvirtinimo saugiklis („tikrai taip“) (bandomoji šaka `draft-confirm-tikrai-taip`, bazė `main` `16a1129`, dar nesujungta į `main`)
+- Pakeista: `js/treatments.js` (`isDraftConfirmPhraseValid`, `closeDraftFinalizeConfirm`, `executePendingDraftFinalize`, atnaujinta `finalizeTreatmentDraftsUI`), `vetas3.html` (`#t-drafts-confirm-box`, `?v=20261229-draftconfirm1`), `tests/treatment-stage1.test.cjs` ir 5 testų `treatments.js` versijos žymos.
+- Įgyvendinta: paspaudus „Patvirtinti žurnalui iki datos“ arba „Patvirtinti pažymėtus“, atsidaro patvirtinimo juosta `#t-drafts-confirm-box`, reikalaujanti tiksliai įrašyti frazę **`tikrai taip`** prieš suteikiant VMVT numerius ir užrakinant įrašus žurnale; redaguojant/trinant juodraštį ar keičiant filtrą juosta uždaroma.
+- Testai: `node --check js/*.js` OK; `tests/treatment-stage1.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
+- Liko: Vyto patvirtinimas sujungti į `main` (su `backup-main-...` kopija) ir gyvas bandymas naršyklėje.
+
+
 
 
