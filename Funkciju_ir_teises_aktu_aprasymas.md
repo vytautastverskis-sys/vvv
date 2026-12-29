@@ -442,6 +442,17 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
 - **Teisės aktai:** šiame techniniame patogumo etape teisės aktų redakcijos nekeistos; gydymo apskaitos, oficialios pilnos numeracijos ir vaistų nurašymo saugikliai išlaikyti.
 - **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
 
+### 2026-12-29 — Žodžiais diktuotų skaičių vertimas į skaitmenis ir apsauga nuo gyvulių ištrynimo (bandomoji šaka `voice-number-words-to-digits`, dar nesujungta į `main`)
+- **Pakeista (`js/voice-treatment.js?v=20261229-guide5`, `js/voice-input.js?v=20261229-voice4`, `vetas3.html`, `tests/voice-treatment.test.cjs`, `tests/voice-input.test.cjs`):**
+  - **Skaičių žodžiai → skaitmenys (tiek vedlyje, tiek diktafone):** lietuviški žodžiai („penki penki“ → `55`, „penkiasdešimt penki šeši septyni“ → `5567`, „39 kablelis aštuoni“ → `39,8`, „penki kablelis nulis penki“ → `5,05`, „du su puse ml“ → `2,5 ml`, „penkiolika ml vienai karvei“ → `15 ml vienai karvei`) paverčiami skaitmenimis tiek gyvulio numeriuose, temperatūroje, kiekiuose, laike, tiek laisvuose laukuose ir diktafone (išlaikant didžiąją `DU` santrumpą ir nebepainiojant „du švirkštai“ su `DU` ketvirčiu).
+  - **Apsauga nuo esamų gyvulių ištrynimo („dar“ ir pauzės):**
+    - Pasakius vieną žodį `dar` / `pridėk` / `plius` (su pauze prieš numerį), vedlys pereina į pridėjimo laukimą („Pridėk gyvulį.“) ir niekada nebeperrašo pasirinktų gyvulių.
+    - Jei formoje jau pasirinktas bent vienas tikras ūkio gyvulys, bet koks naujas pasakytas gyvulio numeris **visada pridedamas** (net jei mikrofonas praleido žodį `dar`), o pašalinis triukšmas be skaitmenų sąrašo neištrina ir neteršia.
+    - Pridėta komanda **`nuimk paskutinį`** (nuima tik paskutinį pridėtą gyvulį, kitus palikdama), **`pakeisk [Nr.]`** aiškiam pakeitimui, o viską išvalo tik aiški komanda **`išvalyk`**.
+- **Teisės aktai:** šiame techniniame sąsajos etape teisės aktų redakcijos nekeistos; gydymo duomenų ir vaistų nurašymo saugikliai išlaikyti.
+- **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; `tests/voice-input.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
+
+
 
 
 

@@ -167,7 +167,21 @@ assert.equal(vt.FULL_STEPS.length, 26, "All 26 treatment fields + review must be
 assert.equal(vt.parseLithuanianNumber("dvidešimt penki"), 25);
 assert.equal(vt.parseLithuanianNumber("penkiolika kablelis penki"), 15.5);
 assert.equal(vt.parseLithuanianNumber("du ir pusė"), 2.5);
+assert.equal(vt.parseLithuanianNumber("du su puse"), 2.5);
 assert.equal(vt.parseLithuanianNumber("pusantro"), 1.5);
+assert.equal(vt.parseLithuanianNumber("penki penki"), 55);
+assert.equal(vt.parseLithuanianNumber("penkiasdešimt penki"), 55);
+assert.equal(vt.parseLithuanianNumber("39 kablelis aštuoni"), 39.8);
+assert.equal(vt.parseLithuanianNumber("trys devyni kablelis aštuoni"), 39.8);
+assert.equal(vt.parseLithuanianNumber("penki kablelis nulis penki"), 5.05);
+assert.equal(vt.extractSpokenDigits("penki, penki, šeši, septyni"), "5567");
+assert.equal(vt.extractSpokenDigits("penkiasdešimt penki šeši septyni"), "5567");
+assert.equal(vt.extractSpokenDigits("nulis penki du trys keturi"), "05234");
+assert.equal(vt.normalizeSpokenNumbersInText("penki penki ml"), "55 ml");
+assert.equal(vt.normalizeSpokenNumbersInText("penkiolika kablelis penki ml vienai karvei"), "15,5 ml vienai karvei");
+assert.equal(vt.normalizeSpokenNumbersInText("keturiasdešimt du mėnesiai"), "42 mėnesiai");
+assert.equal(vt.normalizeSpokenNumbersInText("pieno neišpilti tris dienas"), "pieno neišpilti 3 dienas");
+assert.equal(vt.normalizeSpokenNumbersInText("pirma laktacija, DU ketvirtis"), "pirma laktacija, DU ketvirtis");
 assert.deepEqual([...vt.parseUdderQuarters("kairys užpakalinis ir dešinys priekinis")], ["DP", "KU"]);
 assert.deepEqual([...vt.parseUdderQuarters("visi keturi")], ["KP", "DP", "KU", "DU"]);
 assert.deepEqual([...vt.parseUdderQuarters("1 3")], ["KP", "KU"]);
@@ -191,8 +205,10 @@ assert.deepEqual([...vt.splitMultiAnimalQueries("3 gardas ir tvartas")], ["3 gar
 const refNow = new Date(2026, 11, 29, 9, 15, 0);
 assert.equal(vt.parseLithuanianDate("šiandien", refNow), "2026-12-29");
 assert.equal(vt.parseLithuanianDate("vakar", refNow), "2026-12-28");
+assert.equal(vt.parseLithuanianDate("prieš penkias dienas", refNow), "2026-12-24");
 assert.equal(vt.parseLithuanianTime("dabar", refNow), "09:15");
 assert.equal(vt.parseLithuanianTime("aštuonios trisdešimt", refNow), "08:30");
+assert.equal(vt.parseLithuanianTime("aštuonios valandos penkiolika", refNow), "08:15");
 
 // 2. Full 26-field walkthrough testing explicit advance (default autoAdvance=false), multi-pause append, trailing "toliau", and ultra-short prompts
 const ctrl = vt.createController({
@@ -242,15 +258,30 @@ assert.equal(r.reply, "Visas numeris: LT000033330123.");
 assert.equal(spoken[spoken.length - 1], "Visas numeris: LT 0 0 0 0 3 3 3 3 0 1 2 3.");
 
 ctrl.handleCommand("išvalyk");
-// Multiple animals in one phrase ("4567 ir 8910") + bare "pridėti gyvulį" for a 3rd
+// Multiple animals in one phrase ("4567 ir 8910") + bare "dar" (must NOT wipe!) + next number + dropped "dar" (must still append, NEVER wipe!) + noise protection + "nuimk paskutinį" + explicit "pakeisk"
 r = ctrl.handleCommand("4567 ir 8910");
 assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910");
 assert.match(r.reply, /14567, 28910/);
-r = ctrl.handleCommand("pridėti gyvulį");
+r = ctrl.handleCommand("dar");
 assert.equal(r.reply, "Pridėk gyvulį.");
+assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910", "Bare 'dar' must NEVER wipe existing animals");
 r = ctrl.handleCommand("30123");
 assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910, LT000033330123");
 assert.match(r.reply, /30123.*iš viso 3/);
+// Even if Android swallows "dar" completely, saying another number appends without wiping!
+r = ctrl.handleCommand("40123");
+assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910, LT000033330123, LT000044440123");
+// Random barn noise without digits must NOT wipe or pollute selected animals
+r = ctrl.handleCommand("palauk");
+assert.match(r.reply, /išsaugoti/);
+assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910, LT000033330123, LT000044440123");
+// "nuimk paskutinį" removes ONLY the last animal
+r = ctrl.handleCommand("nuimk paskutinį");
+assert.match(r.reply, /40123.*Liko: 3/);
+assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910, LT000033330123");
+// Explicit "pakeisk 4567" replaces intentionally
+r = ctrl.handleCommand("pakeisk 4567");
+assert.equal(nodes.get("t-animal-num").value, "LT000011114567");
 
 ctrl.handleCommand("išvalyk");
 r = ctrl.handleCommand("keturi penki šeši septyni");
@@ -258,6 +289,9 @@ assert.equal(nodes.get("t-animal-num").value, "LT000011114567");
 r = ctrl.handleCommand("pridėti gyvulį 8910");
 assert.match(nodes.get("t-animal-num").value, /LT000022228910/);
 ctrl.handleCommand("išvalyk");
+// Manual fallback converts spoken number words ("penki penki" -> "55")
+r = ctrl.handleCommand("penki penki");
+assert.equal(nodes.get("t-animal-num").value, "55");
 r = ctrl.handleCommand("3 gardas");
 assert.equal(nodes.get("t-animal-num").value, "3 gardas");
 r = ctrl.handleCommand("4567 toliau");
@@ -400,7 +434,7 @@ assert.equal(alerts.length, 0, "Unexpected alerts: " + JSON.stringify(alerts));
 assert.ok(html.includes('id="t-voice-panel"'));
 assert.ok(html.includes('id="t-vguide-bar"'));
 assert.ok(html.includes('id="t-vguide-auto"'));
-assert.ok(html.includes('js/voice-input.js?v=20261229-voice3'));
-assert.ok(html.includes('js/voice-treatment.js?v=20261229-guide4'));
+assert.ok(html.includes('js/voice-input.js?v=20261229-voice4'));
+assert.ok(html.includes('js/voice-treatment.js?v=20261229-guide5'));
 
 console.log("PASS: voice-treatment (26 fields, steady pace) — short prompts, no premature jump, multi-pause append, trailing toliau, udder quarters, 🎤 badge, stale-review & narcotic safety.");

@@ -56,6 +56,29 @@ const ctx = {
   assert.ok(p.includes("b_syn|Synulox LC"));
 }
 
+// 3b. Spoken Lithuanian number words in dictation ("penki penki", "keturi penki du vienas", "trisdešimt devyni kablelis aštuoni", "du švirkštai")
+{
+  assert.equal(voice.normalizeSpokenNumbersLt("penki penki"), "55");
+  assert.equal(voice.normalizeSpokenNumbersLt("penkiasdešimt penki ml"), "55 ml");
+  assert.equal(voice.normalizeSpokenNumbersLt("trisdešimt devyni kablelis aštuoni"), "39,8");
+  assert.equal(voice.normalizeSpokenNumbersLt("du su puse ml"), "2,5 ml");
+  assert.equal(voice.normalizeSpokenNumbersLt("DU ketvirtis"), "DU ketvirtis");
+
+  const res = voice.parseTreatmentVoiceOffline(
+    "Karvė keturi penki du vienas, mastitas kairys užpakalinis, temperatūra trisdešimt devyni kablelis aštuoni, Synulox du švirkštai tris kartus kas dvylika valandų į tešmenį",
+    ctx
+  );
+  assert.equal(res.animal_num, "LT000012344521");
+  assert.equal(res.temperature, 39.8);
+  assert.deepEqual(res.udder_quarters, ["KU"], "Spoken 'du švirkštai' must not falsely trigger DU udder quarter");
+  assert.equal(res.meds.length, 1);
+  assert.equal(res.meds[0].batchId, "b_syn");
+  assert.equal(res.meds[0].dosePerTime, 2);
+  assert.equal(res.meds[0].courseDays, 3);
+  assert.equal(res.meds[0].qty, 6);
+  assert.equal(res.meds[0].intervalHours, 12);
+}
+
 // 4. vetas3.html wiring
 {
   const html = fs.readFileSync(path.join(__dirname, "..", "vetas3.html"), "utf8");
@@ -64,7 +87,7 @@ const ctx = {
   assert.ok(html.includes('id="voice-enable-chk"'));
   assert.ok(html.includes('id="voice-engine-sel"'));
   assert.ok(html.includes('id="t-drafts-voice-filter"'));
-  assert.ok(html.includes('js/voice-input.js?v=20261229-voice3'));
+  assert.ok(html.includes('js/voice-input.js?v=20261229-voice4'));
 }
 
 console.log("OK voice-input");

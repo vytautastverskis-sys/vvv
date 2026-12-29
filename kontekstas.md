@@ -1123,6 +1123,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
 - Liko: gyvas bandymas telefone.
 
+## 2026-12-29 – Žodžiais diktuotų skaičių vertimas į skaitmenis (vedlys + diktafonas) ir apsauga nuo gyvulių ištrynimo (bandomoji šaka `voice-number-words-to-digits`, bazė `main` `493b58b`, dar nesujungta į `main`)
+- Pakeista: `js/voice-treatment.js` (`parseNumberTokenSeq`, `normalizeSpokenNumbersInText`, atnaujinti `parseLithuanianNumber`/`extractSpokenDigits`/`parseLithuanianTime`, saugus `applyAnimalInput` + `remove_last_animal`), `js/voice-input.js` (`normalizeSpokenNumbersLt`, `extractUdderQuarters` DU apsauga, gyvas diktavimo normalizavimas), `vetas3.html` (`?v=20261229-voice4`, `?v=20261229-guide5`), `tests/voice-treatment.test.cjs`, `tests/voice-input.test.cjs`.
+- Įgyvendinta: tiek vedlyje, tiek diktafone žodžiais užrašyti skaičiai („penki penki“ → `55`, „penkiasdešimt penki šeši septyni“ → `5567`, „39 kablelis aštuoni“ → `39,8`, „penkiolika ml“ → `15 ml`) automatiškai paverčiami skaitmenimis; vienas žodis `dar` nebeištrina sąrašo, jau pridėti ūkio gyvuliai niekada neištrinami naujo numerio ar triukšmo be skaitmenų, pridėtos komandos **`nuimk paskutinį`** ir **`pakeisk [Nr.]`**.
+- Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; `tests/voice-input.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
+- Liko: Vyto patvirtinimas sujungti į `main` (su `backup-main-...` kopija) ir gyvas bandymas telefone.
+
+
 
 
 
