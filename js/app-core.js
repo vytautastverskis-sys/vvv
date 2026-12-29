@@ -527,7 +527,7 @@ for(const selId of ["skind","uzkind"]){
 function renderPills(containerId, activeId, items, onPick){
   const box = $(containerId); box.textContent = "";
   for(const g of GROUPS){
-    if(g.id === "biocides") continue;
+    if(g.id === "biocides" || g.id === "narc") continue;
     const cnt = items.filter(x => matchGroup(x.kind, g.id)).length;
     const b = el("button", `${g.label} (${cnt})`, g.id === activeId ? "on" : "");
     b.type = "button";

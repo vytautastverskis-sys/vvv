@@ -1423,7 +1423,7 @@ function renderM(){
   const q=norm($("sq").value).toLowerCase(), kd=$("skind").value, zero=$("szero").checked, today=todayStr();
   const sOwn=$("sowner").value, jOwn=$("jowner").value, jdOwn=$("jdowner").value;
 
-  const allBatches = Object.values(db.batches).filter(b => !isBiocideKind(b.kind) && (!sOwn || (b.owner||VET_OWNER) === sOwn));
+  const allBatches = Object.values(db.batches).filter(b => !isBiocideKind(b.kind) && b.kind !== "narkotinis" && (!sOwn || (b.owner||VET_OWNER) === sOwn));
   renderPills("stabs", sTab, allBatches.filter(b=>zero||b.qty_left>0), id=>{ sTab=id; renderM(); });
 
   const ov = window.vetOpenedVials;
@@ -1633,7 +1633,7 @@ function renderM(){
   });
   renderStockVialsPanel();
 
-  const jMovs = db.movements.filter(m => m.type==="užpajamavimas" && !isBiocideKind(m.kind) && (!jOwn || (m.owner||VET_OWNER) === jOwn));
+  const jMovs = db.movements.filter(m => m.type==="užpajamavimas" && !isBiocideKind(m.kind) && m.kind !== "narkotinis" && (!jOwn || (m.owner||VET_OWNER) === jOwn));
   renderPills("jtabs", jTab, jMovs, id=>{ jTab=id; renderM(); });
   const receiptRows = jMovs.filter(m => matchGroup(m.kind, jTab)).sort((a,b)=>(b.received_at||"").localeCompare(a.received_at||"")||b.at.localeCompare(a.at));
   const linksByInvoice = new Map();
@@ -1669,7 +1669,7 @@ function renderM(){
     }));
 
   /* žurnalas pagal vaistą (2 priedo forma) */
-  const jdInMovs = db.movements.filter(m => m.type==="užpajamavimas" && !isBiocideKind(m.kind) && (!jdOwn || (m.owner||VET_OWNER) === jdOwn));
+  const jdInMovs = db.movements.filter(m => m.type==="užpajamavimas" && !isBiocideKind(m.kind) && m.kind !== "narkotinis" && (!jdOwn || (m.owner||VET_OWNER) === jdOwn));
   const drugs={};
   for(const m of jdInMovs){
     const ow = m.owner||VET_OWNER;

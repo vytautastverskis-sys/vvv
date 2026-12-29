@@ -744,6 +744,15 @@
   <div id="tab-narc" class="hidden">
     <div id="narc-alerts"></div>
 
+    <section class="card" id="narc-stock-card">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <h2 style="margin:0;">Narkotinių vaistų likučiai <span class="mut" id="narc-stock-count"></span></h2>
+        <label class="mut" style="margin:0;font-size:.86rem;"><input type="checkbox" id="narc-stock-zero" style="width:auto;"> rodyti ir tuščias partijas</label>
+      </div>
+      <div class="tw" style="max-height:360px"><table id="narc-stock-table"></table></div>
+      <p class="mut" id="narc-stock-empty">Narkotinių vaistų likučių šiuo metu nėra.</p>
+    </section>
+
     <section class="card">
       <h2>Narkotinių vaistų nurašymų lapas <span class="mut" id="narc-pend-cnt"></span></h2>
       <p class="mut" style="margin-top:0">Patvirtinus gydymą narkotinis vaistas rezervuojamas. Pasirink „Patvirtinti“, kad jį nurašytum, arba „Nepatvirtinti“, kad pataisytum tik šią vaisto eilutę. Galutinai nurašytą vaistą galima atšaukti, jei nurodysi priežastį ir ar jis faktiškai panaudotas.</p>
@@ -1017,7 +1026,7 @@
 
 <div id="print-sheet"></div>
 
-<script src="js/app-core.js?v=20261228-pdfname1"></script>
+<script src="js/app-core.js?v=20261229-narcsep1"></script>
 <script src="js/animals.js?v=20261228-shortnum1"></script>
 <script src="js/paraiskos.js?v=20261227-autofill1"></script>
 <script src="js/invoices.js?v=20261228-supplies1"></script>
@@ -1028,7 +1037,7 @@
 <script src="js/upd-api-documents.js?v=20261228-islaukos7"></script>
 <script src="js/catalog-withdrawal-assist.js?v=20261228-islaukos4"></script>
 <script src="js/opened-vials.js?v=20261227-b1562"></script>
-<script src="js/medicine-ledgers.js?v=20261229-bio10"></script>
+<script src="js/medicine-ledgers.js?v=20261229-narcsep1"></script>
 <script src="js/biocide-assist.js?v=20261229-bio12"></script>
 <script src="js/medical-waste.js?v=20261227-b1562"></script>
 <script src="js/registry-reconcile.js?v=20261228-medui1"></script>
@@ -1037,7 +1046,7 @@
 <script src="js/diagnoses-udder.js?v=20261228-stage3-2"></script>
 <script src="js/treatments.js?v=20261229-nobio1"></script>
 <script src="js/settings-backup.js?v=20261228-clean2"></script>
-<script src="js/narcotics.js?v=20261228-shortnum1"></script>
+<script src="js/narcotics.js?v=20261229-narcsep1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>
 <script src="js/monthly-archive.js?v=20261228-pdfname1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

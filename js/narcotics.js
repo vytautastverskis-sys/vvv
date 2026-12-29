@@ -315,7 +315,44 @@ function migrateLegacyRejectedNarcotics(){
 
 function renderN(){
   migrateLegacyRejectedNarcotics();
-  const nDb = loadN(), mDb = loadM();
+  const nDb = loadN(), mDb = loadM(), farms = loadA().farms;
+  const narcStockTbl = $("narc-stock-table");
+  if(narcStockTbl){
+    const showZero = Boolean($("narc-stock-zero")?.checked);
+    const today = todayStr();
+    const narcBatches = Object.values(mDb.batches || {})
+      .filter(b => b && b.kind === "narkotinis" && (showZero || b.qty_left > 0))
+      .sort((a,b) => (a.expiry || "9999").localeCompare(b.expiry || "9999") || a.name.localeCompare(b.name));
+    if($("narc-stock-count")) $("narc-stock-count").textContent = narcBatches.length ? `(${narcBatches.length} part.)` : "";
+    if($("narc-stock-empty")) $("narc-stock-empty").classList.toggle("hidden", narcBatches.length > 0);
+    narcStockTbl.classList.toggle("hidden", narcBatches.length === 0);
+    tableOf(narcStockTbl, ["Sandėlis","Laisva","Fizinis","Rezervuota","Narkotinis vaistas","Serija","Galioja iki","Pakuotė"],
+      narcBatches.map(b => {
+        const res = pendingNarcQty(b.id, nDb.pending);
+        const freeVal = fmtQ(availableQty(b, nDb.pending)) + (b.unit ? " " + b.unit : "");
+        const physVal = fmtQ(b.qty_left) + (b.unit ? " " + b.unit : "");
+        const resVal = res > 0 ? (fmtQ(res) + (b.unit ? " " + b.unit : "")) : "–";
+        return {
+          cells: [
+            ownerLabel(b.owner, farms),
+            freeVal,
+            physVal,
+            resVal,
+            b.name,
+            b.serial || "–",
+            b.expiry || "be galiojimo",
+            b.pack_size ? `${b.pack_size} ${b.pack_unit || ""}`.trim() : "–"
+          ],
+          exp: b.expiry
+        };
+      }),
+      r => ({ cls: (r.exp && r.exp < today) ? "bad" : "" }));
+    const headFree = narcStockTbl.querySelector("thead th:nth-child(2)");
+    if(headFree) headFree.style.cssText = "white-space:nowrap;width:1%;text-align:right;";
+    narcStockTbl.querySelectorAll("tbody tr").forEach(row => {
+      if(row.cells[1]) row.cells[1].style.cssText = "white-space:nowrap;width:1%;text-align:right;font-weight:700;";
+    });
+  }
   const withdrawalRows=getNarcWithdrawalRows(nDb,mDb);
   const badge = $("narc-badge");
   if(badge){
@@ -775,6 +812,7 @@ $("narc-rep-print").onclick = () => {
 
 syncFarmSelectors();
 syncTreatForm();
+if(typeof renderN === "function" && $("narc-stock-zero")) $("narc-stock-zero").onchange = renderN;
 renderA();
 renderM();
 renderT();

@@ -1010,3 +1010,11 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Pakeista:
   - `vetas3.html`, `js/biocide-assist.js`: pasirinkus biocido partiją formoje „Biocidinio produkto panaudojimo įrašas“, prie laukelio `#bio-qty` dabar aiškiai rodomas būtent tos partijos sandėlio matavimo vienetas (`Sunaudotas kiekis (kg) *` ir paryškintas `kg` / `l` / `ml` / `vnt.` šalia skaičiaus); atnaujintas `?v=20261229-bio12`.
 - Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+
+## 2026-12-29 – Narkotinių vaistų atskyrimas nuo „Vaistai“ skirtuko + „Narkotinių vaistų likučiai“ skirtuke „Narkotiniai“ (šaka work/narkotiniu-atskyrimas-nuo-vaistu-20261229, bazė main e7a6dc6)
+- Pakeista:
+  - `js/medicine-ledgers.js`: `renderM()` išfiltruoja narkotinius (`kind !== "narkotinis"`) iš vaistų likučių (`allBatches`), užpajamavimo žurnalo (`jMovs`) ir žurnalo pagal vaistą (`jdInMovs`), nieko neištrinant iš bendros saugyklos (`STORE_M`).
+  - `js/app-core.js`: `renderPills()` neberodo `Narkotiniai` filtro mygtuko vaistų skiltyje, paliekant `GROUPS` ir `matchGroup(..., "narc")` klasifikacijai bei testams.
+  - `vetas3.html`, `js/narcotics.js`: skirtuko **„Narkotiniai“** viršuje pridėta kortelė **„Narkotinių vaistų likučiai“** (`#narc-stock-card`, `#narc-stock-table`, `#narc-stock-zero`) su stulpeliais `Sandėlis`, `Laisva`, `Fizinis`, `Rezervuota`, `Narkotinis vaistas`, `Serija`, `Galioja iki`, `Pakuotė`; atnaujinti `?v=20261229-narcsep1`.
+  - `tests/clean-start.test.cjs`, `tests/animal-card.test.cjs`: atnaujinti versijos žymekliai ir pridėtos `#narc-stock-card`/`#narc-stock-table` patikros.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
