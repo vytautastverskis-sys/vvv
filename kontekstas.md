@@ -1043,3 +1043,14 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `tests/treatment-stage1.test.cjs` ir versijų žymekliai (`?v=20261229-drafts1`): pridėti vienetiniai testai juodraščio trynimui su flakonų/likučių grąžinimu ir chronologiniam numeravimui iki datos.
 - Testai: `node --check js/*.js` OK; mėnesio archyvo juodraščių apsauga OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
 
+## 2026-12-29 – Administratoriaus nustatymai (slaptažodžio apsauga) ir 3 gydymų darbo režimai (šaka work/admin-nustatymai-3-rezimai-20261229, bazė main b907e54)
+- Pakeista:
+  - `vetas3.html`, `js/treatments.js`:
+    - Skirtuke „Ūkiai ir nustatymai“ pridėta kortelė **„Administratoriaus nustatymai ir gydymų darbo režimas“** (`#admin-settings-card`) su pasirenkama slaptažodžio apsauga (`adminPinHash` saugomas tik kaip druskintas hash `tDb.admin_settings`, niekada atviru tekstu; užrakinama/atrakinama sesijoje) ir **3 darbo režimais**:
+      1. `draft` (**Juodraščių režimas**, numatytasis) — nauji gydymai saugomi kaip juodraščiai be VMVT numerio.
+      2. `direct` (**Tiesioginis režimas, be juodraščio**) — patvirtinus gydymą iškart suteikiamas VMVT eilės numeris ir įrašas keliauja į oficialų žurnalą; jei juodraščių nelikę, juodraščių kortelė paslepiama.
+      3. `choice` (**Lankstus režimas**) — gydymo peržiūroje rodomi abu mygtukai: „Išsaugoti kaip juodraštį“ ir „Išsaugoti iškart į žurnalą (su Nr.)“ (`#t-commit-direct`).
+    - Pridėta chronologinės numeracijos apsauga `canDirectFinalizeTreatment()`: neleidžia tiesiogiai suteikti VMVT numerio, jei tame pačiame ūkyje ir metais dar yra senesnių nepatvirtintų juodraščių.
+  - `tests/treatment-stage1.test.cjs` ir versijų žymekliai (`?v=20261229-modes1`): pridėti slaptažodžio, 3 režimų ir chronologinės apsaugos vienetiniai testai.
+- Testai: `node --check js/*.js` OK; **51/51** vietiniai `.cjs` testai PASS. Sujungta į `main`.
+

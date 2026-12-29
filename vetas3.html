@@ -721,6 +721,7 @@
       <div id="t-review-checks"></div>
       <div class="row" style="margin-top:12px">
         <button type="button" id="t-commit">Patvirtinti gydymą ir nurašyti</button>
+        <button type="button" class="sec hidden" id="t-commit-direct">Išsaugoti iškart į žurnalą (su Nr.)</button>
         <button type="button" class="sec" id="t-cancel">Atšaukti</button>
       </div>
     </section>
@@ -846,6 +847,47 @@
         <button type="button" id="vetsave">Išsaugoti duomenis</button>
         <span class="mut" id="vetmsg"></span>
       </div>
+    </section>
+
+    <section class="card" id="admin-settings-card">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <h2 style="margin:0;">Administratoriaus nustatymai ir gydymų darbo režimas</h2>
+        <span id="admin-mode-badge" style="font-size:.82rem;font-weight:600;padding:2px 9px;border-radius:999px;background:#e0f2fe;color:#0369a1;"></span>
+      </div>
+      <p class="mut" style="margin-top:0">Pasirink, kaip išsaugomi nauji gydymo įrašai, ir (jei nori) apsaugok šio režimo keitimą administratoriaus slaptažodžiu.</p>
+      <div id="admin-unlock-row" class="row hidden" style="margin-bottom:10px;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input type="password" id="admin-pin-input" placeholder="Administratoriaus slaptažodis" style="width:220px;" autocomplete="off">
+        <button type="button" id="admin-unlock-btn">🔓 Atrakinti nustatymus</button>
+      </div>
+      <div id="admin-controls">
+        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;font-size:.9rem;">
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:0;">
+            <input type="radio" name="admin-treat-mode" id="admin-mode-draft" value="draft" checked style="width:auto;margin-top:3px;">
+            <span><b>1. Juodraščių režimas (numatytasis)</b> — nauji gydymai saugomi kaip juodraščiai be VMVT numerio (vaistai nurašomi ir išlaukos veikia iškart). Oficialūs numeriai suteikiami chronologiškai, kai patvirtini žurnalui iki pasirinktos datos.</span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:0;">
+            <input type="radio" name="admin-treat-mode" id="admin-mode-direct" value="direct" style="width:auto;margin-top:3px;">
+            <span><b>2. Tiesioginis režimas (be juodraščio)</b> — patvirtinus gydymą iškart suteikiamas VMVT eilės numeris ir įrašas keliauja tiesiai į oficialų žurnalą.</span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:0;">
+            <input type="radio" name="admin-treat-mode" id="admin-mode-choice" value="choice" style="width:auto;margin-top:3px;">
+            <span><b>3. Lankstus režimas (abu mygtukai)</b> — gydymo peržiūroje visada rodomi abu mygtukai: „Išsaugoti kaip juodraštį“ ir „Išsaugoti iškart į žurnalą (su Nr.)“.</span>
+          </label>
+        </div>
+        <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="admin-mode-save">Išsaugoti darbo režimą</button>
+          <button type="button" class="sec hidden" id="admin-lock-btn">🔒 Užrakinti nustatymus</button>
+        </div>
+        <hr style="margin:10px 0;border:none;border-top:1px solid var(--line);">
+        <div style="font-size:.86rem;font-weight:600;margin-bottom:6px;">Administratoriaus slaptažodžio apsauga</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;">
+          <input type="password" id="admin-pin-new" placeholder="Naujas slaptažodis (min. 4 simb.)" style="width:210px;" autocomplete="new-password">
+          <input type="password" id="admin-pin-confirm" placeholder="Pakartok slaptažodį" style="width:180px;" autocomplete="new-password">
+          <button type="button" class="sec" id="admin-pin-save">Nustatyti / pakeisti slaptažodį</button>
+          <button type="button" class="sec hidden" id="admin-pin-clear">Nuimti slaptažodį</button>
+        </div>
+      </div>
+      <div id="admin-settings-msg" style="margin-top:8px;"></div>
     </section>
 
     <section class="card">
@@ -1063,7 +1105,7 @@
 <script src="js/withdrawals.js?v=20261228-islaukos10"></script>
 <script src="js/dosage-calculator.js?v=20261228-islaukos10"></script>
 <script src="js/diagnoses-udder.js?v=20261228-stage3-2"></script>
-<script src="js/treatments.js?v=20261229-drafts1"></script>
+<script src="js/treatments.js?v=20261229-modes1"></script>
 <script src="js/settings-backup.js?v=20261228-clean2"></script>
 <script src="js/narcotics.js?v=20261229-drafts1"></script>
 <script src="js/annual-report.js?v=20261227-b1457-2"></script>

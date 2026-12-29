@@ -222,7 +222,50 @@ const s1 = loadStage1();
   assert.equal(nDb.pending.find(p => p.treatment_id === "d_early").seq_no, 6);
 }
 
-// 8. vetas3.html Stage 1 UI wiring
+// 8. Admin settings (password lock + 3 workflow modes + direct-mode chronological guard)
+{
+  const tDb = {
+    treatments: [
+      { id: "f_1", farm_id: "f1", date: "2026-12-05", seq_no: 3, outcome: "Pasveiko", meds: [] },
+      { id: "d_old", farm_id: "f1", date: "2026-12-10", seq_no: null, journal_status: "draft", outcome: "Gydoma", meds: [] }
+    ]
+  };
+  assert.equal(s1.getTreatmentWorkflowMode(tDb), "draft");
+  assert.equal(s1.verifyAdminPin(tDb, ""), true);
+
+  assert.equal(s1.setAdminPinData(tDb, "123").ok, false, "per trumpas slaptažodis atmetamas");
+  assert.equal(s1.setAdminPinData(tDb, "4321").ok, true);
+  assert.ok(tDb.admin_settings.adminPinHash.startsWith("v1:"), "slaptažodis saugomas tik kaip hash");
+  assert.equal(s1.verifyAdminPin(tDb, "0000"), false);
+  assert.equal(s1.verifyAdminPin(tDb, "4321"), true);
+
+  assert.equal(s1.setTreatmentWorkflowModeData(tDb, "invalid").ok, false);
+  assert.equal(s1.setTreatmentWorkflowModeData(tDb, "direct").ok, true);
+  assert.equal(s1.getTreatmentWorkflowMode(tDb), "direct");
+  assert.equal(s1.setTreatmentWorkflowModeData(tDb, "choice").ok, true);
+  assert.equal(s1.getTreatmentWorkflowMode(tDb), "choice");
+
+  // Direct-mode chronological guard blocks when earlier draft exists in same farm/year
+  const blocked = s1.canDirectFinalizeTreatment(tDb, "f1", "2026-12-20");
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.blockingCount, 1);
+
+  // Different farm or after finalizing draft allows direct numbering
+  const okOtherFarm = s1.canDirectFinalizeTreatment(tDb, "f2", "2026-12-20");
+  assert.equal(okOtherFarm.ok, true);
+  assert.equal(okOtherFarm.nextSeq, 1);
+
+  tDb.treatments[1].journal_status = "finalized";
+  tDb.treatments[1].seq_no = 4;
+  const okSameFarm = s1.canDirectFinalizeTreatment(tDb, "f1", "2026-12-20");
+  assert.equal(okSameFarm.ok, true);
+  assert.equal(okSameFarm.nextSeq, 5);
+
+  assert.equal(s1.setAdminPinData(tDb, "").ok, true);
+  assert.equal(s1.verifyAdminPin(tDb, ""), true);
+}
+
+// 9. vetas3.html Stage 1 UI wiring
 {
   const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
   assert.ok(html.includes('id="t-active-card"'));
@@ -230,9 +273,11 @@ const s1 = loadStage1();
   assert.ok(html.includes('id="t-continue-banner"'));
   assert.ok(html.includes('id="t-drafts-card"'));
   assert.ok(html.includes('id="t-draft-edit-banner"'));
+  assert.ok(html.includes('id="t-commit-direct"'));
+  assert.ok(html.includes('id="admin-settings-card"'));
   assert.ok(html.includes('<select id="t-outcome">'));
   assert.ok(html.includes('js/animals.js?v=20261229-drafts1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-drafts1'));
+  assert.ok(html.includes('js/treatments.js?v=20261229-modes1'));
 }
 
 console.log("OK treatment-stage1");

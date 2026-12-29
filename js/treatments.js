@@ -1285,20 +1285,40 @@ $("t-to-review").onclick = () => {
   const sumBox = $("t-review-summary"); sumBox.textContent = "";
   const chkBox = $("t-review-checks"); chkBox.textContent = "";
   const p = el("div");
+  const wfMode = getTreatmentWorkflowMode();
+  const isDirectDefault = !tDraft.editingDraftId && wfMode === "direct";
+  const directGuard = isDirectDefault ? canDirectFinalizeTreatment(loadT(), tDraft.farm_id, tDraft.date) : null;
   const splitNote = tDraft.splitTargets
-    ? `<br><b>Režimas:</b> Po atskirą juodraštį kiekvienam gyvuliui (${tDraft.splitTargets.length} įrašai; bendras vaistų kiekis bus padalintas).`
+    ? `<br><b>Režimas:</b> Po atskirą įrašą kiekvienam gyvuliui (${tDraft.splitTargets.length} įrašai; bendras vaistų kiekis bus padalintas).`
     : "";
   const contNote = tDraft.parent_treatment_id
     ? `<br><b>Tęsinys:</b> Susietas su ankstesniu etapu (išsaugojus ankstesnis etapas taps „Gydymas tęsiamas“).`
     : "";
   const statusHead = tDraft.editingDraftId
     ? `<b>Būsena:</b> Taisomas gydymo juodraštis (be VMVT numerio)`
-    : `<b>Būsena:</b> Gydymo juodraštis (VMVT eilės Nr. bus suteiktas patvirtinus žurnalui)`;
+    : (isDirectDefault
+        ? (directGuard && directGuard.ok
+            ? `<b>Ūkio gydymų žurnalo Nr.:</b> ${directGuard.nextSeq}${tDraft.splitTargets ? "–" + (directGuard.nextSeq + tDraft.splitTargets.length - 1) : ""} (${year} m., tiesioginis įrašas)`
+            : `<b>Būsena:</b> Tiesioginis įrašas blokuojamas (yra senesnių juodraščių)`)
+        : `<b>Būsena:</b> Gydymo juodraštis (VMVT eilės Nr. bus suteiktas patvirtinus žurnalui)`);
   p.innerHTML = `${statusHead} &nbsp;|&nbsp; <b>Data:</b> ${esc(tDraft.date)} &nbsp;|&nbsp; <b>Gyvulys:</b> ${esc(tDraft.animal_num)}<br>
     <b>Laikytojas:</b> ${esc(tDraft.holder_info)}<br>
     <b>Būklė:</b> ${esc(tDraft.state || "–")} &nbsp;|&nbsp; <b>Tyrimai:</b> ${esc(tDraft.tests || "–")} &nbsp;|&nbsp; <b>Baigtis:</b> ${esc(tDraft.outcome || "Gydoma")}<br>
     <b>Diagnozė:</b> ${esc(tDraft.diag)} &nbsp;|&nbsp; <b>Išlauka:</b> ${esc(formatTreatmentWithhold(tDraft) || "nenurodyta")}${splitNote}${contNote}`;
   sumBox.appendChild(p);
+  if($("t-commit")){
+    $("t-commit").textContent = tDraft.editingDraftId
+      ? "Išsaugoti pataisytą juodraštį"
+      : (isDirectDefault
+          ? "Patvirtinti gydymą ir įrašyti į žurnalą (su Nr.)"
+          : (wfMode === "choice" ? "Išsaugoti kaip juodraštį" : "Išsaugoti gydymo juodraštį"));
+  }
+  if($("t-commit-direct")){
+    $("t-commit-direct").classList.toggle("hidden", Boolean(tDraft.editingDraftId) || wfMode !== "choice");
+  }
+  if(directGuard && !directGuard.ok){
+    msg(chkBox, "warn", directGuard.error);
+  }
 
   if(tDraft.meds.length){
     const ul = el("ul");
@@ -1336,16 +1356,28 @@ $("t-to-review").onclick = () => {
 
 $("t-cancel").onclick = () => { tDraft = null; $("t-review-card").classList.add("hidden"); };
 
-$("t-commit").onclick = () => {
+function commitTreatmentDraft(commitMode = "draft"){
   if(tCommitBusy || !tDraft) return;
   tCommitBusy = true;
-  const commitBtn = $("t-commit");
+  const commitBtn = commitMode === "direct" && $("t-commit-direct") && !$("t-commit-direct").classList.contains("hidden")
+    ? $("t-commit-direct")
+    : $("t-commit");
   const prevBtnText = commitBtn ? commitBtn.textContent : "";
   if(commitBtn){ commitBtn.disabled = true; commitBtn.textContent = "Saugoma..."; }
   try{
     const tDb = loadT(), mDb = loadM(), now = new Date().toISOString();
     const nDb = loadN();
     const wasEditingDraft = Boolean(tDraft.editingDraftId);
+    const saveDirect = !wasEditingDraft && commitMode === "direct";
+    let directStartSeq = null;
+    if(saveDirect){
+      const guard = canDirectFinalizeTreatment(tDb, tDraft.farm_id, tDraft.date);
+      if(!guard.ok){
+        alert(guard.error);
+        return;
+      }
+      directStartSeq = guard.nextSeq;
+    }
     let origCreatedAt = null;
     let tid = uid();
     if(wasEditingDraft){
@@ -1449,7 +1481,7 @@ $("t-commit").onclick = () => {
 
     for(let k = 0; k < targetCount; k++){
       const recId = k === 0 ? tid : uid();
-      const recSeq = null;
+      const recSeq = saveDirect ? (directStartSeq + k) : null;
       const target = splitList ? splitList[k] : null;
       const recAnimalNum = target ? target.number : tDraft.animal_num;
       const recSpeciesSex = target ? ([norm(target.species), norm(target.sex)].filter(Boolean).join(", ") || tDraft.species_sex) : tDraft.species_sex;
@@ -1543,7 +1575,8 @@ $("t-commit").onclick = () => {
         ...(wasEditingDraft ? { updated_at: now } : {}),
         ...tDraft,
         seq_no: recSeq,
-        journal_status: "draft",
+        journal_status: saveDirect ? "finalized" : "draft",
+        ...(saveDirect ? { finalized_at: now } : {}),
         animal_num: recAnimalNum,
         species_sex: recSpeciesSex,
         age: recAge,
@@ -1615,18 +1648,28 @@ $("t-commit").onclick = () => {
     $("t-outcome").value = "Gydoma";
     if(typeof renderMultiAnimalPicker === "function") renderMultiAnimalPicker();
     renderTreatMedRows();
+    const firstSeq = createdRecords[0]?.seq_no;
+    const lastSeq = createdRecords[createdRecords.length - 1]?.seq_no;
     const contMsg = wasContinuation ? " Ankstesnis etapas pažymėtas kaip „Gydymas tęsiamas“." : "";
     const baseMsg = wasEditingDraft
       ? (hasPendingNarc
           ? "Gydymo juodraštis atnaujintas. Narkotinių vaistų kiekis rezervuotas; kiti vaistai perskaičiuoti."
           : "Gydymo juodraštis atnaujintas, o vaistų likučiai perskaičiuoti.")
-      : (createdRecords.length > 1
-          ? (hasPendingNarc
-              ? `Išsaugoti ${createdRecords.length} gydymo juodraščiai (be VMVT numerio). Narkotiniai rezervuoti; kiti vaistai nurašyti, išlaukos aktyvios.`
-              : `Išsaugoti ${createdRecords.length} gydymo juodraščiai (be VMVT numerio). Vaistai nurašyti, išlaukos aktyvios.`)
-          : (hasPendingNarc
-              ? "Gydymo juodraštis išsaugotas (be VMVT numerio). Narkotinių vaistų kiekis rezervuotas; kiti vaistai nurašyti, išlaukos aktyvios."
-              : "Gydymo juodraštis išsaugotas (be VMVT numerio). Vaistai nurašyti, išlaukos aktyvios."));
+      : (saveDirect
+          ? (createdRecords.length > 1
+              ? (hasPendingNarc
+                  ? `Sukurti ${createdRecords.length} oficialūs gydymo įrašai (Nr. ${firstSeq}–${lastSeq}). Narkotiniai rezervuoti; kiti vaistai nurašyti.`
+                  : `Sukurti ${createdRecords.length} oficialūs gydymo įrašai (Nr. ${firstSeq}–${lastSeq}), vaistai nurašyti iš likučių.`)
+              : (hasPendingNarc
+                  ? `Gydymo įrašas Nr. ${firstSeq} išsaugotas oficialiame žurnale. Narkotinių vaistų kiekis rezervuotas; kiti vaistai nurašyti.`
+                  : `Gydymo įrašas Nr. ${firstSeq} išsaugotas oficialiame žurnale, vaistai nurašyti iš likučių.`))
+          : (createdRecords.length > 1
+              ? (hasPendingNarc
+                  ? `Išsaugoti ${createdRecords.length} gydymo juodraščiai (be VMVT numerio). Narkotiniai rezervuoti; kiti vaistai nurašyti, išlaukos aktyvios.`
+                  : `Išsaugoti ${createdRecords.length} gydymo juodraščiai (be VMVT numerio). Vaistai nurašyti, išlaukos aktyvios.`)
+              : (hasPendingNarc
+                  ? "Gydymo juodraštis išsaugotas (be VMVT numerio). Narkotinių vaistų kiekis rezervuotas; kiti vaistai nurašyti, išlaukos aktyvios."
+                  : "Gydymo juodraštis išsaugotas (be VMVT numerio). Vaistai nurašyti, išlaukos aktyvios.")));
     msg($("t-msgs"), "ok", baseMsg + contMsg);
     renderM();
     renderT();
@@ -1639,7 +1682,17 @@ $("t-commit").onclick = () => {
     tCommitBusy = false;
     if(commitBtn){ commitBtn.disabled = false; commitBtn.textContent = prevBtnText; }
   }
+}
+
+$("t-commit").onclick = () => {
+  const mode = (tDraft && tDraft.editingDraftId)
+    ? "draft"
+    : (getTreatmentWorkflowMode() === "direct" ? "direct" : "draft");
+  commitTreatmentDraft(mode);
 };
+if($("t-commit-direct")){
+  $("t-commit-direct").onclick = () => commitTreatmentDraft("direct");
+}
 
 function markPriorRecentOpenTreatmentsAsOngoing(treatments, newRecord, windowDays = 7){
   if(!Array.isArray(treatments) || !newRecord || !newRecord.farm_id) return 0;
@@ -3278,6 +3331,10 @@ function renderTreatmentDrafts(){
     })
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.created_at || "").localeCompare(String(b.created_at || "")));
 
+  const wfMode = getTreatmentWorkflowMode(tDb);
+  const totalDrafts = (tDb.treatments || []).filter(isTreatmentDraft).length;
+  card.classList.toggle("hidden", wfMode === "direct" && totalDrafts === 0);
+
   if(cnt) cnt.textContent = drafts.length ? `(${drafts.length})` : "";
   emp.classList.toggle("hidden", drafts.length > 0);
   tbl.classList.toggle("hidden", !drafts.length);
@@ -3367,6 +3424,191 @@ function renderTreatmentDrafts(){
   tbl.appendChild(tb);
 }
 
+// ===== Administratoriaus nustatymai (slaptažodis + 3 darbo režimai) =====
+let tAdminUnlocked = false;
+
+function hashAdminPin(pin){
+  const s = "vvv-admin-v1::" + String(pin || "");
+  let h1 = 0xdeadbeef ^ s.length;
+  let h2 = 0x41c6ce57 ^ s.length;
+  for(let i = 0; i < s.length; i++){
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return "v1:" + (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+}
+
+function getTreatmentAdminSettings(tDb){
+  const db = tDb || (typeof loadT === "function" ? loadT() : {});
+  const raw = db && typeof db.admin_settings === "object" && db.admin_settings ? db.admin_settings : {};
+  const mode = ["draft", "direct", "choice"].includes(raw.mode) ? raw.mode : "draft";
+  const adminPinHash = typeof raw.adminPinHash === "string" ? raw.adminPinHash : "";
+  return { mode, adminPinHash };
+}
+
+function getTreatmentWorkflowMode(tDb){
+  return getTreatmentAdminSettings(tDb).mode;
+}
+
+function verifyAdminPin(tDb, pin){
+  const { adminPinHash } = getTreatmentAdminSettings(tDb);
+  if(!adminPinHash) return true;
+  return hashAdminPin(String(pin || "").trim()) === adminPinHash;
+}
+
+function setTreatmentWorkflowModeData(tDb, mode){
+  if(!["draft", "direct", "choice"].includes(mode)){
+    return { ok: false, error: "Netinkamas darbo režimas." };
+  }
+  if(!tDb.admin_settings || typeof tDb.admin_settings !== "object") tDb.admin_settings = {};
+  tDb.admin_settings.mode = mode;
+  return { ok: true, mode };
+}
+
+function setAdminPinData(tDb, newPin){
+  const clean = String(newPin || "").trim();
+  if(!tDb.admin_settings || typeof tDb.admin_settings !== "object") tDb.admin_settings = {};
+  if(!clean){
+    tDb.admin_settings.adminPinHash = "";
+    return { ok: true, cleared: true };
+  }
+  if(clean.length < 4){
+    return { ok: false, error: "Slaptažodis turi būti bent 4 simbolių." };
+  }
+  tDb.admin_settings.adminPinHash = hashAdminPin(clean);
+  return { ok: true, cleared: false };
+}
+
+function canDirectFinalizeTreatment(tDb, farmId, dateStr){
+  const list = Array.isArray(tDb?.treatments) ? tDb.treatments : [];
+  const yr = String(dateStr || "").slice(0, 4);
+  const blocking = list.filter(t =>
+    isTreatmentDraft(t)
+    && t.farm_id === farmId
+    && String(t.date || "").slice(0, 4) === yr
+    && (!dateStr || String(t.date || "") <= String(dateStr))
+  );
+  if(blocking.length){
+    return {
+      ok: false,
+      blockingCount: blocking.length,
+      error: `Negalima suteikti VMVT numerio iškart, nes šiame ūkyje (${yr} m.) dar yra ${blocking.length} nepatvirtintų ankstesnių juodraščių. Pirmiausia patvirtink juos bloke „Gydymų juodraščiai“, kad nesusimaišytų eilės numeriai.`
+    };
+  }
+  let maxSeq = 0;
+  for(const t of list){
+    if(!t || isTreatmentDraft(t)) continue;
+    if(t.farm_id !== farmId || String(t.date || "").slice(0, 4) !== yr) continue;
+    const s = Number(t.seq_no) || 0;
+    if(s > maxSeq) maxSeq = s;
+  }
+  return { ok: true, nextSeq: maxSeq + 1 };
+}
+
+function renderAdminSettingsUI(){
+  const card = $("admin-settings-card");
+  if(!card) return;
+  const { mode, adminPinHash } = getTreatmentAdminSettings();
+  const hasPin = Boolean(adminPinHash);
+  const unlocked = !hasPin || tAdminUnlocked;
+  const modeLabels = {
+    draft: "Juodraščių režimas",
+    direct: "Tiesioginis režimas (be juodraščio)",
+    choice: "Lankstus režimas (abu mygtukai)"
+  };
+  if($("admin-mode-badge")){
+    $("admin-mode-badge").textContent = (hasPin ? (unlocked ? "🔓 " : "🔒 ") : "") + (modeLabels[mode] || modeLabels.draft);
+  }
+  if($("admin-unlock-row")) $("admin-unlock-row").classList.toggle("hidden", unlocked);
+  if($("admin-controls")) $("admin-controls").classList.toggle("hidden", !unlocked);
+  if($("admin-lock-btn")) $("admin-lock-btn").classList.toggle("hidden", !(hasPin && unlocked));
+  if($("admin-pin-clear")) $("admin-pin-clear").classList.toggle("hidden", !hasPin);
+  const radio = $("admin-mode-" + mode);
+  if(radio) radio.checked = true;
+}
+
+if($("admin-unlock-btn")){
+  const doUnlock = () => {
+    const inp = $("admin-pin-input");
+    const pin = inp ? inp.value : "";
+    if(!verifyAdminPin(loadT(), pin)){
+      msg($("admin-settings-msg"), "err", "Neteisingas administratoriaus slaptažodis.");
+      return;
+    }
+    tAdminUnlocked = true;
+    if(inp) inp.value = "";
+    msg($("admin-settings-msg"), "ok", "Administratoriaus nustatymai atrakinti.");
+    renderAdminSettingsUI();
+  };
+  $("admin-unlock-btn").onclick = doUnlock;
+  if($("admin-pin-input")){
+    $("admin-pin-input").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); doUnlock(); } });
+  }
+}
+if($("admin-lock-btn")){
+  $("admin-lock-btn").onclick = () => {
+    tAdminUnlocked = false;
+    msg($("admin-settings-msg"), "ok", "Administratoriaus nustatymai užrakinti.");
+    renderAdminSettingsUI();
+  };
+}
+if($("admin-mode-save")){
+  $("admin-mode-save").onclick = () => {
+    const tDb = loadT();
+    const { adminPinHash } = getTreatmentAdminSettings(tDb);
+    if(adminPinHash && !tAdminUnlocked){
+      msg($("admin-settings-msg"), "err", "Pirmiausia atrakink administratoriaus nustatymus.");
+      return;
+    }
+    const sel = document.querySelector('input[name="admin-treat-mode"]:checked');
+    const nextMode = sel ? sel.value : "draft";
+    const res = setTreatmentWorkflowModeData(tDb, nextMode);
+    if(!res.ok){ msg($("admin-settings-msg"), "err", res.error); return; }
+    saveT(tDb);
+    msg($("admin-settings-msg"), "ok", "Darbo režimas išsaugotas.");
+    renderAdminSettingsUI();
+    renderT();
+  };
+}
+if($("admin-pin-save")){
+  $("admin-pin-save").onclick = () => {
+    const tDb = loadT();
+    const { adminPinHash } = getTreatmentAdminSettings(tDb);
+    if(adminPinHash && !tAdminUnlocked){
+      msg($("admin-settings-msg"), "err", "Pirmiausia atrakink administratoriaus nustatymus.");
+      return;
+    }
+    const p1 = ($("admin-pin-new")?.value || "").trim();
+    const p2 = ($("admin-pin-confirm")?.value || "").trim();
+    if(!p1){ msg($("admin-settings-msg"), "err", "Įvesk naują slaptažodį (bent 4 simbolius)."); return; }
+    if(p1 !== p2){ msg($("admin-settings-msg"), "err", "Slaptažodžiai nesutampa."); return; }
+    const res = setAdminPinData(tDb, p1);
+    if(!res.ok){ msg($("admin-settings-msg"), "err", res.error); return; }
+    saveT(tDb);
+    tAdminUnlocked = true;
+    if($("admin-pin-new")) $("admin-pin-new").value = "";
+    if($("admin-pin-confirm")) $("admin-pin-confirm").value = "";
+    msg($("admin-settings-msg"), "ok", "Administratoriaus slaptažodis išsaugotas. Po perkrovimo režimui keisti reikės įvesti slaptažodį.");
+    renderAdminSettingsUI();
+  };
+}
+if($("admin-pin-clear")){
+  $("admin-pin-clear").onclick = () => {
+    const tDb = loadT();
+    if(!tAdminUnlocked){ msg($("admin-settings-msg"), "err", "Pirmiausia atrakink administratoriaus nustatymus."); return; }
+    if(!confirm("Nuimti administratoriaus slaptažodžio apsaugą?")) return;
+    setAdminPinData(tDb, "");
+    saveT(tDb);
+    tAdminUnlocked = false;
+    msg($("admin-settings-msg"), "ok", "Administratoriaus slaptažodis nuimtas.");
+    renderAdminSettingsUI();
+  };
+}
+renderAdminSettingsUI();
+
 if($("t-continue-cancel")) $("t-continue-cancel").onclick = cancelTreatmentContinuation;
 if($("t-draft-edit-cancel")) $("t-draft-edit-cancel").onclick = cancelEditDraftTreatment;
 if($("t-drafts-finalize-upto")) $("t-drafts-finalize-upto").onclick = () => finalizeTreatmentDraftsUI("upto");
@@ -3390,6 +3632,13 @@ window.vetTreatmentStage1 = Object.freeze({
   reverseBatchMovement,
   removeDraftTreatmentData,
   finalizeTreatmentDraftsData,
+  hashAdminPin,
+  getTreatmentAdminSettings,
+  getTreatmentWorkflowMode,
+  verifyAdminPin,
+  setTreatmentWorkflowModeData,
+  setAdminPinData,
+  canDirectFinalizeTreatment,
   needsOutcomeEvaluation,
   commitContinuationCheck,
   startTreatmentContinuation,
