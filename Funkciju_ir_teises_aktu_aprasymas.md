@@ -400,70 +400,10 @@ Kol nepatikrinta 5 d. sąlyga (B1-200 tekste jos nėra), programoje paraiškos g
 
 Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po jų neperleista. Teisės aktų patikros būseną žr. `2027_atitikties_registras.md`.
 
-### 2026-12-29 — Balso vedlys po visus 26 gydymo laukus (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-balso-laukus`)
-- **Integracija į esamą atjungiamą balso modulį (`js/voice-treatment.js`, `js/treatments.js`, `vetas3.html`, `css/app.css`):**
-  - Prijungtas tiesiai į esamą `#t-voice-panel` skydelį (todėl paklūsta bendram nustatymų jungikliui `#voice-enable-chk` ir automatiškai stabdo mikrofoną, jei įjungiamas laisvo teksto diktavimas arba išjungiamas balso modulis).
-  - Leidžia balsu (ir komandų laukeliu bandymams) keliauti per **visus 26 gydymo laukus** (1. ūkis, 2. data, laikas, 3–4. gyvulys / keli gyvuliai, 5. rūšis ir lytis, kortelės rūšis, B1-457 kategorija, 6. amžius, 7. požymių data, 8. sveikatos būklės pasirinkimas, būklės komentaras, temperatūra °C, 9. tyrimai, 10. diagnozė, tešmens ketvirčiai `KP/DP/KU/DU`, 11. vaistas, kiekis, būdas, dozavimas, kurso trukmė paromis arba kartais, tarpas valandomis, 43.9 p. pobūdis, 12. išlaukos pastaba, 13. baigtis, 14. gydytojas, peržiūra) arba **Greituoju režimu (12 pagrindinių laukų)**.
-  - **Komandos:** `toliau` / `praleisti`, `atgal`, `pakartok`, `perskaityk viską`, `išvalyk`, `pridėti vaistą`, `pašalinti vaistą`, `pridėti gyvulį [Nr.]`, `greitas režimas` / `visi laukai`, `pagalba`, `stop` bei tiesioginis peršokimas į bet kurį lauką (su arba be reikšmės, pvz. `temperatūra 39,8`, `ketvirčiai kairys užpakalinis`, `diagnozė mastitas`).
-  - **Saugikliai ir apskaitos tęstinumas:** vaistai parenkami **tik iš realių sandėlio partijų** (su lietuviška fonetine paieška, neišgalvojant nesamų vaistų); įrašai pažymimi `input_source: "voice"` (matomi su `🎤 Balsu` žyma ir juodraščių filtre); bet koks lauko taisymas uždaro pasenusią peržiūrą; paprasti žodžiai (`taip`, `gerai`) nieko nenurašo – patvirtinti galima tik atidarius peržiūrą ir paspaudus mygtuką arba pasakius tikslią frazę **`patvirtinu ir nurašau`** (narkotikų atskira eilė nepakeista).
-- **Teisės aktai:** šiame techniniame sąsajos etape teisės aktų redakcijos nekeistos; gydymo ir apskaitos taisyklės (B1-457 1 priedas, 43.9 p., V-753 / V-1099) išlaikytos.
-- **Testai:** `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; naujas `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
-- **Liko / nepatikrinta:** gyvas bandymas su mikrofonu POCO X6 Pro telefone.
 
-### 2026-12-29 — Balso vedlio tempo, trumpų frazių ir stabilaus mikrofono pataisa (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-balso-tempo-pataisa`)
-- **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide2`, `tests/voice-treatment.test.cjs`):**
-  - **Jokių per ankstyvų šuolių:** pagal nutylėjimą išjungtas automatinis šuolis (`autoAdvance = false`, pridėta pasirenkama varnelė `#t-vguide-auto` „Auto-toliau“). Vedlys lieka aktyviame laukelyje (laisvo teksto laukuose pauzių metu tekstą papildo), kol vartotojas pats pasako **`toliau`** / **`atgal`** arba užbaigia frazę vienu įkvėpimu (pvz., `39,8 toliau`).
-  - **Trumpi 1–3 žodžių atsakymai be pavyzdžių:** visi 26 laukų raginimai sutrumpinti iki pavadinimo (pvz., `Ūkis.`, `Diagnozė.`, `Temperatūra: 39,8 °C.`), kad netrukdytų diktuoti.
-  - **Stabilus mikrofonas Android Chrome naršyklėje:** įjungtas nepertraukiamas klausymasis (`continuous = true`), tylos klaida `no-speech` nebestabdo mikrofono, pridėta apsauga nuo dubliuotų Android frazių, lėtesnis atstatymo laikas po staigių Android pertraukimų ir TTS saugiklio laikmatis (`speakWatchdog`), kad po įgarsinimo mikrofonas niekada neužstrigtų.
-- **Testai:** `node --check js/*.js` OK; `tests/voice-input.test.cjs` PASS; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS.
+---
 
-### 2026-12-29 — Gydymų juodraščių patvirtinimo saugiklis („tikrai taip“) (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`)
-- **Pakeista (`js/treatments.js`, `vetas3.html?v=20261229-draftconfirm1`, `tests/treatment-stage1.test.cjs`):**
-  - Paspaudus **„Patvirtinti žurnalui iki datos“** arba **„Patvirtinti pažymėtus“**, vietoj paprasto naršyklės `confirm()` lango atsidaro aiški patvirtinimo juosta (`#t-drafts-confirm-box`).
-  - Galutinio patvirtinimo mygtukas **„Patvirtinti galutinai“** (`#t-drafts-confirm-ok`) lieka išjungtas, o VMVT eilės numeracija nesuteikiama, kol ranka tiksliai neįrašoma frazė **`tikrai taip`** (`isDraftConfirmPhraseValid`, neskiria didžiųjų/mažųjų raidžių ir papildomų tarpų).
-  - Pataisius ar ištrynus juodraštį, pakeitus balsu suvestų įrašų filtrą arba paspaudus **Atšaukti**, patvirtinimo juosta automatiškai uždaroma.
-- **Teisės aktai:** šiame techniniame apsaugos etape teisės aktų redakcijos nekeistos; chronologinės VMVT numeracijos ir mėnesio archyvo taisyklės išlaikytos.
-- **Testai:** `node --check js/*.js` OK; `tests/treatment-stage1.test.cjs` (įsk. `isDraftConfirmPhraseValid` ir pilną `#t-drafts-confirm-box` eigą) PASS; **54/54** ne-naršyklės Node testai PASS.
-
-### 2026-12-29 — Balso vedlio tešmens ketvirčių rinkimas skaičiais 1–4 (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`)
-- **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide4`, `tests/voice-treatment.test.cjs`):**
-  - Tešmens ketvirčių žingsnyje pridėtas aiškus rinkimas skaičiais pagal esamą programos eiliškumą nuo priekinio kairio: **`1` = `KP` (kairys priekinis)**, **`2` = `DP` (dešinys priekinis)**, **`3` = `KU` (kairys užpakalinis)**, **`4` = `DU` (dešinys užpakalinis)**.
-  - Atpažįstami skaitmenys ir žodžiai: `1 3`, `vienas, du`, `vienas trys`, `pirmas ir ketvirtas`, sujungti skaitmenys (`13`, `24`, `1234`), taip pat ankstesni žodiniai pavadinimai (`kairys priekinis`, `visi keturi` ir t. t.).
-  - Ištaisyta lietuviška dviprasmybė: žodis **`du`** (skaičius 2) visada parenka **`DP`**, o ne ketvirtį **`DU`** (kuriam skirtas `4` / `keturi` / `dešinys užpakalinis` / didžiosios `DU`).
-  - Jei tame pačiame žingsnyje ketvirčiai pasakomi su pauze (pvz., `1`, tada `3`), programa abu sujungia (`KP, KU`), o komanda `išvalyk` juos nuima; pasakius `3 toliau` iškart pereinama į kitą lauką.
-- **Teisės aktai:** šiame techniniame patogumo etape teisės aktų redakcijos nekeistos; B1-457 gydymo duomenų struktūra ir vaistų nurašymo saugikliai išlaikyti.
-- **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
-
-### 2026-12-29 — Balso vedlio 5 paskutinių skaitmenų įgarsinimas, „visas numeris“ ir keli gyvūnai (sujungta į `main`, atsarginė šaka `backup-main-2026-12-29-pries-juodrasciu-ir-balso-pataisu`)
-- **Pakeista (`js/voice-treatment.js`, `vetas3.html?v=20261229-guide4`, `tests/voice-treatment.test.cjs`):**
-  - **5 skaitmenys nuo galo pagal nutylėjimą:** vedlys atsakymuose, pasirinkimo sąraše ir santraukoje rodo bei garsiai po vieną skaitmenį perskaito tik paskutinius 5 gyvulio numerio skaitmenis (pvz., `LT000012300421` → `00421`, garsiai `0 0 4 2 1`, todėl nenukandami priekiniai nuliai ir nesakomi šimtai tūkstančių). Pačioje gydymo formoje (`#t-animal-num`) visada išlieka pilnas oficialus VMVT/ŽUDC numeris.
-  - **Komanda `visas numeris`** (taip pat `pilnas numeris`, `visi numeriai`): bet kuriuo metu garsiai perskaito visą pilną gyvulio (-ių) numerį (įskaitant atvejus, kai laukiama pasirinkimo tarp kelių panašių gyvulių).
-  - **Keli gyvūnai į vieną grupinį gydymą:** galima pasakyti kelis numerius iš karto (`4567 ir 8910`, `4567, 8910`), pridėti papildomą gyvulį komanda `pridėti gyvulį 8910` / `pridėk 8910` arba pasakius tik `pridėti gyvulį` (vedlys paprašo kito numerio ir jį prijungia prie jau pasirinktų).
-- **Teisės aktai:** šiame techniniame patogumo etape teisės aktų redakcijos nekeistos; gydymo apskaitos, oficialios pilnos numeracijos ir vaistų nurašymo saugikliai išlaikyti.
-- **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
-
-### 2026-12-29 — Žodžiais diktuotų skaičių vertimas į skaitmenis ir apsauga nuo gyvulių ištrynimo (sujungta į `main`, atsarginė šaka `backup-main-2026-12-30-pries-skaiciu-ir-dar-apsaugos`)
-- **Pakeista (`js/voice-treatment.js?v=20261229-guide5`, `js/voice-input.js?v=20261229-voice4`, `vetas3.html`, `tests/voice-treatment.test.cjs`, `tests/voice-input.test.cjs`):**
-  - **Skaičių žodžiai → skaitmenys (tiek vedlyje, tiek diktafone):** lietuviški žodžiai („penki penki“ → `55`, „penkiasdešimt penki šeši septyni“ → `5567`, „39 kablelis aštuoni“ → `39,8`, „penki kablelis nulis penki“ → `5,05`, „du su puse ml“ → `2,5 ml`, „penkiolika ml vienai karvei“ → `15 ml vienai karvei`) paverčiami skaitmenimis tiek gyvulio numeriuose, temperatūroje, kiekiuose, laike, tiek laisvuose laukuose ir diktafone (išlaikant didžiąją `DU` santrumpą ir nebepainiojant „du švirkštai“ su `DU` ketvirčiu).
-  - **Apsauga nuo esamų gyvulių ištrynimo („dar“ ir pauzės):**
-    - Pasakius vieną žodį `dar` / `pridėk` / `plius` (su pauze prieš numerį), vedlys pereina į pridėjimo laukimą („Pridėk gyvulį.“) ir niekada nebeperrašo pasirinktų gyvulių.
-    - Jei formoje jau pasirinktas bent vienas tikras ūkio gyvulys, bet koks naujas pasakytas gyvulio numeris **visada pridedamas** (net jei mikrofonas praleido žodį `dar`), o pašalinis triukšmas be skaitmenų sąrašo neištrina ir neteršia.
-    - Pridėta komanda **`nuimk paskutinį`** (nuima tik paskutinį pridėtą gyvulį, kitus palikdama), **`pakeisk [Nr.]`** aiškiam pakeitimui, o viską išvalo tik aiški komanda **`išvalyk`**.
-- **Teisės aktai:** šiame techniniame sąsajos etape teisės aktų redakcijos nekeistos; gydymo duomenų ir vaistų nurašymo saugikliai išlaikyti.
-- **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; `tests/voice-input.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
-
-### 2026-12-30 — Balso vedlio grupinio gydymo (kelių gyvūnų) atpažinimas (sujungta į `main`, atsarginė šaka `backup-main-2026-12-30-pries-grupinio-balso-pataisos`)
-- **Pakeista (`js/voice-treatment.js?v=20261230-guide6`, `js/treatments.js?v=20261230-group1`, `vetas3.html`, `tests/voice-treatment.test.cjs` ir 6 testų `treatments.js` versijos žymos):**
-  - **Daugiskaitos būklės, baigtys ir kategorijos:** vedlys atpažįsta „kliniškai sveiki“, „klinikiškai sveiki“, „sveiki / sveikos“, „patenkinami / patenkinamos“, „vidutiniai“, „sunkios“, „įvairios“, „atlikti / atliktos“, „gydomi / gydomos“, „išvežti“ ir t. t.
-  - **Tikroji grupės `#t-condition` reikšmė (`resolveConditionValue`):** kai pasirinkti 2+ gyvūnai ir formoje parinktis pasikeičia iš `Kliniškai sveikas` į `Kliniškai sveiki`, vedlys parenka būtent aktyvią sąrašo parinktį (`Kliniškai sveiki`).
-  - **Paslėptos temperatūros praleidimas:** grupiniam gydymui vedlys automatiškai praleidžia paslėptą temperatūros lauką (o bandant į jį peršokti praneša „Grupiniam gydymui temperatūra nerašoma.“).
-  - **Grupiniai tešmens ketvirčiai (`vetTreatmentFormApi.setUdderQuarters` / `getUdderQuarters`):** įvedus kelis gyvūnus, balsu pasakyti ketvirčiai (pvz., `1 3`) priskiriami visiems pasirinktiems gyvūnams, o ne vieno gyvulio raktui `__single__`.
-- **Teisės aktai:** šiame techniniame sąsajos pataisyme teisės aktų redakcijos nekeistos; gydymo duomenų ir vaistų nurašymo saugikliai išlaikyti.
-- **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` (įsk. pilną kelių gyvūnų grupinio gydymo testą) PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
-
-
-
-
-
-
-
+### 2026-12-30 — „Kaskados“ ir vaisto naudojimo ne pagal lapelį (Regl. (ES) 2019/6 ir LT teisės aktai) suvestinė
+- **Išsaugotas dokumentas:** [`teisine_baze/Kaskada_ir_ne_pagal_lapeli_Reglamentas_2019_6_ir_LT.md`](teisine_baze/Kaskada_ir_ne_pagal_lapeli_Reglamentas_2019_6_ir_LT.md)
+- **Apimtis:** Reglamentas (ES) 2019/6 (106, 107, 113, 115 str. – minimalios išlaukos taisyklės `× 1,5`, `min. 1 d.` prie `0 d.`, ir `7 d. pienui / 28 d. mėsai`, kai nėra nustatytos išlaukos), LR veterinarinių vaistų įstatymas Nr. XIV-1088 (18 str.), VMVT B1-457 (Gydymų žurnalo 12 skilties žyma), VMVT patikrinimo klausimynas KT-2-6-D3 (2 priedo 8 p.) ir VMVT 2026-06-02 praktinis paaiškinimas dėl „kaskados“ (įskaitant 15 d. pranešimą apie nepageidaujamus reiškinius el. paštu `info@vmvt.lt`).
+- **Kodo pakeitimai:** šiame žingsnyje atlikta tik teisinės bazės dokumentacija; „Kaskados“ UI/skaičiuoklės įdiegimas gydymų formoje derinamas su naudotoju.

@@ -1142,3 +1142,14 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 
 
 
+
+
+---
+
+## 2026-12-30 — Teisinės bazės papildymas: „Kaskada“ ir ilgesnis gydymo kursas (Regl. (ES) 2019/6 + LT / VMVT)
+
+- **Šaka:** `work/teisine-baze-kaskada-20261230` (atsarginė šaka `backup/main-before-teisine-baze-kaskada-20261230-v2`)
+- **Kas padaryta:**
+  - Sukurtas ir išsaugotas oficialių šaltinių bei taisyklių aprašas `teisine_baze/Kaskada_ir_ne_pagal_lapeli_Reglamentas_2019_6_ir_LT.md` (Reglamentas (ES) 2019/6 106, 107, 113, 115 str., LR veterinarinių vaistų įstatymas Nr. XIV-1088 18 str., VMVT B1-457, VMVT klausimynas KT-2-6-D3 8 p., VMVT 2026-06-02 paaiškinimas ir tiesioginės oficialios nuorodos).
+  - Papildytas `Funkciju_ir_teises_aktu_aprasymas.md` nuoroda į naują failą.
+- **Kodo nekeista**; naudotojui pateiktas siūlymas, kaip „Kaskados“ režimas turėtų atrodyti programėlės gydymų formoje ir žurnale.
