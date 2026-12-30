@@ -91,7 +91,7 @@ const api = loadCleanStart();
   assert.ok(html.includes('js/monthly-archive.js?v=20261229-drafts1'));
   assert.ok(html.includes('js/medicine-ledgers.js?v=20261229-drafts1'));
   assert.ok(html.includes('js/animals.js?v=20261229-drafts1'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-draftconfirm1'));
+  assert.ok(html.includes('js/treatments.js?v=20261230-group1'));
   assert.ok(html.includes('js/settings-backup.js?v=20261228-clean2'));
 }
 

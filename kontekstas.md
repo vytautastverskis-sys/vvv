@@ -1129,6 +1129,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; `tests/voice-input.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
 - Liko: gyvas bandymas telefone.
 
+## 2026-12-30 – Balso vedlio grupinio gydymo (kelių gyvūnų) atpažinimo pataisa (sujungta į `main`, atsarginė šaka `backup-main-2026-12-30-pries-grupinio-balso-pataisos`, bazė `main` `313b8fc`)
+- Pakeista: `js/voice-treatment.js` (`CONDITION_RULES`, `OUTCOME_RULES`, `CATEGORY_RULES` daugiskaitos ir Android tarimo variantai, `isGroupMode`, `resolveConditionValue`, `temp` praleidimas grupėje), `js/treatments.js` (`vetTreatmentFormApi.getUdderQuarters` / `setUdderQuarters` keliems gyvūnams), `vetas3.html` (`?v=20261230-group1`, `?v=20261230-guide6`), `tests/voice-treatment.test.cjs` ir 6 testų `treatments.js` versijos žymos.
+- Įgyvendinta: pasirinkus 2+ gyvūnus vedlys atpažįsta „kliniškai sveiki“ / „klinikiškai sveiki“ (ir kitas daugiskaitos būkles/baigtis) bei teisingai parenka aktyvią `#t-condition` parinktį `Kliniškai sveiki`, automatiškai praleidžia grupėje paslėptą temperatūros lauką ir priskiria pasakytus tešmens ketvirčius visiems pasirinktiems gyvūnams.
+- Testai: `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node `.cjs` testai PASS (likę 4 – Playwright naršyklės testai).
+- Liko: gyvas bandymas telefone.
+
+
 
 
 

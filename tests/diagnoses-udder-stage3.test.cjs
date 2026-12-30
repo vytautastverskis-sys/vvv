@@ -173,7 +173,7 @@ assert.ok(du, "vetDiagnosesUdder turi būti eksportuotas");
   assert.ok(html.includes('id="t-diag-catalog-wrap"'));
   assert.ok(html.includes('id="t-udder-wrap"'));
   assert.ok(html.includes('js/diagnoses-udder.js?v=20261228-stage3-2'));
-  assert.ok(html.includes('js/treatments.js?v=20261229-draftconfirm1'));
+  assert.ok(html.includes('js/treatments.js?v=20261230-group1'));
 }
 
 console.log("OK diagnoses-udder-stage3");

@@ -69,7 +69,9 @@ for (const [val, txt] of [
 
 const condSel = nodes.get("t-condition");
 for (const val of ["Patenkinama", "Kliniškai sveikas", "Vidutinė", "Sunki", "Įvairi"]) {
-  const o = new Element("option");
+  const o = val === "Kliniškai sveikas"
+    ? (nodes.get("t-cond-opt-healthy") || new Element("option"))
+    : (val === "Įvairi" ? (nodes.get("t-cond-opt-mixed") || new Element("option")) : new Element("option"));
   o.value = val;
   o.textContent = val;
   condSel.appendChild(o);
@@ -103,6 +105,7 @@ const ctx = vm.createContext({
     readyState: "complete",
     getElementById: id => nodes.get(id) || null,
     createElement: t => new Element(t),
+    createElementNS: (_ns, t) => new Element(t),
     createTextNode: t => { const e = new Element(); e.textContent = t; return e; },
     querySelectorAll: () => [],
     querySelector: () => null,
@@ -430,11 +433,50 @@ assert.equal(run("loadM().batches.b_narc.qty_left"), 50);
 assert.equal(run("loadN().pending.length"), 1);
 assert.equal(alerts.length, 0, "Unexpected alerts: " + JSON.stringify(alerts));
 
-// Verify vetas3.html wiring keeps BOTH voice-input and voice-treatment guide2 intact
+// 3. Multi-animal group treatment walkthrough: plural conditions ("klinikiškai sveiki"), hidden temp skipped, group udder quarters, plural outcome
+r = ctrl.handleCommand("Žaliasis ūkis toliau");
+assert.equal(nodes.get("t-farm").value, "f1");
+ctrl.handleCommand("šiandien toliau");
+ctrl.handleCommand("09:00 toliau");
+r = ctrl.handleCommand("4567 ir 8910 toliau");
+assert.equal(run("window.vetTreatmentFormApi.getSelectedAnimals().length"), 2);
+// In group mode, t-cond-opt-healthy switches to "Kliniškai sveiki"
+assert.equal(nodes.get("t-cond-opt-healthy").value, "Kliniškai sveiki");
+
+r = ctrl.handleCommand("būklė klinikiškai sveiki");
+assert.equal(nodes.get("t-condition").value, "Kliniškai sveiki", "Must recognize 'klinikiškai sveiki' and pick live plural select option");
+assert.match(r.reply, /Kliniškai sveiki/);
+
+r = ctrl.handleCommand("kliniškai sveiki toliau");
+assert.equal(nodes.get("t-condition").value, "Kliniškai sveiki");
+assert.equal(r.stepId, "state");
+
+// Stepping "toliau" from state in group mode MUST skip hidden temp step straight to tests
+r = ctrl.handleCommand("toliau");
+assert.equal(r.stepId, "tests", "Group mode must skip hidden temp field");
+r = ctrl.handleCommand("temperatūra 39,5");
+assert.match(r.reply, /Grupiniam gydymui temperatūra nerašoma/);
+
+// Udder quarters in group mode must apply to EVERY selected cow (not __single__)
+r = ctrl.handleCommand("diagnozė klinikinis mastitas toliau");
+assert.equal(r.stepId, "udder_quarters");
+r = ctrl.handleCommand("1 3");
+assert.deepEqual([...run("window.vetTreatmentFormApi.getUdderQuarters()")], ["KP", "KU"]);
+assert.deepEqual([...run('tUdderQuartersByAnimal["f1::LT000011114567"]')], ["KP", "KU"]);
+assert.deepEqual([...run('tUdderQuartersByAnimal["f1::LT000022228910"]')], ["KP", "KU"]);
+
+// Plural outcome ("atlikti", "gydomi")
+r = ctrl.handleCommand("baigtis atlikti");
+assert.equal(nodes.get("t-outcome").value, "Atlikta");
+r = ctrl.handleCommand("baigtis gydomi");
+assert.equal(nodes.get("t-outcome").value, "Gydoma");
+
+// Verify vetas3.html wiring keeps BOTH voice-input and voice-treatment intact
 assert.ok(html.includes('id="t-voice-panel"'));
 assert.ok(html.includes('id="t-vguide-bar"'));
 assert.ok(html.includes('id="t-vguide-auto"'));
+assert.ok(html.includes('js/treatments.js?v=20261230-group1'));
 assert.ok(html.includes('js/voice-input.js?v=20261229-voice4'));
-assert.ok(html.includes('js/voice-treatment.js?v=20261229-guide5'));
+assert.ok(html.includes('js/voice-treatment.js?v=20261230-guide6'));
 
-console.log("PASS: voice-treatment (26 fields, steady pace) — short prompts, no premature jump, multi-pause append, trailing toliau, udder quarters, 🎤 badge, stale-review & narcotic safety.");
+console.log("PASS: voice-treatment (26 fields + group mode) — short prompts, no premature jump, multi-pause append, trailing toliau, udder quarters, plural group conditions, 🎤 badge, stale-review & narcotic safety.");

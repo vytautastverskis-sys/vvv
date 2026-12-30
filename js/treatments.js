@@ -4456,17 +4456,34 @@ window.vetTreatmentFormApi = {
   },
   getUdderQuarters(){
     const duApi = window.vetDiagnosesUdder;
+    const normQs = arr => (duApi && typeof duApi.normalizeUdderQuarters === "function"
+      ? duApi.normalizeUdderQuarters(arr)
+      : (Array.isArray(arr) ? arr.slice() : []));
+    if(tSelectedAnimals.length > 1){
+      const all = [];
+      for(const aKey of tSelectedAnimals){
+        for(const q of normQs(tUdderQuartersByAnimal[aKey] || [])){
+          if(!all.includes(q)) all.push(q);
+        }
+      }
+      return normQs(all);
+    }
     const k = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
-    const qs = tUdderQuartersByAnimal[k] || [];
-    return duApi && typeof duApi.normalizeUdderQuarters === "function" ? duApi.normalizeUdderQuarters(qs) : qs.slice();
+    return normQs(tUdderQuartersByAnimal[k] || []);
   },
   setUdderQuarters(quarters){
     const duApi = window.vetDiagnosesUdder;
     const qs = duApi && typeof duApi.normalizeUdderQuarters === "function"
       ? duApi.normalizeUdderQuarters(quarters)
       : (Array.isArray(quarters) ? quarters.slice() : []);
-    const k = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
-    tUdderQuartersByAnimal[k] = qs;
+    if(tSelectedAnimals.length > 1){
+      for(const aKey of tSelectedAnimals){
+        tUdderQuartersByAnimal[aKey] = qs.slice();
+      }
+    } else {
+      const k = tSelectedAnimals.length === 1 ? tSelectedAnimals[0] : "__single__";
+      tUdderQuartersByAnimal[k] = qs;
+    }
     if(typeof renderUdderWidgetUi === "function") renderUdderWidgetUi();
     if(typeof syncIntramammaryDosesFromUdder === "function") syncIntramammaryDosesFromUdder();
     return qs;
