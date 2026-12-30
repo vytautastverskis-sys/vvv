@@ -1243,5 +1243,14 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - **Pakeista:** `js/daily-tasks.js` pridėta `cleanMastitisDiag` (pašalina skliaustus prie visų mastito diagnozių Dienos darbuose, paliekant VMVT žurnalo `t.diag` nepakeistą; iš senų įrašų ketvirčiai vis tiek perskaitomi apvaliam SVG), išskleistoje kortelėje paliktas švarus „Tešmens ketvirčiai“ be skliaustų ir dubliuojančio sąrašo; `vetas3.html` `?v=20261230-daily5`; `tests/daily-tasks.test.cjs` papildytas patikra.
 - **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
 
+---
+
+## 2026-12-30 — „Dienos darbai“: mobilusis ekranas be papildomų rėmelių ir išskleista kortelė per visą ekraną nuo viršaus
+
+- **Šaka:** `work/dienos-darbai-mobilus-ekranas-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-mobilus-ekranas-20261230`)
+- **Pakeista:** `css/app.css` `@media (max-width: 700px)` nuimti išoriniai rėmeliai (`.dt-shell`, `.dt-tasks-wrap`), o išskleista kortelė (`.dt-card.is-expanded`) atidaroma per visą telefono ekraną nuo pat viršaus (`position: fixed; inset: 0; height: 100dvh`) su kompaktišku 2 stulpelių išdėstymu, kad visa kortelė sutilptų viename telefono ekrane; `vetas3.html` `?v=20261230-daily6`.
+- **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
+
+
 
 
