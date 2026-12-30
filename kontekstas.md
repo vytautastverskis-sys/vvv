@@ -1208,3 +1208,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - Pritaikytas tikslus vizualinis dizainas iš pateikto maketo izoliuotuose `.dt-shell` / `.dt-*` stiliuose `css/app.css` ir `js/daily-tasks.js`: pilna lietuviška data su savaitės diena, mėlynas `+ Naujas`, segmentuota mėlyna kapsulė (`Mano darbai | Melžėjos | Atlikti`), `⚑ PASKUTINIS` žalia kortelė, raudona vakarykščių darbų juosta, `← Grąžinti į vietą`, `Perduoti melžėjai` / `Grąžinti vet.` su B1-457 43.9 p. saugikliu (neleidžia narkotinių ir `tik_vet`), `Melžimo pamaina`, apvalus `− / +` kurso žingsniuoklis, `⏹ Nutraukti vaistą` ir `⇄ Nutraukti ir keisti vaistą`.
   - Paliktas mūsų žalias **Vaistų krepšelis** (`.dt-basket-box`) pagal naudotojo pageidavimą.
 - **Testai:** `node --check js/*.js` OK; visa vietinė testų rinktinė **55/55 PASS**.
+
+---
+
+## 2026-12-30 — Pataisa: „Dienos darbai“ tuščias langas dėl `aDb.animals` objekto formato
+
+- **Šaka:** `work/dienos-darbai-animals-obj-fix-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-animals-obj-fix-20261230`)
+- **Priežastis:** tikroje `js/app-core.js` bazėje `aDb.animals` yra objektas (`{ [id]: gyvulys }`), o ne masyvas (`[]`), todėl `js/daily-tasks.js` `buildAllDailyTasks()` mesdavo `TypeError: aDb.animals is not iterable` ir palikdavo `#dt-root` tuščią.
+- **Pakeista:** `js/daily-tasks.js` dabar palaiko tiek objekto (`Object.entries`), tiek masyvo formatą `aDb.animals` bei saugiai tikrina `Array.isArray(tDb.treatments)`; `vetas3.html` atnaujinta `?v=20261230-daily3`; `tests/daily-tasks.test.cjs` papildytas regresijos testu su `aDb.animals` objektu.
+- **Testai:** `node --check js/*.js` OK; visa vietinė testų rinktinė **55/55 PASS**.
+

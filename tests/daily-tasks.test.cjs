@@ -217,10 +217,21 @@ const sampleCatalog = {
   assert.strictEqual(tDb.dailyTasks.schedules["t_tr:2"].stoppedAfterDose, 0);
 }
 
-// 5. Verify HTML wiring
+// 5. Regression test: real loadA() returns aDb.animals as an Object map {}, NOT an Array!
+{
+  const snapObj = api.getDailyTasksSnapshot("2026-12-30", {
+    tDb: { treatments: [] },
+    mDb: { catalog: {}, batches: [] },
+    aDb: { animals: { "LT0001": { id: "LT0001", ear: "LT0001", pen: "G1" } }, farms: {} },
+    today: "2026-12-30"
+  });
+  assert.strictEqual(snapObj.counts.vet, 0);
+}
+
+// 6. Verify HTML wiring
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('data-tab="daily"'));
 assert.ok(html.includes('id="tab-daily"'));
-assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily2'));
+assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily3'));
 
 console.log("daily-tasks.test.cjs PASS");

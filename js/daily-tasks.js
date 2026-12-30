@@ -347,10 +347,20 @@
     const dailyState = ensureDailyState(tDb);
     const catalog = (mDb && mDb.catalog) || {};
     const animalsMap = {};
-    for (const a of (aDb && aDb.animals) || []) {
-      if (a && a.id) animalsMap[a.id] = a;
+    const rawAnimals = aDb && aDb.animals;
+    if (Array.isArray(rawAnimals)) {
+      for (const a of rawAnimals) {
+        if (a && a.id) animalsMap[a.id] = a;
+      }
+    } else if (rawAnimals && typeof rawAnimals === "object") {
+      for (const [k, a] of Object.entries(rawAnimals)) {
+        if (!a || typeof a !== "object") continue;
+        animalsMap[k] = a;
+        if (a.id) animalsMap[a.id] = a;
+        if (a.ear) animalsMap[a.ear] = a;
+      }
     }
-    const allTreatments = (tDb && tDb.treatments) || [];
+    const allTreatments = Array.isArray(tDb && tDb.treatments) ? tDb.treatments : [];
     const items = [];
     for (const t of allTreatments) {
       if (!t || isCancelledTreat(t)) continue;
