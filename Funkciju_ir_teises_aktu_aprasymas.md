@@ -442,7 +442,7 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
 - **Teisės aktai:** šiame techniniame patogumo etape teisės aktų redakcijos nekeistos; gydymo apskaitos, oficialios pilnos numeracijos ir vaistų nurašymo saugikliai išlaikyti.
 - **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
 
-### 2026-12-29 — Žodžiais diktuotų skaičių vertimas į skaitmenis ir apsauga nuo gyvulių ištrynimo (bandomoji šaka `voice-number-words-to-digits`, dar nesujungta į `main`)
+### 2026-12-29 — Žodžiais diktuotų skaičių vertimas į skaitmenis ir apsauga nuo gyvulių ištrynimo (sujungta į `main`, atsarginė šaka `backup-main-2026-12-30-pries-skaiciu-ir-dar-apsaugos`)
 - **Pakeista (`js/voice-treatment.js?v=20261229-guide5`, `js/voice-input.js?v=20261229-voice4`, `vetas3.html`, `tests/voice-treatment.test.cjs`, `tests/voice-input.test.cjs`):**
   - **Skaičių žodžiai → skaitmenys (tiek vedlyje, tiek diktafone):** lietuviški žodžiai („penki penki“ → `55`, „penkiasdešimt penki šeši septyni“ → `5567`, „39 kablelis aštuoni“ → `39,8`, „penki kablelis nulis penki“ → `5,05`, „du su puse ml“ → `2,5 ml`, „penkiolika ml vienai karvei“ → `15 ml vienai karvei`) paverčiami skaitmenimis tiek gyvulio numeriuose, temperatūroje, kiekiuose, laike, tiek laisvuose laukuose ir diktafone (išlaikant didžiąją `DU` santrumpą ir nebepainiojant „du švirkštai“ su `DU` ketvirčiu).
   - **Apsauga nuo esamų gyvulių ištrynimo („dar“ ir pauzės):**
