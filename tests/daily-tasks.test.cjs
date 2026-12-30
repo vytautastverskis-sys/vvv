@@ -240,7 +240,7 @@ const sampleCatalog = {
     treatments: [
       {
         id: "t_fin_3d", farm_id: "f1", date: "2026-12-28", animal_num: "LT0000998877",
-        diag: "Klinikinis mastitas", outcome: "Gydoma", seq_no: 42, journal_status: "finalized",
+        diag: "Klinikinis mastitas (KP, KU)", outcome: "Gydoma", seq_no: 42, journal_status: "finalized",
         withdrawalSpecies: "Galvijas",
         meds: [{
           batchId: "b_obj", med_key: "penstrep", name: "Pen-Strep", qty: 60, unit: "ml", route: "i/m",
@@ -256,6 +256,7 @@ const sampleCatalog = {
   assert.strictEqual(snapObj.counts.vet, 1);
   assert.strictEqual(snapObj.visibleList[0].animalLabel, "LT0000998877", "must read real t.animal_num");
   assert.strictEqual(snapObj.visibleList[0].isMastitis, true, "mastitis diagnosis must show quarters even for i/m med");
+  assert.strictEqual(snapObj.visibleList[0].diag, "Klinikinis mastitas", "mastitis diag must not display parentheses");
   assert.deepStrictEqual([...snapObj.diagSuggestions], ["Klinikinis mastitas"]);
 
   // Future date marking must be blocked
@@ -287,6 +288,6 @@ const sampleCatalog = {
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('data-tab="daily"'));
 assert.ok(html.includes('id="tab-daily"'));
-assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily4'));
+assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily5'));
 
 console.log("daily-tasks.test.cjs PASS");

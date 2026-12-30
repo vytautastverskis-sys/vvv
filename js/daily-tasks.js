@@ -163,6 +163,17 @@
     return Array.isArray(t?.udder_quarters) && t.udder_quarters.length > 0;
   }
 
+  function cleanMastitisDiag(diagText, isMastitis) {
+    let s = String(diagText || "").trim();
+    if (!s) return "";
+    if (!isMastitis && !/mastit|te[šs]m/i.test(s)) return s;
+    const duApi = root.vetDiagnosesUdder;
+    if (duApi && typeof duApi.stripUdderQuartersFromDiagnosis === "function") {
+      s = duApi.stripUdderQuartersFromDiagnosis(s);
+    }
+    return s.replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim();
+  }
+
   function shortRouteTag(route) {
     const s = String(route || "").trim();
     const l = s.toLowerCase();
@@ -289,6 +300,13 @@
     const perDoseQty = totalDoses > 0 && Number.isFinite(Number(med.qty)) ? round2(Number(med.qty) / totalDoses) : 0;
     const isMastitis = isMastitisContext(t, med);
     const isTerminal = TERMINAL_OUTCOMES.has(String(t.outcome || "").trim());
+    const duApi = root.vetDiagnosesUdder;
+    const resolvedQuarters = Array.isArray(t.udder_quarters) && t.udder_quarters.length
+      ? t.udder_quarters.slice()
+      : (duApi && typeof duApi.parseUdderQuartersFromDiagnosis === "function"
+          ? duApi.parseUdderQuartersFromDiagnosis(t.diag || "")
+          : []);
+    const cleanDiag = cleanMastitisDiag(t.diag || "", isMastitis);
 
     const items = [];
     for (let doseNum = 1; doseNum <= totalDoses; doseNum++) {
@@ -339,7 +357,7 @@
         isGroup,
         animalLabel,
         pen,
-        diag: t.diag || "",
+        diag: cleanDiag,
         medKey: med.med_key || "",
         medName: med.name || "Vaistas",
         doseText: med.dose || `${fmtNum(perDoseQty)} ${med.unit || ""}`.trim(),
@@ -350,7 +368,7 @@
         slotLabel,
         progressText,
         isMastitis,
-        udderQuarters: Array.isArray(t.udder_quarters) ? t.udder_quarters.slice() : [],
+        udderQuarters: resolvedQuarters.slice(),
         relapse,
         cascadeActive,
         leafletMax,
@@ -385,7 +403,7 @@
         isGroup: false,
         animalLabel: c.animalLabel || c.animalId || "Gyvūnas",
         pen: dailyState.animalPens[c.animalId] || c.pen || "",
-        diag: c.diag || "Kontrolinė apžiūra",
+        diag: cleanMastitisDiag(c.diag || "Kontrolinė apžiūra", false),
         medName: "Kontrolinė apžiūra (be vaistų)",
         doseText: "Apžiūra po gydymo",
         perDoseQty: 0,
@@ -1284,8 +1302,7 @@
           renderDailyTasksTab();
         }));
         const uTxt = h("div");
-        uTxt.appendChild(h("div", "dt-flbl", "Tešmens ketvirčiai (paspausk ketvirtį)"));
-        uTxt.appendChild(h("div", "dt-stop-note", `Pažymėti ketvirčiai: ${item.udderQuarters.length ? item.udderQuarters.join(", ") : "nepasirinkta"}`));
+        uTxt.appendChild(h("div", "dt-flbl", "Tešmens ketvirčiai"));
         uBox.appendChild(uTxt);
         exp.appendChild(uBox);
       }

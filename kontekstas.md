@@ -1235,4 +1235,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - **`⏹ Nutraukti vaistą` / `⇄ Nutraukti ir keisti vaistą`:** veikia tik juodraštiniams gydymams; keičiant atidaro „Gydymas“ formą su visais užpildytais seno gydymo laukais, tik tuščiu vaistu.
 - **Testai:** `node --check js/*.js` OK; papildytas `tests/daily-tasks.test.cjs`; visa vietinė testų rinktinė **55/55 PASS**.
 
+---
+
+## 2026-12-30 — „Dienos darbai“: mastito rodymas be skliaustų (tik apvalus ketvirčių ženkliukas)
+
+- **Šaka:** `work/dienos-darbai-mastitas-be-skliaustu-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-mastitas-be-skliaustu-20261230`)
+- **Pakeista:** `js/daily-tasks.js` pridėta `cleanMastitisDiag` (pašalina skliaustus prie visų mastito diagnozių Dienos darbuose, paliekant VMVT žurnalo `t.diag` nepakeistą; iš senų įrašų ketvirčiai vis tiek perskaitomi apvaliam SVG), išskleistoje kortelėje paliktas švarus „Tešmens ketvirčiai“ be skliaustų ir dubliuojančio sąrašo; `vetas3.html` `?v=20261230-daily5`; `tests/daily-tasks.test.cjs` papildytas patikra.
+- **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
+
+
 
