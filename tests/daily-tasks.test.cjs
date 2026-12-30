@@ -348,6 +348,6 @@ const sampleCatalog = {
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('data-tab="daily"'));
 assert.ok(html.includes('id="tab-daily"'));
-assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily9'));
+assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily10'));
 
 console.log("daily-tasks.test.cjs PASS");

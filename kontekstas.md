@@ -1275,6 +1275,15 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - **Pakeista:** `js/daily-tasks.js` `toggleUdderQuarter` juodraštiniuose gydymuose perskaičiuoja intramaminių vaistų (`isIntramammaryMed`) dozę, kiekį, sandėlio likutį ir judėjimą pagal ketvirčių skaičių (sisteminiams vaistams `i/m`, `i/v`, `s/c` dozė nesikeičia) bei sinchronizuoja `tr.diag` Gydymų žurnalui; jei sandėlyje nepakanka likučio — pakeitimą blokuoja su įspėjimu; patvirtintiems VMVT įrašams ketvirčių keitimas užrakintas; `vetas3.html` `?v=20261230-daily9`; `tests/daily-tasks.test.cjs` papildytas intramaminio vs. sisteminio vaisto testu.
 - **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
 
+---
+
+## 2026-12-30 — „Dienos darbai“: apsaugos mygtukas „🔒 Keisti“ išskleistoje kortelėje
+
+- **Šaka:** `work/dienos-darbai-keisti-uzraktas-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-keisti-uzraktas-20261230`)
+- **Pakeista:** `js/daily-tasks.js` ir `css/app.css` — atidarius gyvulio kortelę visi redagavimo valdikliai (`− / +`, pamaina, gardas, ketvirčiai, baigtys `Pasveiko / Išbrokuota / Nugaišo`, nutraukimas/keitimas) pagal nutylėjimą užrakinti ir atsirakina tik paspaudus viršuje **`🔒 Keisti`** (užvėrus kortelę vėl automatiškai užsirakina); `vetas3.html` `?v=20261230-daily10`.
+- **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
+
+
 
 
 

@@ -27,6 +27,7 @@
     searchQuery: "",
     basketOpen: false,
     expandedTaskKey: null,
+    editUnlockedKey: null, // atrakinamas paspaudus „Keisti“ kortelės viršuje
     flashTaskKey: null,
     checkupPrompt: null, // { treatmentId, animalId, animalLabel, diag, dueDate, doneDate }
     deltaBadges: {}, // { [schedKey]: { courseDelta: number, wdDelta: number } }
@@ -1211,6 +1212,7 @@
 
   function collapseExpanded(taskKey) {
     uiState.expandedTaskKey = null;
+    uiState.editUnlockedKey = null;
     uiState.flashTaskKey = taskKey;
     setTimeout(() => {
       if (uiState.flashTaskKey === taskKey) {
@@ -1325,10 +1327,19 @@
 
   function renderExpandedDetail(item, shiftLabel) {
     const exp = h("div", "dt-exp");
+    const canEdit = uiState.editUnlockedKey === item.taskKey;
 
-    // Viršutinė juosta: pavadinimas (suskleisti galima paspaudus pačios kortelės viršutinę eilutę)
+    // Viršutinė juosta: pavadinimas + apsaugos mygtukas „🔒 Keisti“ / „🔓 Baigti keitimą“
     const top = h("div", "dt-exp-top");
     top.appendChild(h("div", "dt-exp-title", `Gydymo koregavimas${item.route ? " (" + item.route + ")" : ""}`));
+    const editBtn = h("button", canEdit ? "dt-btn-edit-lock unlocked" : "dt-btn-edit-lock", canEdit ? "🔓 Baigti keitimą" : "🔒 Keisti");
+    editBtn.type = "button";
+    editBtn.onclick = (e) => {
+      e.stopPropagation();
+      uiState.editUnlockedKey = canEdit ? null : item.taskKey;
+      renderDailyTasksTab();
+    };
+    top.appendChild(editBtn);
     exp.appendChild(top);
 
     // Pranešimo juosta pačioje išskleistoje kortelėje (kad telefone per visą ekraną visada matytųsi!)
@@ -1371,12 +1382,15 @@
       const stepper = h("div", "dt-stepper");
       const minusBtn = h("button", "dt-step-btn", "−");
       minusBtn.type = "button";
-      minusBtn.disabled = item.isNarcotic || (item.isDraft ? item.totalDays <= 1 : !item.hasPendingContinuationDraft);
-      minusBtn.title = !item.isDraft
-        ? (item.hasPendingContinuationDraft ? "Atšaukti paskutinę pridėtą tęsinio juodraščio dieną (grąžinti į sandėlį)" : "Patvirtinto VMVT įrašo trumpinti negalima")
-        : "Sutrumpinti 1 diena";
+      minusBtn.disabled = !canEdit || item.isNarcotic || (item.isDraft ? item.totalDays <= 1 : !item.hasPendingContinuationDraft);
+      minusBtn.title = !canEdit
+        ? "Pirmiausia paspauskite „Keisti“"
+        : (!item.isDraft
+            ? (item.hasPendingContinuationDraft ? "Atšaukti paskutinę pridėtą tęsinio juodraščio dieną (grąžinti į sandėlį)" : "Patvirtinto VMVT įrašo trumpinti negalima")
+            : "Sutrumpinti 1 diena");
       minusBtn.onclick = (e) => {
         e.stopPropagation();
+        if (!canEdit) return;
         const res = adjustCourseDays(item.treatmentId, item.medIndex, -1);
         uiState.notice = { type: res.ok ? "ok" : "err", text: res.message };
         if (res.ok) {
@@ -1391,12 +1405,15 @@
       const valSpan = h("span", "dt-course-val", item.progressText);
       const plusBtn = h("button", "dt-step-btn", "+");
       plusBtn.type = "button";
-      plusBtn.disabled = item.isNarcotic || item.stockShortage;
-      plusBtn.title = item.stockShortage
-        ? `Sandėlyje pasibaigė / nepakanka likučio pratęsimui (liko ${fmtNum(item.stockFree)} ${item.unit})`
-        : (!item.isDraft ? "Pridėti +1 d. kaip naują tęsinio juodraštį" : "Pratęsti 1 diena");
+      plusBtn.disabled = !canEdit || item.isNarcotic || item.stockShortage;
+      plusBtn.title = !canEdit
+        ? "Pirmiausia paspauskite „Keisti“"
+        : (item.stockShortage
+            ? `Sandėlyje pasibaigė / nepakanka likučio pratęsimui (liko ${fmtNum(item.stockFree)} ${item.unit})`
+            : (!item.isDraft ? "Pridėti +1 d. kaip naują tęsinio juodraštį" : "Pratęsti 1 diena"));
       plusBtn.onclick = (e) => {
         e.stopPropagation();
+        if (!canEdit) return;
         const res = adjustCourseDays(item.treatmentId, item.medIndex, 1);
         uiState.notice = { type: res.ok ? "ok" : "err", text: res.message };
         if (res.ok) {
@@ -1431,6 +1448,7 @@
       sBox.appendChild(h("span", "dt-flbl", "Melžimo pamaina"));
       const shiftSel = document.createElement("select");
       shiftSel.className = "dt-fselect";
+      shiftSel.disabled = !canEdit;
       ["Rytinis melžimas", "Vakarinis melžimas"].forEach((optTxt) => {
         const o = h("option", "", optTxt); o.value = optTxt;
         shiftSel.appendChild(o);
@@ -1438,6 +1456,7 @@
       shiftSel.value = shiftLabel;
       shiftSel.onclick = (e) => e.stopPropagation();
       shiftSel.onchange = () => {
+        if (!canEdit) return;
         setMedShift(item.treatmentId, item.medIndex, shiftSel.value);
         renderDailyTasksTab();
       };
@@ -1451,8 +1470,10 @@
         pInp.className = "dt-finput";
         pInp.placeholder = "pvz. Gydymo gardas";
         pInp.value = item.pen || "";
+        pInp.disabled = !canEdit;
         pInp.onclick = (e) => e.stopPropagation();
         pInp.onchange = () => {
+          if (!canEdit) return;
           const tDb = root.loadT();
           ensureDailyState(tDb).animalPens[item.animalId] = pInp.value.trim();
           persistT(tDb);
@@ -1467,7 +1488,9 @@
       // Tešmens ketvirčių apskritimas (visada kai diagnozė mastitas arba intramaminis vaistas)
       if (item.isMastitis) {
         const uBox = h("div", "dt-udder-box");
-        uBox.appendChild(buildQuarterSvg(item.udderQuarters, item.isDraft, (code) => {
+        const qInteractive = canEdit && item.isDraft;
+        uBox.appendChild(buildQuarterSvg(item.udderQuarters, qInteractive, (code) => {
+          if (!qInteractive) return;
           const res = toggleUdderQuarter(item.treatmentId, code);
           if (res && res.message) uiState.notice = { type: res.ok ? "ok" : "err", text: res.message };
           renderDailyTasksTab();
@@ -1491,10 +1514,13 @@
       ].forEach(([val, lbl, cls]) => {
         const b = h("button", cls, lbl);
         b.type = "button";
+        b.disabled = !canEdit;
         b.onclick = (e) => {
           e.stopPropagation();
+          if (!canEdit) return;
           setTreatmentOutcome(item.treatmentId, val, { outcomeDate: uiState.selectedDate || getTodayStr() });
           uiState.expandedTaskKey = null;
+          uiState.editUnlockedKey = null;
           uiState.notice = { type: "ok", text: `Gyvuliui ${item.animalLabel} užfiksuota baigtis: „${val}“. Ateities darbai išvalyti.` };
           renderDailyTasksTab();
         };
@@ -1511,19 +1537,22 @@
       const stopRow = h("div", "dt-stop-actions");
       const stopBtn = h("button", "dt-btn-stop", "⏹ Nutraukti vaistą");
       stopBtn.type = "button";
-      stopBtn.disabled = !item.isDraft;
+      stopBtn.disabled = !canEdit || !item.isDraft;
       stopBtn.onclick = (e) => {
         e.stopPropagation();
+        if (!canEdit) return;
         const res = stopMedOnly(item.treatmentId, item.medIndex);
         uiState.expandedTaskKey = null;
+        uiState.editUnlockedKey = null;
         uiState.notice = { type: res.ok ? "ok" : "err", text: res.ok ? `Vaisto „${item.medName}“ ateities dozės sustabdytos. Esama išlauka išliko.` : res.message };
         renderDailyTasksTab();
       };
       const switchBtn = h("button", "dt-btn-switch", "⇄ Nutraukti ir keisti vaistą");
       switchBtn.type = "button";
-      switchBtn.disabled = !item.isDraft;
+      switchBtn.disabled = !canEdit || !item.isDraft;
       switchBtn.onclick = (e) => {
         e.stopPropagation();
+        if (!canEdit) return;
         const res = stopMedAndOpenNew(item.treatmentId, item.medIndex);
         if (res && !res.ok) {
           uiState.notice = { type: "err", text: res.message };
