@@ -408,6 +408,86 @@ function resetTreatmentRuleDraft(row,batch,species){
   row.withdrawalCardSignature=JSON.stringify(rules);
 }
 
+const CASCADE_EURLEX_URL = "https://eur-lex.europa.eu/legal-content/LT/TXT/?uri=CELEX:32019R0006";
+const CASCADE_REASONS = [
+  "Pratęstas gydymo kursas",
+  "Didesnė dozė / kitas būdas",
+  "Kita rūšis / indikacija (nėra registruoto vaisto)"
+];
+
+function classifyCascadeProduction(productionText){
+  const s = String(productionText || "").toLowerCase();
+  if(/pien|milk/.test(s)) return "milk";
+  if(/m[ėe]s|meat|skerd|subprod/.test(s)) return "meat";
+  if(/kiau[šs]|egg/.test(s)) return "eggs";
+  return "other";
+}
+
+function computeCascadeMinimumForProduction(allCardRules, prodType){
+  const list = Array.isArray(allCardRules) ? allCardRules : [];
+  let maxHours = null;
+  for(const r of list){
+    if(!r || r.registryStatus === "prohibited" || r.prohibited === true) continue;
+    if(classifyCascadeProduction(r.production) !== prodType) continue;
+    if(r.duration === null || r.duration === undefined || String(r.duration).trim() === "") continue;
+    const d = Number(String(r.duration).replace(",", "."));
+    if(!Number.isFinite(d) || d < 0) continue;
+    const hrs = r.unit === "hours" ? d : d * 24;
+    if(maxHours === null || hrs > maxHours) maxHours = hrs;
+  }
+  if(maxHours === null){
+    if(prodType === "milk") return { days: 7, hours: 168, ruleType: "no_spc_default", baseDays: null };
+    if(prodType === "meat") return { days: 28, hours: 672, ruleType: "no_spc_default", baseDays: null };
+    if(prodType === "eggs") return { days: 10, hours: 240, ruleType: "no_spc_default", baseDays: null };
+    return { days: null, hours: null, ruleType: "unknown", baseDays: null };
+  }
+  if(maxHours === 0){
+    return { days: 1, hours: 24, ruleType: "zero_to_one", baseDays: 0 };
+  }
+  // Regl. (ES) 2019/6 115 str. 1 d. (× 1,5) ir 2 d. (apvalinimas į viršų iki sveiko dienų skaičiaus)
+  const days = Math.ceil((maxHours / 24) * 1.5 - 1e-9);
+  return {
+    days,
+    hours: days * 24,
+    ruleType: "x15",
+    baseDays: Math.round((maxHours / 24) * 100) / 100
+  };
+}
+
+function applyCascadeToRowDraft(row, card, species, mode = "x15"){
+  if(!row) return;
+  row.cascadeMode = mode === "min728" ? "min728" : "x15";
+  const allCardRules = Array.isArray(card?.withdrawalRules) ? card.withdrawalRules : [];
+  if(!Array.isArray(row.withdrawalRulesDraft)) row.withdrawalRulesDraft = [];
+  const rules = row.withdrawalRulesDraft;
+
+  // Jei kortelėje šiai rūšiai/būdui taisyklių išvis nėra – sukuriame bazines Mėsos (+ Pieno melžiamiems) eilutes
+  if(!rules.length && species && norm(row.route)){
+    rules.push({ id:"", species, route:norm(row.route), production:"Mėsa", duration:"", unit:"days", source:"manual", sourceReference:"Regl. (ES) 2019/6 115 str." });
+    const spLow = String(norm($("t-species-sex")?.value) || species).toLowerCase();
+    if(/(?:karv|o[žz]k|av[iy]|ėriaved|galvij)/.test(spLow) && !/(?:buli|ver[šs]|tely[čc]|kastrat)/.test(spLow)){
+      rules.push({ id:"", species, route:norm(row.route), production:"Pienas", duration:"", unit:"days", source:"manual", sourceReference:"Regl. (ES) 2019/6 115 str." });
+    }
+  }
+
+  for(const rule of rules){
+    if(rule.registryStatus === "prohibited") continue; // DRAUDŽIAMA niekada neatrakinama tyliai!
+    const pType = classifyCascadeProduction(rule.production);
+    const minInfo = computeCascadeMinimumForProduction(allCardRules, pType);
+    let targetDays = minInfo.days;
+    if(mode === "min728"){
+      if(pType === "milk") targetDays = Math.max(7, minInfo.days || 7);
+      else if(pType === "meat") targetDays = Math.max(28, minInfo.days || 28);
+      else if(pType === "eggs") targetDays = Math.max(10, minInfo.days || 10);
+    }
+    if(targetDays !== null && targetDays !== undefined){
+      rule.duration = String(targetDays);
+      rule.unit = "days";
+      rule.cascadeApplied = true;
+    }
+  }
+}
+
 function renderTreatmentWithdrawalRules(box,row,batch,species,index){
   box.textContent="";
   if(!batch){box.appendChild(el("p","Pasirink vaistą, kad patikrintum jo preparato kortelę.","mut"));return;}
@@ -418,6 +498,73 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
   const speciesKey=normalizeWithdrawalSpecies(species);
   const rulesForSpecies=speciesKey?allCardRules.filter(r=>normalizeWithdrawalSpecies(r.species)===speciesKey):[];
   const rules=row.withdrawalRulesDraft;
+  const cascadeOn = Boolean(row.cascadeEnabled);
+
+  // Kaskados jungiklis (kol nepažymėta – tik viena tvarkinga eilutė, nieko neapkrauna)
+  const cascHeader = el("div");
+  cascHeader.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 6px;";
+  const cascLabel = el("label");
+  cascLabel.style.cssText = "display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:.83rem;font-weight:600;color:#92400e;";
+  const cascChk = el("input");
+  cascChk.type = "checkbox";
+  cascChk.checked = cascadeOn;
+  cascChk.onchange = () => {
+    row.cascadeEnabled = cascChk.checked;
+    if(cascChk.checked){
+      if(!row.cascadeReason) row.cascadeReason = CASCADE_REASONS[0];
+      applyCascadeToRowDraft(row, card, species, row.cascadeMode || "x15");
+    } else {
+      row.withdrawalRulesDraft = null;
+      resetTreatmentRuleDraft(row, batch, species);
+    }
+    renderTreatmentWithdrawalRules(box, row, batch, species, index);
+  };
+  cascLabel.appendChild(cascChk);
+  cascLabel.appendChild(document.createTextNode("Kaskada / ne pagal lapelį (ES 2019/6)"));
+  cascHeader.appendChild(cascLabel);
+
+  const docLink = el("a", "📄 Regl. (ES) 2019/6");
+  docLink.href = CASCADE_EURLEX_URL;
+  docLink.target = "_blank";
+  docLink.rel = "noopener noreferrer";
+  docLink.style.cssText = "font-size:.78rem;color:#0369a1;text-decoration:underline;";
+  docLink.title = "Atidaryti oficialų Europos Sąjungos reglamentą (ES) 2019/6 (113 ir 115 str.) EUR-Lex portale";
+  cascHeader.appendChild(docLink);
+  box.appendChild(cascHeader);
+
+  if(cascadeOn){
+    const cascBox = el("div");
+    cascBox.style.cssText = "background:#fefce8;border:1px solid #f59e0b;border-radius:6px;padding:7px 9px;margin:0 0 8px;font-size:.81rem;";
+    const topRow = el("div");
+    topRow.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;";
+    const reasonSel = el("select");
+    reasonSel.style.cssText = "font-size:.8rem;padding:3px 6px;max-width:260px;";
+    CASCADE_REASONS.forEach(txt => {
+      const opt = el("option", txt); opt.value = txt;
+      reasonSel.appendChild(opt);
+    });
+    reasonSel.value = CASCADE_REASONS.includes(row.cascadeReason) ? row.cascadeReason : CASCADE_REASONS[0];
+    row.cascadeReason = reasonSel.value;
+    reasonSel.onchange = () => { row.cascadeReason = reasonSel.value; };
+    topRow.appendChild(reasonSel);
+
+    const btn15 = el("button", "× 1,5 (ES 115 str.)", row.cascadeMode !== "min728" ? "" : "sec");
+    btn15.type = "button"; btn15.style.cssText = "padding:3px 8px;font-size:.78rem;";
+    btn15.onclick = () => { applyCascadeToRowDraft(row, card, species, "x15"); renderTreatmentWithdrawalRules(box, row, batch, species, index); };
+    topRow.appendChild(btn15);
+
+    const btn728 = el("button", "Min. 7 d. pienui / 28 d. mėsai", row.cascadeMode === "min728" ? "" : "sec");
+    btn728.type = "button"; btn728.style.cssText = "padding:3px 8px;font-size:.78rem;";
+    btn728.onclick = () => { applyCascadeToRowDraft(row, card, species, "min728"); renderTreatmentWithdrawalRules(box, row, batch, species, index); };
+    topRow.appendChild(btn728);
+    cascBox.appendChild(topRow);
+
+    const noteLine = el("div", "Šio gydymo išlaukos atrakintos (pačios preparato kortelės nekeičia). Patikrinkite, ar veiklioji medžiaga leidžiama maistiniams gyvūnams (Regl. (EB) Nr. 470/2009). Į 12 skiltį bus automatiškai įrašyta kaskados žyma.");
+    noteLine.style.cssText = "color:#78350f;margin-top:5px;font-size:.77rem;line-height:1.35;";
+    cascBox.appendChild(noteLine);
+    box.appendChild(cascBox);
+  }
+
   const addMissingWarn=(text,isRed=false)=>{
     const w=el("div",text);
     w.style.cssText=isRed
@@ -425,41 +572,69 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
       :"background:#fefce8;border:1px solid #f59e0b;color:#92400e;border-radius:5px;padding:6px 8px;font-size:.82rem;font-weight:600;margin:4px 0 6px;";
     box.appendChild(w);
   };
-  if(speciesKey&&allCardRules.length&&!rulesForSpecies.length){
-    const otherSp=[...new Set(allCardRules.map(r=>norm(r.species)).filter(Boolean))];
-    addMissingWarn(`Dėmesio: šiai gyvūno rūšiai („${species}“) preparato kortelėje išlaukų nėra — neaišku, ar vaistas skirtas šiam gyvuliui!${otherSp.length?" Kortelėje nurodytos kitos rūšys: "+otherSp.join(", ")+".":""} Patikrink preparato aprašą.`,true);
-  } else if(!allCardRules.length){
-    addMissingWarn("Dėmesio: preparato kortelėje išlaukos nenurodytos — neaišku, ar vaistas skirtas šiam gyvuliui ir kokia jo išlauka. Patikrink preparato aprašą (išlauka nebus laikoma nuline).");
-  } else if(!species||!row.route){
-    box.appendChild(el("p","Nurodyk gyvūno rūšį ir vaisto naudojimo būdą. Jei kortelėje tokios išlaukos nėra, reikšmė liks nežinoma.","mut"));
-  } else if(!rules.length){
-    const otherRoutes=[...new Set(rulesForSpecies.map(r=>norm(r.route)).filter(Boolean))];
-    addMissingWarn(`Dėmesio: šiam naudojimo būdui („${row.route}“) išlauka nenurodyta — neaišku, ar vaistas skirtas naudoti šiuo būdu.${otherRoutes.length?" Kortelėje šiai rūšiai nurodyti būdai: "+otherRoutes.join(", ")+".":""} Patikrink preparato aprašą.`);
+  if(!cascadeOn){
+    if(speciesKey&&allCardRules.length&&!rulesForSpecies.length){
+      const otherSp=[...new Set(allCardRules.map(r=>norm(r.species)).filter(Boolean))];
+      addMissingWarn(`Dėmesio: šiai gyvūno rūšiai („${species}“) preparato kortelėje išlaukų nėra — neaišku, ar vaistas skirtas šiam gyvuliui!${otherSp.length?" Kortelėje nurodytos kitos rūšys: "+otherSp.join(", ")+".":""} Patikrink preparato aprašą.`,true);
+    } else if(!allCardRules.length){
+      addMissingWarn("Dėmesio: preparato kortelėje išlaukos nenurodytos — neaišku, ar vaistas skirtas šiam gyvuliui ir kokia jo išlauka. Patikrink preparato aprašą (išlauka nebus laikoma nuline).");
+    } else if(!species||!row.route){
+      box.appendChild(el("p","Nurodyk gyvūno rūšį ir vaisto naudojimo būdą. Jei kortelėje tokios išlaukos nėra, reikšmė liks nežinoma.","mut"));
+    } else if(!rules.length){
+      const otherRoutes=[...new Set(rulesForSpecies.map(r=>norm(r.route)).filter(Boolean))];
+      addMissingWarn(`Dėmesio: šiam naudojimo būdui („${row.route}“) išlauka nenurodyta — neaišku, ar vaistas skirtas naudoti šiuo būdu.${otherRoutes.length?" Kortelėje šiai rūšiai nurodyti būdai: "+otherRoutes.join(", ")+".":""} Patikrink preparato aprašą.`);
+    }
   }
+
+  const cascadeMinWarnBox = el("div");
+  const updateCascadeMinWarnings = () => {
+    cascadeMinWarnBox.textContent = "";
+    if(!cascadeOn) return;
+    for(const rule of rules){
+      if(rule.registryStatus === "prohibited") continue;
+      const pType = classifyCascadeProduction(rule.production);
+      const minInfo = computeCascadeMinimumForProduction(allCardRules, pType);
+      if(!minInfo.hours) continue;
+      const dStr = String(rule.duration ?? "").trim();
+      if(dStr === "") continue;
+      const dNum = Number(dStr.replace(",", "."));
+      if(!Number.isFinite(dNum)) continue;
+      const curHours = rule.unit === "hours" ? dNum : dNum * 24;
+      if(curHours + 1e-9 < minInfo.hours){
+        const w = el("div", `Įspėjimas (ES 2019/6 115 str.): „${rule.production || "Produkcija"}“ išlauka (${dNum} ${rule.unit === "hours" ? "val." : "par."}) trumpesnė nei teisinis kaskados minimumas (${minInfo.days} par.).`);
+        w.style.cssText = "background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;border-radius:5px;padding:5px 8px;font-size:.8rem;font-weight:600;margin:4px 0;";
+        cascadeMinWarnBox.appendChild(w);
+      }
+    }
+  };
 
   rules.forEach((rule,ruleIndex)=>{
     const registry=rule.source==="registry";
     const prohibited=rule.registryStatus==="prohibited";
     const unconfirmedCond=Boolean(rule.needsConfirmation&&!rule.conditionConfirmed);
+    const lockedByRegistry = registry && !cascadeOn;
     const line=el("div"); line.className="withdrawal-condition";
     const productionLabel=el("label"); productionLabel.appendChild(el("span","Produkcija"));
     const production=el("input"); production.value=rule.production||""; production.placeholder="pvz. pienas, mėsa";
-    production.disabled=registry||prohibited; production.oninput=()=>{rule.production=production.value;};
+    production.disabled=lockedByRegistry||prohibited; production.oninput=()=>{rule.production=production.value; updateCascadeMinWarnings();};
     productionLabel.appendChild(production); line.appendChild(productionLabel);
     const durationLabel=el("label"); durationLabel.appendChild(el("span","Išlauka (tuščia = nežinoma)"));
     const duration=el("input"); duration.type="number"; duration.min="0"; duration.step="0.01";
     duration.placeholder=prohibited?"DRAUDŽIAMA":"nežinoma";
-    duration.value=prohibited?"":(rule.duration??""); duration.disabled=registry||prohibited;
-    duration.oninput=()=>{rule.duration=duration.value;};
+    duration.value=prohibited?"":(rule.duration??""); duration.disabled=lockedByRegistry||prohibited;
+    duration.oninput=()=>{rule.duration=duration.value; updateCascadeMinWarnings();};
     durationLabel.appendChild(duration); line.appendChild(durationLabel);
     const unitLabel=el("label"); unitLabel.appendChild(el("span","Vienetas"));
-    const unit=el("select"); unit.disabled=registry||prohibited;
+    const unit=el("select"); unit.disabled=lockedByRegistry||prohibited;
     [["hours","valandos"],["days","paros"]].forEach(([value,label])=>{const option=el("option",label);option.value=value;unit.appendChild(option);});
     unit.value=rule.unit==="hours"?"hours":"days";
-    unit.onchange=()=>{rule.unit=unit.value;};
+    unit.onchange=()=>{rule.unit=unit.value; updateCascadeMinWarnings();};
     unitLabel.appendChild(unit); line.appendChild(unitLabel);
-    line.appendChild(el("span",registry?("Iš registro (tik skaityti)"+(rule.registryNote?" • "+rule.registryNote:"")):"Preparato kortelė","mut"));
-    if(!registry&&!rule.id){
+    const srcText = cascadeOn && !prohibited
+      ? "Kaskada (tik šiam gydymui)"
+      : (registry?("Iš registro (tik skaityti)"+(rule.registryNote?" • "+rule.registryNote:"")):"Preparato kortelė");
+    line.appendChild(el("span",srcText,"mut"));
+    if(!lockedByRegistry&&!prohibited&&!rule.id){
       const remove=el("button","Pašalinti","danger");remove.type="button";remove.style.padding="5px 9px";
       remove.onclick=()=>{rules.splice(ruleIndex,1);renderTreatmentWithdrawalRules(box,row,batch,species,index);};
       line.appendChild(remove);
@@ -480,6 +655,9 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
     }
   });
 
+  updateCascadeMinWarnings();
+  box.appendChild(cascadeMinWarnBox);
+
   if(needsCowMilkWithdrawalWarning(norm($("t-species-sex")?.value), rules)){
     const cowWarn=el("div","Dėmesio (pieniniam gyvūnui): šiam vaistui nenurodyta išlauka pienui — patikrink, ar jis nėra skirtas tik prieauglui arba draudžiamas melžiamiems gyvūnams.");
     cowWarn.style.cssText="background:#fefce8;border:1px solid #f59e0b;color:#92400e;border-radius:5px;padding:6px 8px;font-size:.82rem;font-weight:600;margin:6px 0 2px;";
@@ -488,9 +666,9 @@ function renderTreatmentWithdrawalRules(box,row,batch,species,index){
 
   const add=el("button","+ Pridėti produkcijos išlauką","sec");add.type="button";add.style.marginTop="6px";
   const attachedRec=loadM().catalog[batch.med_key]?.preparationDescription?.record;
-  add.disabled=!species||!row.route||!!(attachedRec&&!attachedRec.openData);
+  add.disabled=!species||!row.route||(!cascadeOn&&!!(attachedRec&&!attachedRec.openData));
   add.onclick=()=>{
-    rules.push({id:"",species,route:row.route,production:"",duration:"",unit:"days",source:"manual",sourceReference:""});
+    rules.push({id:"",species,route:row.route,production:"",duration:"",unit:"days",source:"manual",sourceReference:cascadeOn?"Regl. (ES) 2019/6 115 str.":""});
     renderTreatmentWithdrawalRules(box,row,batch,species,index);
   };
   box.appendChild(add);
@@ -652,44 +830,54 @@ function renderTreatMedRows(){
     const dosingRoutes = matchingDosing.map(r=>norm(r.route)).filter(Boolean);
     const routes = [...new Set([...withdrawalRoutes, ...dosingRoutes])];
 
-    const applyDosingRuleToRow = (r) => {
+    const applyDosingRuleToRow = (r, opts = {}) => {
       if(!r) return;
+      row._appliedDosingRule = r;
       if(norm(r.route) && norm(row.route) !== norm(r.route)){
         row.route = norm(r.route);
         row.withdrawalRulesDraft = null;
       }
+      const cRange = calcApi?.parseCourseRange ? calcApi.parseCourseRange(r) : { min: null, max: null, defaultCount: null, mode: "days" };
       const spec = calcApi?.parseCourseSpec ? calcApi.parseCourseSpec(r.duration_days) : { count: null, mode: "days" };
+      const targetCourse = opts.courseCount !== undefined && opts.courseCount !== null
+        ? Number(opts.courseCount)
+        : (cRange.defaultCount ?? spec.count);
+      const courseMode = cRange.mode || spec.mode || "days";
       const dIv = calcApi?.parseFrequencyHours ? calcApi.parseFrequencyHours(r.frequency) : null;
-      const isMulti = Boolean(spec.count && spec.count > 1);
-      row.courseMode = isMulti ? spec.mode : "days";
-      row.courseDays = isMulti ? String(spec.count) : "";
-      row.intervalHours = isMulti && dIv ? String(dIv) : (isMulti && spec.mode === "days" ? "24" : "");
+      const isMulti = Boolean(targetCourse && targetCourse > 1);
+      row.courseMode = isMulti ? courseMode : "days";
+      row.courseDays = isMulti ? String(targetCourse) : "";
+      row.intervalHours = isMulti && dIv ? String(dIv) : (isMulti && courseMode === "days" ? "24" : "");
       row._autoCalcNote = "";
 
       const hasProhib = medCard && matchingWithdrawalRules(medCard, species, row.route).some(w => w.registryStatus === "prohibited");
       if(!hasProhib && calcApi?.calculateDosage && calcApi?.inferDoseUnit && calcApi?.inferPerAnimalDose){
         const infUnit = calcApi.inferDoseUnit(r, medBatch?.unit);
-        const infDose = calcApi.inferPerAnimalDose(r, infUnit);
+        const dRange = calcApi.parseDoseRange ? calcApi.parseDoseRange(r, infUnit) : { min: null, max: null, avg: null, defaultDose: calcApi.inferPerAnimalDose(r, infUnit) };
+        const pickedDose = opts.dosePick === "min" ? (dRange.min ?? dRange.defaultDose)
+          : opts.dosePick === "max" ? (dRange.max ?? dRange.defaultDose)
+          : (dRange.defaultDose ?? calcApi.inferPerAnimalDose(r, infUnit));
         const ctx = getTreatmentAnimalContext();
         const strength = r.strength_mg_per_ml || calcApi.parseStrengthMgPerMl?.(medCard);
         const baseParams = {
           weightKg: ctx.suggestedWeight?.weightKg,
           animalCount: ctx.count,
-          dosePerKg: infDose,
+          dosePerKg: pickedDose,
           doseUnit: infUnit,
           strengthMgPerMl: strength,
-          courseDays: isMulti ? spec.count : "",
+          courseDays: isMulti ? targetCourse : "",
           courseMode: row.courseMode,
           intervalHours: row.intervalHours
         };
-        const rawCalc = infDose ? calcApi.calculateDosage(baseParams) : null;
+        const rawCalc = pickedDose ? calcApi.calculateDosage(baseParams) : null;
         const calc = rawCalc && rawCalc.perAnimalSingleDose >= 1
           ? calcApi.calculateDosage({ ...baseParams, roundStep: 1 })
           : rawCalc;
         if(calc && calc.groupCourseTotal > 0){
           row.qty = String(calc.groupCourseTotal);
           row.dose = formatSingleDoseText(calc.perAnimalSingleDose, calc.outputUnit, calc.animalCount, calc.dosesPerAnimal);
-          row._autoCalcNote = calc.weightKg ? `parinkta pagal ~${calc.weightKg} kg, suapvalinta` : "parinkta pagal kortelę";
+          const pickLbl = opts.dosePick === "min" ? "min. dozė" : opts.dosePick === "max" ? "maks. dozė" : (dRange.min && dRange.max && dRange.min !== dRange.max ? "vid. dozė" : "");
+          row._autoCalcNote = [calc.weightKg ? `pagal ~${calc.weightKg} kg` : "pagal kortelę", pickLbl].filter(Boolean).join(", ");
           return;
         }
       }
@@ -738,6 +926,7 @@ function renderTreatMedRows(){
       const db = el("b", `Dozavimo pasiūlymas (${species || "kortelė"}): `);
       db.style.color = "#0f766e";
       dTitle.appendChild(db);
+      const activeRule = row._appliedDosingRule || (matchingDosing.length === 1 ? matchingDosing[0] : (matchingDosing.find(r => norm(r.route) === norm(row.route)) || matchingDosing[0]));
       if(matchingDosing.length === 1){
         const r = matchingDosing[0];
         const info = [r.route, r.dose_text || (r.dose_per_kg ? `${r.dose_per_kg} ${r.dose_unit || ""}` : ""), r.frequency, r.duration_days, r.note].filter(Boolean).join(" • ");
@@ -750,7 +939,7 @@ function renderTreatMedRows(){
         btnWrap.style.cssText = "display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;";
         matchingDosing.forEach((r) => {
           const lbl = [r.route, r.indication, r.dose_text || (r.dose_per_kg ? `${r.dose_per_kg} ${r.dose_unit || ""}` : ""), r.frequency, r.duration_days].filter(Boolean).join(" • ");
-          const active = norm(row.route) === norm(r.route) && (!norm(r.dose_text) || norm(row.dose) === norm(r.dose_text));
+          const active = activeRule === r || (norm(row.route) === norm(r.route) && (!norm(r.dose_text) || norm(row.dose) === norm(r.dose_text)));
           const btn = el("button", lbl, active ? "" : "sec");
           btn.type = "button";
           btn.style.cssText = "padding:3px 7px;font-size:.78rem;text-align:left;";
@@ -762,6 +951,136 @@ function renderTreatMedRows(){
         });
         dBar.appendChild(btnWrap);
       }
+
+      // Greitieji Min / Vid. / Maks. mygtukai dozei ir kursui + likučio ir lapelio ribų patikra
+      if(activeRule && calcApi?.parseCourseRange && calcApi?.parseDoseRange){
+        const infUnit = calcApi.inferDoseUnit(activeRule, medBatch.unit);
+        const dRange = calcApi.parseDoseRange(activeRule, infUnit);
+        const cRange = calcApi.parseCourseRange(activeRule);
+        const ctx = getTreatmentAnimalContext();
+        const strength = activeRule.strength_mg_per_ml || calcApi.parseStrengthMgPerMl?.(medCard);
+        const curCourseNum = Number(String(row.courseDays ?? "").replace(",", "."));
+        const effectiveCourse = Number.isFinite(curCourseNum) && curCourseNum > 1 ? Math.round(curCourseNum) : 1;
+        const unitWord = cRange.mode === "doses" ? "kart." : "d.";
+        const hasDoseRange = dRange.min !== null && dRange.max !== null && dRange.min !== dRange.max;
+        const hasCourseRange = cRange.min !== null && cRange.max !== null && cRange.min !== cRange.max;
+
+        if(hasDoseRange || hasCourseRange){
+          const rangeRow = el("div");
+          rangeRow.style.cssText = "display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px;";
+          const calcSingleFor = (dVal) => {
+            const c = calcApi.calculateDosage({
+              weightKg: ctx.suggestedWeight?.weightKg,
+              animalCount: ctx.count,
+              dosePerKg: dVal,
+              doseUnit: infUnit,
+              strengthMgPerMl: strength
+            });
+            return c ? `${c.perAnimalSingleDose >= 1 ? Math.round(c.perAnimalSingleDose) : c.perAnimalSingleDose} ${c.outputUnit}` : "";
+          };
+          if(hasDoseRange){
+            rangeRow.appendChild(el("span", "Dozė:", "mut"));
+            [["min", "Min", dRange.min], ["avg", "Vid.", dRange.avg], ["max", "Maks.", dRange.max]].forEach(([pick, lbl, val]) => {
+              const sTxt = calcSingleFor(val);
+              const b = el("button", sTxt ? `${lbl} (${sTxt})` : lbl, "sec");
+              b.type = "button";
+              b.style.cssText = "padding:2px 7px;font-size:.76rem;";
+              b.onclick = () => {
+                applyDosingRuleToRow(activeRule, { dosePick: pick, courseCount: effectiveCourse > 1 ? effectiveCourse : cRange.defaultCount });
+                renderTreatMedRows();
+              };
+              rangeRow.appendChild(b);
+            });
+          }
+          if(hasCourseRange){
+            rangeRow.appendChild(el("span", "Kursas:", "mut"));
+            [[cRange.min, `Min (${cRange.min} ${unitWord})`], [cRange.max, `Maks. (${cRange.max} ${unitWord})`]].forEach(([cnt, lbl]) => {
+              const isAct = effectiveCourse === cnt;
+              const b = el("button", lbl, isAct ? "" : "sec");
+              b.type = "button";
+              b.style.cssText = "padding:2px 7px;font-size:.76rem;";
+              b.onclick = () => {
+                applyDosingRuleToRow(activeRule, { courseCount: cnt });
+                renderTreatMedRows();
+              };
+              rangeRow.appendChild(b);
+            });
+          }
+          dBar.appendChild(rangeRow);
+        }
+
+        // Likučio patikra pagal kurso ribas (niekada tyliai nemažina!)
+        const qtyNum = Number(String(row.qty ?? "").replace(",", "."));
+        const dosesNow = calcTreatmentDosesCount(row.courseDays, row.intervalHours, row.courseMode || cRange.mode);
+        const singleGroupEst = Number.isFinite(qtyNum) && qtyNum > 0 && dosesNow > 0 ? (qtyNum / dosesNow) : null;
+        if(singleGroupEst && cRange.min && calcApi.evaluateCourseStockFit){
+          const fit = calcApi.evaluateCourseStockFit({
+            stockQty: medBatch.qty,
+            singleDoseGroup: singleGroupEst,
+            courseRange: cRange,
+            currentCount: effectiveCourse,
+            courseMode: row.courseMode || cRange.mode,
+            intervalHours: row.intervalHours || 24
+          });
+          if(!fit.fitsCurrent && fit.fitsMin && fit.suggestedCount){
+            const sWarn = el("div");
+            sWarn.style.cssText = "background:#fefce8;border:1px solid #f59e0b;color:#92400e;border-radius:5px;padding:5px 7px;margin-top:5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;";
+            sWarn.appendChild(el("span", `Sandėlyje liko ${fmtQ(medBatch.qty)} ${medBatch.unit} — užtenka ${fit.suggestedCount} ${unitWord} (telpa į lapelio ${cRange.min}–${cRange.max} ${unitWord} ribas).`));
+            const fitBtn = el("button", `Pritaikyti ${fit.suggestedCount} ${unitWord}`, "sec");
+            fitBtn.type = "button";
+            fitBtn.style.cssText = "padding:2px 8px;font-size:.76rem;";
+            fitBtn.onclick = () => {
+              applyDosingRuleToRow(activeRule, { courseCount: fit.suggestedCount });
+              renderTreatMedRows();
+            };
+            sWarn.appendChild(fitBtn);
+            dBar.appendChild(sWarn);
+          } else if(!fit.fitsMin && fit.neededForMin){
+            const sErr = el("div", `Dėmesio: sandėlyje (${fmtQ(medBatch.qty)} ${medBatch.unit}) nepakanka minimaliam lapelio kursui (${cRange.min} ${unitWord}, reikia ~${fmtQ(fit.neededForMin)} ${medBatch.unit}).`);
+            sErr.style.cssText = "background:#fef2f2;border:1px solid #ef4444;color:#b91c1c;border-radius:5px;padding:5px 7px;margin-top:5px;font-size:.8rem;font-weight:600;";
+            dBar.appendChild(sErr);
+          }
+        }
+
+        // Viršijimo perspėjimas → Kaskada (ES 2019/6 113, 115 str.)
+        const exceedsCourse = Boolean(cRange.max && effectiveCourse > cRange.max);
+        let exceedsDose = false;
+        let maxSinglePerAnimal = null;
+        if(dRange.max && singleGroupEst && ctx.count >= 1){
+          const maxCalc = calcApi.calculateDosage({
+            weightKg: ctx.suggestedWeight?.weightKg,
+            animalCount: 1,
+            dosePerKg: dRange.max,
+            doseUnit: infUnit,
+            strengthMgPerMl: strength
+          });
+          if(maxCalc && maxCalc.perAnimalSingleDose > 0){
+            maxSinglePerAnimal = maxCalc.perAnimalSingleDose;
+            const actualPerAnimal = singleGroupEst / ctx.count;
+            if(actualPerAnimal > maxSinglePerAnimal * 1.08) exceedsDose = true;
+          }
+        }
+        if((exceedsCourse || exceedsDose) && !row.cascadeEnabled){
+          const reasons = [];
+          if(exceedsCourse) reasons.push(`kursas (${effectiveCourse} ${unitWord}) viršija lapelio maks. (${cRange.max} ${unitWord})`);
+          if(exceedsDose) reasons.push(`dozė viršija lapelio maks. (~${maxSinglePerAnimal} ${medBatch.unit}/gyv.)`);
+          const cWarn = el("div");
+          cWarn.style.cssText = "background:#fff7ed;border:1px solid #f97316;color:#9a3412;border-radius:5px;padding:5px 7px;margin-top:5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;font-weight:600;";
+          cWarn.appendChild(el("span", `Viršija lapelį: ${reasons.join(" ir ")} — pagal Regl. (ES) 2019/6 113, 115 str. gali reikėti taikyti Kaskadą (×1,5).`));
+          const enableBtn = el("button", "Įjungti Kaskadą (×1,5)", "sec");
+          enableBtn.type = "button";
+          enableBtn.style.cssText = "padding:2px 8px;font-size:.76rem;";
+          enableBtn.onclick = () => {
+            row.cascadeEnabled = true;
+            row.cascadeReason = exceedsCourse ? "Pratęstas gydymo kursas" : "Didesnė dozė / kitas būdas";
+            applyCascadeToRowDraft(row, medCard, species, "x15");
+            renderTreatMedRows();
+          };
+          cWarn.appendChild(enableBtn);
+          dBar.appendChild(cWarn);
+        }
+      }
+
       wrap.appendChild(dBar);
     }
 
@@ -1210,7 +1529,13 @@ $("t-to-review").onclick = () => {
       withdrawalRulesSnapshot: withdrawalRules,
       withdrawalStatus: withdrawalRules.length&&withdrawalRules.every(hasKnownWithdrawalDuration)?"known":"unknown",
       withdrawalCardSignature: JSON.stringify(matchingWithdrawalRules(mDb.catalog[b.med_key],withdrawalSpecies,r.route)),
-      withdrawalRulesToSave: withdrawalRules.filter(rule=>rule.source==="manual")
+      withdrawalRulesToSave: r.cascadeEnabled ? [] : withdrawalRules.filter(rule=>rule.source==="manual"),
+      cascade: r.cascadeEnabled ? {
+        enabled: true,
+        reason: norm(r.cascadeReason) || "Pratęstas gydymo kursas",
+        mode: r.cascadeMode === "min728" ? "min728" : "x15",
+        legalRef: "Regl. (ES) 2019/6 113, 115 str."
+      } : null
     });
   });
 
@@ -1808,11 +2133,14 @@ function formatTreatmentMeds(meds, options = {}){
 
 function formatMedicationWithhold(med){
   const rules=Array.isArray(med.withdrawalRulesSnapshot)?med.withdrawalRulesSnapshot:[];
-  if(!rules.length)return (med.name||"Vaistas")+": išlauka nežinoma";
+  const cascadeTag = med && med.cascade && med.cascade.enabled
+    ? ` [Kaskada (${med.cascade.legalRef || "Regl. (ES) 2019/6 113, 115 str."}): ${med.cascade.reason || "ne pagal lapelį"}]`
+    : "";
+  if(!rules.length)return (med.name||"Vaistas")+": išlauka nežinoma"+cascadeTag;
   return (med.name||"Vaistas")+": "+rules.map(rule=>{
     if(!hasKnownWithdrawalDuration(rule))return (rule.production||"Produkcija")+": "+(rule.registryNote||"išlauka nežinoma");
     return (rule.production||"Produkcija")+": "+rule.duration+" "+(rule.unit==="hours"?"val.":"par.")+" po paskutinio vaisto panaudojimo";
-  }).join("; ");
+  }).join("; ")+cascadeTag;
 }
 
 function formatTreatmentWithhold(treatment){
@@ -3233,10 +3561,15 @@ function startEditDraftTreatment(treatmentId){
     vialChoice: m.vialChoice || "auto",
     vialOpenedAt: m.vialOpenedAt || "",
     handoverToKeeper: Boolean(m.handoverToKeeper),
+    cascadeEnabled: Boolean(m.cascade && m.cascade.enabled),
+    cascadeReason: (m.cascade && m.cascade.reason) || "",
+    cascadeMode: (m.cascade && m.cascade.mode) || "x15",
     withdrawalRulesDraft: Array.isArray(m.withdrawalRulesSnapshot)
       ? m.withdrawalRulesSnapshot.map(r => ({ ...r, duration: r.duration === null || r.duration === undefined ? "" : String(r.duration) }))
       : null,
-    withdrawalRuleContext: ""
+    withdrawalRuleContext: Array.isArray(m.withdrawalRulesSnapshot)
+      ? [m.med_key || "", normalizeWithdrawalMatch(t.withdrawalSpecies || ""), normalizeWithdrawalMatch(m.route || "")].join("|")
+      : ""
   }));
   renderTreatMedRows();
   if(typeof renderUdderSelectorUI === "function") renderUdderSelectorUI();

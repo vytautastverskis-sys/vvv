@@ -47,9 +47,13 @@ Schema:
       "indication": "Trumpa indikacija arba ''",
       "dose_text": "pvz. 1 ml / 20 kg kūno svorio",
       "dose_per_kg": 0.05,
+      "dose_min_per_kg": 0.05,
+      "dose_max_per_kg": 0.05,
       "dose_unit": "ml/kg",
       "frequency": "pvz. kas 24 val.",
-      "duration_days": "pvz. 3 d.",
+      "duration_days": "pvz. 3–5 d.",
+      "course_min_days": 3,
+      "course_max_days": 5,
       "max_volume_per_site_ml": null,
       "note": ""
     }
@@ -461,20 +465,35 @@ Griežtos saugumo taisyklės:
 
     const dosingRules = Array.isArray(parsed.dosing_rules)
       ? parsed.dosing_rules
-          .filter((x) => x && typeof x === "object" && (normSpaces(x.dose_text) || x.dose_per_kg != null))
+          .filter((x) => x && typeof x === "object" && (normSpaces(x.dose_text) || x.dose_per_kg != null || x.dose_min_per_kg != null))
           .map((x) => {
-            const perKg = x.dose_per_kg === null || x.dose_per_kg === undefined || x.dose_per_kg === "" ? null : Number(String(x.dose_per_kg).replace(",", "."));
-            const maxSite = x.max_volume_per_site_ml === null || x.max_volume_per_site_ml === undefined || x.max_volume_per_site_ml === "" ? null : Number(String(x.max_volume_per_site_ml).replace(",", "."));
+            const toPos = (v) => {
+              if (v === null || v === undefined || v === "") return null;
+              const n = Number(String(v).replace(",", "."));
+              return Number.isFinite(n) && n > 0 ? n : null;
+            };
+            const perKg = toPos(x.dose_per_kg);
+            let minKg = toPos(x.dose_min_per_kg);
+            let maxKg = toPos(x.dose_max_per_kg);
+            if (minKg !== null && maxKg !== null && minKg > maxKg) [minKg, maxKg] = [maxKg, minKg];
+            let cMin = toPos(x.course_min_days);
+            let cMax = toPos(x.course_max_days);
+            if (cMin !== null && cMax !== null && cMin > cMax) [cMin, cMax] = [cMax, cMin];
+            const maxSite = toPos(x.max_volume_per_site_ml);
             return {
               species: canonicalSpeciesName(x.species || "Galvijas"),
               route: normSpaces(x.route),
               indication: normSpaces(x.indication),
               dose_text: normSpaces(x.dose_text),
-              dose_per_kg: perKg !== null && Number.isFinite(perKg) && perKg > 0 ? perKg : null,
+              dose_per_kg: perKg ?? (minKg !== null && maxKg !== null ? Math.round(((minKg + maxKg) / 2) * 10000) / 10000 : (minKg ?? maxKg)),
+              dose_min_per_kg: minKg,
+              dose_max_per_kg: maxKg,
               dose_unit: normSpaces(x.dose_unit),
               frequency: normSpaces(x.frequency),
               duration_days: normSpaces(x.duration_days),
-              max_volume_per_site_ml: maxSite !== null && Number.isFinite(maxSite) && maxSite > 0 ? maxSite : null,
+              course_min_days: cMin !== null ? Math.round(cMin) : null,
+              course_max_days: cMax !== null ? Math.round(cMax) : null,
+              max_volume_per_site_ml: maxSite,
               note: normSpaces(x.note)
             };
           })

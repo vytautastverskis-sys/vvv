@@ -133,6 +133,133 @@
     return null;
   }
 
+  function parseCourseRange(ruleOrText) {
+    const isObj = ruleOrText && typeof ruleOrText === "object";
+    const text = isObj ? String(ruleOrText.duration_days || "") : String(ruleOrText || "");
+    const s = text.trim().toLowerCase();
+    const isDoses = /kart|doz|suleid|injekc|mel[žz]im/.test(s);
+    const mode = isDoses ? "doses" : "days";
+
+    let min = isObj ? parsePositive(ruleOrText.course_min_days) : null;
+    let max = isObj ? parsePositive(ruleOrText.course_max_days) : null;
+
+    if (min === null && max === null && s) {
+      const rangeM = s.match(/(\d+)\s*(?:[-–—]|iki)\s*(\d+)/);
+      if (rangeM) {
+        min = parsePositive(rangeM[1]);
+        max = parsePositive(rangeM[2]);
+      } else {
+        const upToM = s.match(/(?:iki|maks\.?|ne\s+ilgiau\s+kaip)\s*(\d+)/);
+        if (upToM) {
+          max = parsePositive(upToM[1]);
+          min = 1;
+        } else {
+          const spec = parseCourseSpec(s);
+          if (spec.count) {
+            min = spec.count;
+            max = spec.count;
+          }
+        }
+      }
+    }
+
+    if (min !== null) min = Math.max(1, Math.round(min));
+    if (max !== null) max = Math.max(1, Math.round(max));
+    if (min !== null && max === null) max = min;
+    if (max !== null && min === null) min = 1;
+    if (min !== null && max !== null && min > max) [min, max] = [max, min];
+
+    return {
+      min,
+      max,
+      defaultCount: min,
+      mode
+    };
+  }
+
+  function parseDoseRange(rule, doseUnit) {
+    if (!rule || typeof rule !== "object") {
+      return { min: null, max: null, avg: null, defaultDose: null };
+    }
+    let min = parsePositive(rule.dose_min_per_kg);
+    let max = parsePositive(rule.dose_max_per_kg);
+
+    if (min === null && max === null) {
+      const txt = String(rule.dose_text || "").toLowerCase();
+      // Pvz. "1–2 ml / 50 kg" arba "10-20 mg/kg" arba "1-2 švirkšt."
+      const perWeightM = txt.match(/(\d+(?:[.,]\d+)?)\s*[-–—]\s*(\d+(?:[.,]\d+)?)\s*(ml|mg|g|vnt\.?|tabl\w*)\s*(?:\/|per|už)\s*(\d+(?:[.,]\d+)?)?\s*kg/);
+      if (perWeightM) {
+        const a = parsePositive(perWeightM[1]);
+        const b = parsePositive(perWeightM[2]);
+        const denom = parsePositive(perWeightM[4]) || 1;
+        if (a && b) {
+          min = Math.round((a / denom) * 100000) / 100000;
+          max = Math.round((b / denom) * 100000) / 100000;
+        }
+      } else if (doseUnit === "vnt/gyv") {
+        const pieceM = txt.match(/(\d+(?:[.,]\d+)?)\s*[-–—]\s*(\d+(?:[.,]\d+)?)\s*(?:[šs]virk[šs]t|bolius|tabl|vnt|kaps)/);
+        if (pieceM) {
+          min = parsePositive(pieceM[1]);
+          max = parsePositive(pieceM[2]);
+        }
+      }
+    }
+
+    const fallback = inferPerAnimalDose(rule, doseUnit);
+    if (min === null && max === null && fallback !== null) {
+      min = fallback;
+      max = fallback;
+    } else if (min !== null && max === null) {
+      max = fallback !== null && fallback >= min ? fallback : min;
+    } else if (max !== null && min === null) {
+      min = fallback !== null && fallback <= max ? fallback : max;
+    }
+
+    if (min !== null && max !== null && min > max) [min, max] = [max, min];
+    const avg = min !== null && max !== null
+      ? Math.round(((min + max) / 2) * 100000) / 100000
+      : (fallback ?? null);
+
+    return {
+      min,
+      max,
+      avg,
+      defaultDose: avg
+    };
+  }
+
+  function evaluateCourseStockFit({ stockQty, singleDoseGroup, courseRange, currentCount, courseMode = "days", intervalHours = 24 } = {}) {
+    const stock = Number(stockQty);
+    const single = parsePositive(singleDoseGroup);
+    if (!Number.isFinite(stock) || stock < 0 || !single || !courseRange || !courseRange.min) {
+      return { fitsCurrent: true, fitsMin: true, suggestedCount: null, neededForMin: null, neededForCurrent: null };
+    }
+    const calcDoses = (cnt) => {
+      if (courseMode === "doses") return Math.max(1, Math.round(cnt));
+      const iv = parsePositive(intervalHours) || 24;
+      return cnt <= 1 ? 1 : Math.max(1, Math.ceil((cnt * 24) / iv - 1e-9));
+    };
+    const minC = courseRange.min;
+    const maxC = courseRange.max || minC;
+    const curC = parsePositive(currentCount) ? Math.round(currentCount) : minC;
+    const neededForMin = round2(single * calcDoses(minC));
+    const neededForCurrent = round2(single * calcDoses(curC));
+    const fitsMin = stock + 1e-9 >= neededForMin;
+    const fitsCurrent = stock + 1e-9 >= neededForCurrent;
+
+    let suggestedCount = null;
+    if (!fitsCurrent && fitsMin) {
+      const upper = Math.min(curC - 1, maxC);
+      for (let c = upper; c >= minC; c--) {
+        if (stock + 1e-9 >= round2(single * calcDoses(c))) {
+          suggestedCount = c;
+          break;
+        }
+      }
+    }
+    return { fitsCurrent, fitsMin, suggestedCount, neededForMin, neededForCurrent };
+  }
+
   function calculateDosage(params) {
     const weightKg = parsePositive(params?.weightKg);
     const animalCountRaw = params?.animalCount === undefined || params?.animalCount === "" ? 1 : Number(params.animalCount);
@@ -566,12 +693,15 @@
     calculateDosage,
     classifyCattleBreed,
     estimateAnimalWeight,
+    evaluateCourseStockFit,
     getCardDosingRules,
     getMatchingDosingRules,
     inferDoseUnit,
     inferPerAnimalDose,
     parseCourseDaysNum,
+    parseCourseRange,
     parseCourseSpec,
+    parseDoseRange,
     parseFrequencyHours,
     parseStrengthMgPerMl,
     renderDosageCalculatorPanel

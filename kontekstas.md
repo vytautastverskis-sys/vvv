@@ -1163,3 +1163,22 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - **Kas padaryta:**
   - Papildytas `teisine_baze/Kaskada_ir_ne_pagal_lapeli_Reglamentas_2019_6_ir_LT.md` skyriumi apie ekologinius ūkius (Regl. (ES) 2018/848 II priedo II d. 1.5.2.5 p., 2026-12-29 paskelbtas Regl. (ES) 2026/2818, panaikinantis 48 val. minimumą prie 0 d. išlaukos, ir EK pranešimas OJ C 126/2022) su oficialiomis EUR-Lex nuorodomis.
   - Užfiksuotas naudotojo ateities reikalavimas: prie išlaukų programėlėje (kaskados ir eko režimuose) pridėti tiesioginę nuorodą į atitinkamą teisinį dokumentą.
+
+
+---
+
+## 2026-12-30 — Min/max dozavimas, kurso likučio patikra ir „Kaskados“ (Regl. (ES) 2019/6) išlaukų skaičiuoklė
+
+- **Šaka:** `work/kaskada-ir-min-max-dozavimas-20261230` (atsarginė šaka `backup/main-before-kaskada-ir-min-max-dozavimas-20261230`)
+- **Kas padaryta:**
+  1. **Vaisto kortelė ir PDF nuskaitymas (`js/catalog-withdrawal-assist.js`, `js/dosage-calculator.js`):**
+     - Pridėti struktūrizuoti `dose_min_per_kg`, `dose_max_per_kg`, `course_min_days`, `course_max_days` laukai DI PDF skaitytuve ir analizatoriuje.
+     - Pridėtos `parseCourseRange`, `parseDoseRange` ir `evaluateCourseStockFit` funkcijos (veikia ir su jau anksčiau nuskaitytomis kortelėmis iš teksto).
+  2. **Protingas siūlymas ir likučio / ribų patikra (`js/treatments.js`):**
+     - Pasirinkus vaistą pagal nutylėjimą siūloma **vidutinė dozė** ir **standartinis (`min`) kursas** su greitais mygtukais `Min / Vid. / Maks.` ir `Min / Maks.` kursui.
+     - Jei sandėlyje nepakanka ilgesniam kursui, bet užtenka lapelio `min–max` ribose – rodomas pasiūlymas su mygtuku pritaikyti prie likučio (nieko tyliai nemažina); jei neužtenka net `min` – rodomas raudonas įspėjimas.
+     - Viršijus lapelio maks. kursą ar dozę, rodomas perspėjimas su 1 paspaudimo mygtuku `Įjungti Kaskadą (×1,5)`.
+  3. **„Kaskados“ (Regl. (ES) 2019/6 113, 115 str.) išlaukų skaičiuoklė (`js/treatments.js`, `vetas3.html`):**
+     - Prie kiekvieno vaisto išlaukų pridėta kompaktiška varnelė `Kaskada / ne pagal lapelį (ES 2019/6)` ir tiesioginė nuoroda `📄 Regl. (ES) 2019/6` į EUR-Lex.
+     - Pažymėjus atrakinamos **tik šio gydymo** išlaukos (`withdrawalRulesToSave` tuščias – pačios kortelės nekeičia), `DRAUDŽIAMA` eilutės niekada neatrakinamos, skaičiuojama `× 1,5` su apvalinimu į viršų (ir `0 d. → 1 d.`, valandos↔paros konversija, bei `Min. 7 d. pienui / 28 d. mėsai`), įspėjama įvedus trumpesnę nei 115 str. minimumas, išsaugoma taisant juodraštį ir automatiškai įrašoma į **Gydymo žurnalo 12 skiltį** (`formatMedicationWithhold`).
+- **Testai:** `node --check js/*.js` OK; naujas `tests/cascade-and-minmax-dosing.test.cjs` PASS; visa vietinė testų rinktinė **54/54 PASS**.

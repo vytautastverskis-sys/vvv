@@ -475,7 +475,7 @@ assert.equal(nodes.get("t-outcome").value, "Gydoma");
 assert.ok(html.includes('id="t-voice-panel"'));
 assert.ok(html.includes('id="t-vguide-bar"'));
 assert.ok(html.includes('id="t-vguide-auto"'));
-assert.ok(html.includes('js/treatments.js?v=20261230-group1'));
+assert.ok(html.includes('js/treatments.js?v=20261230-kaskada1'));
 assert.ok(html.includes('js/voice-input.js?v=20261229-voice4'));
 assert.ok(html.includes('js/voice-treatment.js?v=20261230-guide6'));
 
