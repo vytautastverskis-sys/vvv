@@ -349,6 +349,7 @@
         isLast: doseNum === totalDoses,
         role,
         isDraft: isDraftTreat(t),
+        hasPendingContinuationDraft: !isDraftTreat(t) && Boolean(findLatestContinuationDraft(t, med, allTreatments)),
         isNarcotic,
         farmId: t.farm_id || "",
         animalId: primaryAnimalId,
@@ -687,6 +688,29 @@
     return { rootId, totalDays, nextDate: lastEndDate };
   }
 
+  function findLatestContinuationDraft(tr, med, allTreatments) {
+    if (!tr || !med) return null;
+    const rootId = tr.parent_treatment_id || tr.id;
+    const medKey = String(med.med_key || "").trim();
+    const medName = String(med.name || "").trim().toLowerCase();
+    const drafts = [];
+    for (const other of allTreatments || []) {
+      if (!other || other.id === tr.id || isCancelledTreat(other)) continue;
+      if (other.parent_treatment_id !== rootId || !isDraftTreat(other)) continue;
+      const matchMed = (other.meds || []).find((m) =>
+        m && ((medKey && m.med_key === medKey) || (!medKey && String(m.name || "").trim().toLowerCase() === medName))
+      );
+      if (matchMed) drafts.push({ treat: other, med: matchMed });
+    }
+    if (!drafts.length) return null;
+    drafts.sort((a, b) => {
+      const dCmp = String(b.treat.date || "").localeCompare(String(a.treat.date || ""));
+      if (dCmp !== 0) return dCmp;
+      return String(b.treat.createdAt || "").localeCompare(String(a.treat.createdAt || ""));
+    });
+    return drafts[0];
+  }
+
   function recomputeCascadeForMed(med, card, newDays, species) {
     const leafletMax = getLeafletMaxCourseDays(card, species, med.route || "");
     const rules = Array.isArray(med.withdrawalRulesSnapshot) ? med.withdrawalRulesSnapshot : [];
@@ -748,7 +772,7 @@
 
     const curDays = Number(med.courseDays) > 1 ? Math.round(Number(med.courseDays)) : 1;
     const newDays = curDays + delta;
-    if (newDays < 1) return { ok: false, message: "Kursas negali būti trumpesnis nei 1 diena." };
+    if (isDraftTreat(tr) && newDays < 1) return { ok: false, message: "Kursas negali būti trumpesnis nei 1 diena." };
 
     const card = (mDb.catalog && mDb.catalog[med.med_key]) || null;
     const intervalHours = Number(med.intervalHours) > 0 ? Number(med.intervalHours) : 24;
@@ -757,7 +781,7 @@
       : (d <= 1 ? 1 : Math.max(1, Math.ceil((d * 24) / intervalHours - 1e-9)));
 
     const oldDoses = calcDoses(curDays);
-    const newDoses = calcDoses(newDays);
+    const newDoses = calcDoses(Math.max(1, newDays));
     const perDoseQty = oldDoses > 0 ? (Number(med.qty) / oldDoses) : Number(med.qty);
     const qtyDelta = round2((newDoses - oldDoses) * perDoseQty);
 
@@ -803,12 +827,46 @@
       };
     }
 
-    // 2. PATVIRTINTAS ŽURNALUI — trumpinti ar koreguoti negalima; „+“ sukuria naują +1 d. tęsinio juodraštį!
+    // 2. PATVIRTINTAS ŽURNALUI — seno įrašo neliečiam, bet „−“ leidžia atšaukti ką tik pridėtą nepatvirtintą tęsinio juodraštį!
     if (delta < 0) {
+      const latest = findLatestContinuationDraft(tr, med, tDb.treatments || []);
+      if (!latest) {
+        return {
+          ok: false,
+          mode: "finalized_locked",
+          message: "Patvirtinto VMVT įrašo trumpinti negalima — pridėtų nepatvirtintų tęsinio dienų nebėra."
+        };
+      }
+      const dTreat = latest.treat;
+      const dMed = latest.med;
+      const removedWd = computeMedWithdrawalDays(dMed);
+      // Grąžinam vaistą į sandėlį ir pašalinam susietą judėjimą
+      for (const dm of dTreat.meds || []) {
+        if (!dm) continue;
+        const b = findBatch(mDb, dm.batchId);
+        if (b && Number(dm.qty) > 0) {
+          b.qty_left = round2(Number(b.qty_left || 0) + Number(dm.qty));
+        }
+      }
+      if (Array.isArray(mDb.movements)) {
+        mDb.movements = mDb.movements.filter((mv) => !mv || mv.treatment_id !== dTreat.id);
+      }
+      tDb.treatments = (tDb.treatments || []).filter((x) => !x || x.id !== dTreat.id);
+      const daily = ensureDailyState(tDb);
+      for (const k of Object.keys(daily.marks)) {
+        if (k.startsWith(`med:${dTreat.id}:`)) delete daily.marks[k];
+      }
+      for (const k of Object.keys(daily.schedules)) {
+        if (k.startsWith(`${dTreat.id}:`)) delete daily.schedules[k];
+      }
+      if (!opts.tDb) persistBoth(mDb, tDb);
+      const wdDelta = (oldWd.maxDays ?? 0) - (removedWd.maxDays ?? 0);
       return {
-        ok: false,
-        mode: "finalized_locked",
-        message: "Patvirtinto VMVT įrašo trumpinti ar koreguoti negalima — leidžiama tik pridėti naują tęsinio dieną (+)."
+        ok: true,
+        mode: "continuation_draft_removed",
+        courseDelta: -1,
+        wdDelta,
+        message: `Atšaukta pridėta tęsinio diena (${dTreat.date || ""}), vaistas (${fmtNum(dMed.qty)} ${dMed.unit}) grąžintas į sandėlį.`
       };
     }
 
@@ -1211,8 +1269,10 @@
       const stepper = h("div", "dt-stepper");
       const minusBtn = h("button", "dt-step-btn", "−");
       minusBtn.type = "button";
-      minusBtn.disabled = item.totalDays <= 1 || item.isNarcotic || !item.isDraft;
-      minusBtn.title = !item.isDraft ? "Patvirtinto VMVT įrašo trumpinti negalima" : "Sutrumpinti 1 diena";
+      minusBtn.disabled = item.isNarcotic || (item.isDraft ? item.totalDays <= 1 : !item.hasPendingContinuationDraft);
+      minusBtn.title = !item.isDraft
+        ? (item.hasPendingContinuationDraft ? "Atšaukti paskutinę pridėtą tęsinio juodraščio dieną (grąžinti į sandėlį)" : "Patvirtinto VMVT įrašo trumpinti negalima")
+        : "Sutrumpinti 1 diena";
       minusBtn.onclick = (e) => {
         e.stopPropagation();
         const res = adjustCourseDays(item.treatmentId, item.medIndex, -1);

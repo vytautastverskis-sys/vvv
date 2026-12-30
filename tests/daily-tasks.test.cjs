@@ -282,12 +282,24 @@ const sampleCatalog = {
   const add6 = api.adjustCourseDays("t_fin_3d", 0, 1, { tDb: tDbReal, mDb: mDbObj });
   assert.strictEqual(add6.ok, true);
   assert.strictEqual(add6.cascadeEnabled, true, "day 6 exceeding 5d leaflet max MUST enable Cascade");
+  assert.strictEqual(mDbObj.batches.b_obj.qty_left, 40, "3 added days deducted 60 ml total");
+
+  // Now minus button on finalized treatment undoes the 3 added continuation drafts cleanly & restores stock!
+  const undo1 = api.adjustCourseDays("t_fin_3d", 0, -1, { tDb: tDbReal, mDb: mDbObj });
+  assert.strictEqual(undo1.ok, true);
+  assert.strictEqual(undo1.mode, "continuation_draft_removed");
+  assert.strictEqual(mDbObj.batches.b_obj.qty_left, 60);
+  assert.strictEqual(api.adjustCourseDays("t_fin_3d", 0, -1, { tDb: tDbReal, mDb: mDbObj }).ok, true);
+  assert.strictEqual(api.adjustCourseDays("t_fin_3d", 0, -1, { tDb: tDbReal, mDb: mDbObj }).ok, true);
+  assert.strictEqual(mDbObj.batches.b_obj.qty_left, 100, "all stock restored after undoing continuation drafts");
+  assert.strictEqual(tDbReal.treatments.length, 1, "only original finalized record remains");
+  assert.strictEqual(api.adjustCourseDays("t_fin_3d", 0, -1, { tDb: tDbReal, mDb: mDbObj }).ok, false, "once back at finalized record, minus locks again");
 }
 
 // 6. Verify HTML wiring
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('data-tab="daily"'));
 assert.ok(html.includes('id="tab-daily"'));
-assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily5'));
+assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily7'));
 
 console.log("daily-tasks.test.cjs PASS");

@@ -1251,6 +1251,15 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - **Pakeista:** `css/app.css` `@media (max-width: 700px)` nuimti išoriniai rėmeliai (`.dt-shell`, `.dt-tasks-wrap`), o išskleista kortelė (`.dt-card.is-expanded`) atidaroma per visą telefono ekraną nuo pat viršaus (`position: fixed; inset: 0; height: 100dvh`) su kompaktišku 2 stulpelių išdėstymu, kad visa kortelė sutilptų viename telefono ekrane; `vetas3.html` `?v=20261230-daily6`.
 - **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
 
+---
+
+## 2026-12-30 — „Dienos darbai“: mygtukas `−` atšaukia pridėtas nepatvirtintas tęsinio dienas (grąžina į sandėlį)
+
+- **Šaka:** `work/dienos-darbai-minus-tesinio-juodrastis-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-minus-tesinio-juodrastis-20261230`)
+- **Pakeista:** `js/daily-tasks.js` pridėta `findLatestContinuationDraft` — spaudžiant `−` prie patvirtinto VMVT gydymo, jei yra nepatvirtintų per `+` pridėtų tęsinio juodraščių, pašalina naujausią tęsinio juodraštį ir grąžina vaisto kiekį į sandėlį (o pasiekus pradinį patvirtintą įrašą, `−` vėl užsirakina); `vetas3.html` `?v=20261230-daily7`; `tests/daily-tasks.test.cjs` papildytas 3× `+` → 3× `−` sandėlio grąžinimo ir užrakto testu.
+- **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
+
+
 
 
 
