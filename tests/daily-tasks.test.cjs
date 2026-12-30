@@ -125,10 +125,12 @@ const sampleCatalog = {
   assert.strictEqual(tDb.treatments[1].meds[0].withdrawalRulesSnapshot[0].duration, 4);
 
   // Udder quarter toggle (KP / DP / KU / DU)
-  const q1 = api.toggleUdderQuarter("t_draft", "DU", { tDb });
-  assert.deepStrictEqual(q1, ["KP", "DU"]);
-  const q2 = api.toggleUdderQuarter("t_draft", "KP", { tDb });
-  assert.deepStrictEqual(q2, ["DU"]);
+  const q1 = api.toggleUdderQuarter("t_draft", "DU", { tDb, mDb });
+  assert.strictEqual(q1.ok, true);
+  assert.deepStrictEqual([...q1.quarters], ["KP", "DU"]);
+  const q2 = api.toggleUdderQuarter("t_draft", "KP", { tDb, mDb });
+  assert.strictEqual(q2.ok, true);
+  assert.deepStrictEqual([...q2.quarters], ["DU"]);
 
   // Control checkup after +2 d.
   const chk = api.createControlCheckup({ treatmentId: "t_draft", animalId: "LT0001", dueDate: "2027-01-01" }, { tDb });
@@ -299,12 +301,53 @@ const sampleCatalog = {
   mDbObj.batches.b_obj.qty_left = 0;
   const snapEmpty = api.getDailyTasksSnapshot("2026-12-30", { tDb: tDbReal, mDb: mDbObj, aDb: aDbObj, today: "2026-12-30" });
   assert.strictEqual(snapEmpty.visibleList[0].stockShortage, true, "must flag stockShortage inside card when batch is empty");
+
+  // Finalized treatment blocks quarter edits
+  assert.strictEqual(api.toggleUdderQuarter("t_fin_3d", "KP", { tDb: tDbReal, mDb: mDbObj }).ok, false, "finalized quarters cannot be edited");
 }
 
-// 6. Verify HTML wiring
+// 6. Toggling udder quarters on draft scales intramammary med qty/dose/stock but leaves systemic i/m med untouched
+{
+  const mDbQ = {
+    catalog: {},
+    batches: {
+      b_imm: { id: "b_imm", qty_left: 20, unit: "vnt." },
+      b_sys: { id: "b_sys", qty_left: 50, unit: "ml" }
+    },
+    movements: [
+      { treatment_id: "t_q", batch_id: "b_imm", qty: 3 },
+      { treatment_id: "t_q", batch_id: "b_sys", qty: 30 }
+    ]
+  };
+  const tDbQ = {
+    treatments: [{
+      id: "t_q", farm_id: "f1", date: "2026-12-30", animal_num: "LT0001",
+      diag: "Klinikinis mastitas", outcome: "Gydoma", seq_no: null, journal_status: "draft",
+      udder_quarters: ["KU"],
+      meds: [
+        { batchId: "b_imm", med_key: "albiotic", name: "Albiotic", route: "Intramaminis vartojimas", qty: 3, unit: "vnt.", courseDays: 3, courseMode: "doses", intervalHours: 12 },
+        { batchId: "b_sys", med_key: "melovem", name: "Melovem", route: "s/c", qty: 30, unit: "ml", courseDays: 1, courseMode: "days", intervalHours: 24 }
+      ]
+    }]
+  };
+  const r2 = api.toggleUdderQuarter("t_q", "KP", { tDb: tDbQ, mDb: mDbQ });
+  assert.strictEqual(r2.ok, true);
+  assert.strictEqual(tDbQ.treatments[0].meds[0].qty, 6, "intramammary qty must double for 2 quarters");
+  assert.strictEqual(mDbQ.batches.b_imm.qty_left, 17, "intramammary stock must deduct +3");
+  assert.strictEqual(tDbQ.treatments[0].meds[1].qty, 30, "systemic med qty must NOT change");
+  assert.strictEqual(mDbQ.batches.b_sys.qty_left, 50, "systemic stock must NOT change");
+
+  const r3 = api.toggleUdderQuarter("t_q", "DP", { tDb: tDbQ, mDb: mDbQ });
+  assert.strictEqual(r3.ok, true);
+  assert.strictEqual(tDbQ.treatments[0].meds[0].qty, 9, "intramammary qty must triple for 3 quarters");
+  assert.strictEqual(mDbQ.batches.b_imm.qty_left, 14);
+  assert.strictEqual(mDbQ.movements[0].qty, 9, "movement qty synced");
+}
+
+// 7. Verify HTML wiring
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('data-tab="daily"'));
 assert.ok(html.includes('id="tab-daily"'));
-assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily8'));
+assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily9'));
 
 console.log("daily-tasks.test.cjs PASS");

@@ -1267,6 +1267,15 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - **Pakeista:** `js/daily-tasks.js` išskleistoje kortelėje rodoma pranešimų juosta ir aiškus raudonas įspėjimas po `− / +` kai sandėlyje nepakanka likučio pratęsimui (užrakinant `+`), taip pat pašalintas mygtukas „← Grąžinti į vietą“ (kortelę galima užverti paspaudus jos viršutinę eilutę); `vetas3.html` `?v=20261230-daily8`; `tests/daily-tasks.test.cjs` papildytas `stockShortage` patikra.
 - **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
 
+---
+
+## 2026-12-30 — „Dienos darbai“: tešmens ketvirčių keitimas perskaičiuoja intramaminio vaisto dozę, kiekį ir sandėlį
+
+- **Šaka:** `work/dienos-darbai-ketvirciai-doze-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-ketvirciai-doze-20261230`)
+- **Pakeista:** `js/daily-tasks.js` `toggleUdderQuarter` juodraštiniuose gydymuose perskaičiuoja intramaminių vaistų (`isIntramammaryMed`) dozę, kiekį, sandėlio likutį ir judėjimą pagal ketvirčių skaičių (sisteminiams vaistams `i/m`, `i/v`, `s/c` dozė nesikeičia) bei sinchronizuoja `tr.diag` Gydymų žurnalui; jei sandėlyje nepakanka likučio — pakeitimą blokuoja su įspėjimu; patvirtintiems VMVT įrašams ketvirčių keitimas užrakintas; `vetas3.html` `?v=20261230-daily9`; `tests/daily-tasks.test.cjs` papildytas intramaminio vs. sisteminio vaisto testu.
+- **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
+
+
 
 
 

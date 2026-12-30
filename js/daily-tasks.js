@@ -966,15 +966,98 @@
 
   function toggleUdderQuarter(treatmentId, quarterCode, opts = {}) {
     const tDb = opts.tDb || root.loadT();
+    const mDb = opts.mDb || (typeof root.loadM === "function" ? root.loadM() : { catalog: {}, batches: {}, movements: [] });
     const tr = (tDb.treatments || []).find((x) => x.id === treatmentId);
-    if (!tr) return [];
-    const cur = Array.isArray(tr.udder_quarters) ? tr.udder_quarters.slice() : [];
-    const idx = cur.indexOf(quarterCode);
-    if (idx >= 0) cur.splice(idx, 1);
-    else cur.push(quarterCode);
-    tr.udder_quarters = cur;
-    if (!opts.tDb) persistT(tDb);
-    return cur;
+    if (!tr) return { ok: false, quarters: [], message: "Gydymo įrašas nerastas." };
+
+    if (!isDraftTreat(tr)) {
+      return {
+        ok: false,
+        quarters: Array.isArray(tr.udder_quarters) ? tr.udder_quarters.slice() : [],
+        message: "Patvirtinto VMVT įrašo ketvirčių keisti negalima."
+      };
+    }
+
+    const duApi = root.vetDiagnosesUdder;
+    const prevQuarters = Array.isArray(tr.udder_quarters) && tr.udder_quarters.length
+      ? tr.udder_quarters.slice()
+      : (duApi && typeof duApi.parseUdderQuartersFromDiagnosis === "function"
+          ? duApi.parseUdderQuartersFromDiagnosis(tr.diag || "")
+          : []);
+    const nextQuarters = prevQuarters.slice();
+    const idx = nextQuarters.indexOf(quarterCode);
+    if (idx >= 0) nextQuarters.splice(idx, 1);
+    else nextQuarters.push(quarterCode);
+
+    const oldQ = Math.max(1, prevQuarters.length);
+    const newQ = Math.max(1, nextQuarters.length);
+
+    // Tik intramaminiams (į tešmenį) vaistams dozė ir kiekis tiesiogiai priklauso nuo ketvirčių skaičiaus!
+    // Sisteminiams (i/m, i/v, s/c, per os) vaistams dozė nesikeičia.
+    const plannedUpdates = [];
+    if (oldQ !== newQ) {
+      for (const m of tr.meds || []) {
+        if (!m || !isIntramammaryMed(m)) continue;
+        if (String(m.kind || "").toLowerCase() === "narkotinis") continue;
+        const curQty = Number(m.qty);
+        if (!Number.isFinite(curQty) || curQty <= 0) continue;
+        const newQty = round2((curQty / oldQ) * newQ);
+        const qtyDelta = round2(newQty - curQty);
+        const batch = findBatch(mDb, m.batchId);
+        if (qtyDelta > 0 && batch) {
+          const free = typeof root.availableQty === "function"
+            ? root.availableQty(batch, (typeof root.loadN === "function" ? root.loadN().pending : []))
+            : Number(batch.qty_left || 0);
+          if (qtyDelta > free + 1e-9) {
+            return {
+              ok: false,
+              quarters: prevQuarters,
+              message: `Sandėlyje nepakanka „${m.name}“ likučio ${newQ} ketvirčiams (reikia +${fmtNum(qtyDelta)} ${m.unit}, laisva: ${fmtNum(free)} ${m.unit}).`
+            };
+          }
+        }
+        plannedUpdates.push({ m, batch, newQty, qtyDelta });
+      }
+    }
+
+    // Pritaikom pakeitimus atomiškai
+    let changedMeds = 0;
+    for (const u of plannedUpdates) {
+      if (u.batch && u.qtyDelta !== 0) {
+        u.batch.qty_left = round2(Number(u.batch.qty_left || 0) - u.qtyDelta);
+      }
+      u.m.qty = u.newQty;
+      const courseMode = u.m.courseMode === "doses" ? "doses" : "days";
+      const rawDays = Number(u.m.courseDays);
+      const totalDays = Number.isFinite(rawDays) && rawDays > 1 ? Math.round(rawDays) : 1;
+      const intervalHours = Number(u.m.intervalHours) > 0 ? Number(u.m.intervalHours) : 24;
+      const totalDoses = courseMode === "doses"
+        ? totalDays
+        : (totalDays <= 1 ? 1 : Math.max(1, Math.ceil((totalDays * 24) / intervalHours - 1e-9)));
+      const perDose = totalDoses > 0 ? round2(u.newQty / totalDoses) : u.newQty;
+      u.m.dose = `${fmtNum(perDose)} ${u.m.unit || "vnt."} per kartą`;
+      const mov = (mDb.movements || []).find((mv) => mv && mv.treatment_id === tr.id && mv.batch_id === u.m.batchId);
+      if (mov) mov.qty = u.newQty;
+      changedMeds += 1;
+    }
+
+    tr.udder_quarters = nextQuarters;
+    if (duApi && typeof duApi.applyUdderQuartersToDiagnosis === "function" && tr.diag) {
+      tr.diag = duApi.applyUdderQuartersToDiagnosis(tr.diag, nextQuarters);
+    }
+
+    if (!opts.tDb) {
+      if (changedMeds > 0) persistBoth(mDb, tDb);
+      else persistT(tDb);
+    }
+    return {
+      ok: true,
+      quarters: nextQuarters,
+      changedMeds,
+      message: changedMeds > 0
+        ? `Ketvirčiai atnaujinti (${newQ} ketv.) — intramaminio vaisto dozė ir sandėlis perskaičiuoti.`
+        : `Ketvirčiai atnaujinti (sisteminio vaisto dozė nesikeičia).`
+    };
   }
 
   function setTreatmentOutcome(treatmentId, outcome, opts = {}) {
@@ -1384,12 +1467,16 @@
       // Tešmens ketvirčių apskritimas (visada kai diagnozė mastitas arba intramaminis vaistas)
       if (item.isMastitis) {
         const uBox = h("div", "dt-udder-box");
-        uBox.appendChild(buildQuarterSvg(item.udderQuarters, true, (code) => {
-          toggleUdderQuarter(item.treatmentId, code);
+        uBox.appendChild(buildQuarterSvg(item.udderQuarters, item.isDraft, (code) => {
+          const res = toggleUdderQuarter(item.treatmentId, code);
+          if (res && res.message) uiState.notice = { type: res.ok ? "ok" : "err", text: res.message };
           renderDailyTasksTab();
         }));
         const uTxt = h("div");
         uTxt.appendChild(h("div", "dt-flbl", "Tešmens ketvirčiai"));
+        if (!item.isDraft) {
+          uTxt.appendChild(h("div", "dt-stop-note", "Patvirtinto VMVT įrašo ketvirčių keisti negalima."));
+        }
         uBox.appendChild(uTxt);
         exp.appendChild(uBox);
       }
