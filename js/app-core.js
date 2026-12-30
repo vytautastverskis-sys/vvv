@@ -579,7 +579,11 @@ function loadM(){
 function loadT(){
   let t;
   try{ t = JSON.parse(localStorage.getItem(STORE_T)) || {}; }catch(e){ t = {}; }
-  return { treatments: t.treatments || [], prescriptions: Array.isArray(t.prescriptions) ? t.prescriptions : [] };
+  return {
+    treatments: t.treatments || [],
+    prescriptions: Array.isArray(t.prescriptions) ? t.prescriptions : [],
+    ...(t.dailyTasks && typeof t.dailyTasks === "object" ? { dailyTasks: t.dailyTasks } : {})
+  };
 }
 function loadProviderProfile(){
   let p;

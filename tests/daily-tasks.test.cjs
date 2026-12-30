@@ -217,21 +217,76 @@ const sampleCatalog = {
   assert.strictEqual(tDb.dailyTasks.schedules["t_tr:2"].stoppedAfterDose, 0);
 }
 
-// 5. Regression test: real loadA() returns aDb.animals as an Object map {}, NOT an Array!
+// 5. Regression tests: real app shapes (aDb.animals Object, mDb.batches Object, t.animal_num, mastitis i/m, future-date lock, finalized chain Cascade, draft-only stop)
 {
-  const snapObj = api.getDailyTasksSnapshot("2026-12-30", {
-    tDb: { treatments: [] },
-    mDb: { catalog: {}, batches: [] },
-    aDb: { animals: { "LT0001": { id: "LT0001", ear: "LT0001", pen: "G1" } }, farms: {} },
-    today: "2026-12-30"
-  });
-  assert.strictEqual(snapObj.counts.vet, 0);
+  const mDbObj = {
+    catalog: {
+      penstrep: {
+        leafletData: {
+          dosing_rules: [{ species: "Galvijas", route: "i/m", duration_days: "3–5 d.", course_min_days: 3, course_max_days: 5 }]
+        },
+        withdrawalRules: [
+          { species: "Galvijas", route: "i/m", production: "Pienas", duration: 4, unit: "days" },
+          { species: "Galvijas", route: "i/m", production: "Mėsa", duration: 14, unit: "days" }
+        ]
+      }
+    },
+    batches: {
+      "b_obj": { id: "b_obj", qty_left: 100, unit: "ml", owner: "vet" }
+    },
+    movements: []
+  };
+  const tDbReal = {
+    treatments: [
+      {
+        id: "t_fin_3d", farm_id: "f1", date: "2026-12-28", animal_num: "LT0000998877",
+        diag: "Klinikinis mastitas", outcome: "Gydoma", seq_no: 42, journal_status: "finalized",
+        withdrawalSpecies: "Galvijas",
+        meds: [{
+          batchId: "b_obj", med_key: "penstrep", name: "Pen-Strep", qty: 60, unit: "ml", route: "i/m",
+          courseDays: 3, courseMode: "days", intervalHours: 24,
+          withdrawalRulesSnapshot: [{ production: "Pienas", duration: 4, unit: "days" }]
+        }]
+      }
+    ]
+  };
+  const aDbObj = { animals: { "f1::LT0000998877": { number: "LT0000998877", pen: "G2" } }, farms: {} };
+
+  const snapObj = api.getDailyTasksSnapshot("2026-12-30", { tDb: tDbReal, mDb: mDbObj, aDb: aDbObj, today: "2026-12-30" });
+  assert.strictEqual(snapObj.counts.vet, 1);
+  assert.strictEqual(snapObj.visibleList[0].animalLabel, "LT0000998877", "must read real t.animal_num");
+  assert.strictEqual(snapObj.visibleList[0].isMastitis, true, "mastitis diagnosis must show quarters even for i/m med");
+  assert.deepStrictEqual([...snapObj.diagSuggestions], ["Klinikinis mastitas"]);
+
+  // Future date marking must be blocked
+  const futRes = api.markTaskDone(snapObj.visibleList[0].taskKey, "2026-12-31", { tDb: tDbReal, today: "2026-12-30" });
+  assert.strictEqual(futRes, null, "must block marking future dates");
+
+  // Finalized treatment: minus is blocked, stopMedOnly is blocked
+  assert.strictEqual(api.adjustCourseDays("t_fin_3d", 0, -1, { tDb: tDbReal, mDb: mDbObj }).ok, false, "finalized cannot be shortened");
+  assert.strictEqual(api.stopMedOnly("t_fin_3d", 0, { tDb: tDbReal }).ok, false, "finalized cannot be stopped");
+
+  // Finalized treatment: +1 d. (day 4 of 5 max) -> normal leaflet withdrawal (no Cascade)
+  const add4 = api.adjustCourseDays("t_fin_3d", 0, 1, { tDb: tDbReal, mDb: mDbObj });
+  assert.strictEqual(add4.ok, true);
+  assert.strictEqual(add4.cascadeEnabled, false, "day 4 within 5d leaflet max must NOT enable Cascade");
+  assert.strictEqual(mDbObj.batches.b_obj.qty_left, 80, "object batch stock must deduct 20 ml");
+
+  // +1 d. (day 5 of 5 max) -> still normal withdrawal
+  const add5 = api.adjustCourseDays("t_fin_3d", 0, 1, { tDb: tDbReal, mDb: mDbObj });
+  assert.strictEqual(add5.ok, true);
+  assert.strictEqual(add5.cascadeEnabled, false, "day 5 within 5d leaflet max must NOT enable Cascade");
+
+  // +1 d. (day 6 > 5 max) -> Cascade (x1.5) activates automatically!
+  const add6 = api.adjustCourseDays("t_fin_3d", 0, 1, { tDb: tDbReal, mDb: mDbObj });
+  assert.strictEqual(add6.ok, true);
+  assert.strictEqual(add6.cascadeEnabled, true, "day 6 exceeding 5d leaflet max MUST enable Cascade");
 }
 
 // 6. Verify HTML wiring
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('data-tab="daily"'));
 assert.ok(html.includes('id="tab-daily"'));
-assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily3'));
+assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily4'));
 
 console.log("daily-tasks.test.cjs PASS");

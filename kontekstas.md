@@ -1218,3 +1218,21 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - **Pakeista:** `js/daily-tasks.js` dabar palaiko tiek objekto (`Object.entries`), tiek masyvo formatą `aDb.animals` bei saugiai tikrina `Array.isArray(tDb.treatments)`; `vetas3.html` atnaujinta `?v=20261230-daily3`; `tests/daily-tasks.test.cjs` papildytas regresijos testu su `aDb.animals` objektu.
 - **Testai:** `node --check js/*.js` OK; visa vietinė testų rinktinė **55/55 PASS**.
 
+---
+
+## 2026-12-30 — „Dienos darbai“ pilnas sutvarkymas ir mygtukų suderinimas su VMVT taisyklėmis
+
+- **Šaka:** `work/dienos-darbai-pilnas-sutvarkymas-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-pilnas-sutvarkymas-20261230`)
+- **Ištaisytos techninės klaidos:**
+  - `js/app-core.js` `loadT()` dabar išsaugo `t.dailyTasks` lauką; `js/daily-tasks.js` saugo per tikrąją `persist` / `persistMany` (`STORE_T` / `STORE_M`), palaiko `mDb.batches` objekto formatą, skaito realų `t.animal_num`, kviečia tikrą `startTreatmentContinuation(id)`, o paieškos laukelis rašant nebeparmeta fokusavimo.
+- **Suderintos UX ir VMVT taisyklės:**
+  - **Kalendorius:** žymėti atliktus leidžiama tik šiandienai ir ankstesnėms dienoms (ateities dienos – tik peržiūra); nuimant ankstesnės dienos atlikimo žymą reikalaujama patvirtinimo.
+  - **Vėluojantys iš vakar (`+1 d.`):** VMVT žurnalo įrašas nekeičiamas — pasislenka tik grafikas ir galutinė išlauka (`plannedLastDoseAt`, `milk_withdrawal_until`, `meat_withdrawal_until`).
+  - **`⚑ PASKUTINIS` ir kvadratukas prieš `Mano darbai`:** paspaudus `Nereikia (Pasveiko)` arba uždėjus mažą kvadratuką prieš `Mano darbai` (pagal nutylėjimą neuždėtas), iškart užfiksuojama baigtis `Pasveiko`.
+  - **Paieška:** pridėta viršutinė užuomina ir greitieji esamų diagnozių pasiūlymai.
+  - **Kursas (`− / +`) patvirtintam VMVT įrašui:** `−` užrakintas; `+` sukuria naują +1 d. tęsinio juodraštį, o Kaskada (`×1,5`) įsijungia tik kai visos grandinės dienos viršija lapelio max.
+  - **Mastitas:** 4 ketvirčių SVG (`KP/DP/KU/DU`) rodomi visada, kai diagnozėje yra mastitas (net leidžiant į raumenis/veną).
+  - **`⏹ Nutraukti vaistą` / `⇄ Nutraukti ir keisti vaistą`:** veikia tik juodraštiniams gydymams; keičiant atidaro „Gydymas“ formą su visais užpildytais seno gydymo laukais, tik tuščiu vaistu.
+- **Testai:** `node --check js/*.js` OK; papildytas `tests/daily-tasks.test.cjs`; visa vietinė testų rinktinė **55/55 PASS**.
+
+

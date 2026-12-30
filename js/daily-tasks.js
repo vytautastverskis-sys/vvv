@@ -19,6 +19,7 @@
   const uiState = {
     selectedDate: "",
     activeRole: "vet", // "vet" | "milker" | "done"
+    skipCheckupPrompt: false, // mažas kvadratukas prieš „Mano darbai“ (pagal nutylėjimą neuždėtas)
     calendarOpen: false,
     calYear: 0,
     calMonth: 0, // 0..11
@@ -27,10 +28,65 @@
     basketOpen: false,
     expandedTaskKey: null,
     flashTaskKey: null,
-    checkupPrompt: null, // { treatmentId, animalId, animalLabel, diag, dueDate }
+    checkupPrompt: null, // { treatmentId, animalId, animalLabel, diag, dueDate, doneDate }
     deltaBadges: {}, // { [schedKey]: { courseDelta: number, wdDelta: number } }
     notice: null // { type: "ok"|"warn"|"err", text: string }
   };
+
+  function storeKeyT() { return root.STORE_T || "vet_gydymai_v1"; }
+  function storeKeyM() { return root.STORE_M || "vet_vaistai_v1"; }
+
+  function persistT(tDb) {
+    if (typeof root.saveT === "function") { root.saveT(tDb); return; }
+    if (typeof root.persist === "function") { root.persist(storeKeyT(), tDb); return; }
+    if (typeof localStorage !== "undefined") localStorage.setItem(storeKeyT(), JSON.stringify(tDb));
+  }
+
+  function persistM(mDb) {
+    if (typeof root.saveM === "function") { root.saveM(mDb); return; }
+    if (typeof root.persist === "function") { root.persist(storeKeyM(), mDb); return; }
+    if (typeof localStorage !== "undefined") localStorage.setItem(storeKeyM(), JSON.stringify(mDb));
+  }
+
+  function persistBoth(mDb, tDb) {
+    if (typeof root.saveM === "function" && typeof root.saveT === "function") {
+      root.saveM(mDb);
+      root.saveT(tDb);
+      return;
+    }
+    if (typeof root.persistMany === "function") {
+      root.persistMany([[storeKeyM(), mDb], [storeKeyT(), tDb]]);
+      return;
+    }
+    persistM(mDb);
+    persistT(tDb);
+  }
+
+  function findBatch(mDb, batchId) {
+    if (!mDb || !batchId || !mDb.batches) return null;
+    if (Array.isArray(mDb.batches)) return mDb.batches.find((b) => b && b.id === batchId) || null;
+    if (typeof mDb.batches === "object") {
+      if (mDb.batches[batchId]) return mDb.batches[batchId];
+      return Object.values(mDb.batches).find((b) => b && b.id === batchId) || null;
+    }
+    return null;
+  }
+
+  function extractAnimalIds(t) {
+    if (!t) return [];
+    if (Array.isArray(t.animal_ids) && t.animal_ids.length) {
+      return t.animal_ids.map((x) => String(x || "").trim()).filter(Boolean);
+    }
+    if (t.animal_id && String(t.animal_id).trim()) return [String(t.animal_id).trim()];
+    if (t.animal_num && String(t.animal_num).trim()) {
+      if (typeof root.splitAnimalNumbers === "function") {
+        const parts = root.splitAnimalNumbers(t.animal_num).map((x) => String(x || "").trim()).filter(Boolean);
+        if (parts.length) return parts;
+      }
+      return String(t.animal_num).split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+    }
+    return [];
+  }
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -100,6 +156,13 @@
     return /te[šs]m|intramam|i\/mam|spen|[šs]virk[šs]t/.test(r) || /intramam|te[šs]m|mastit/.test(n);
   }
 
+  function isMastitisContext(t, med) {
+    const d = String(t?.diag || "").toLowerCase();
+    if (/mastit|te[šs]m/.test(d)) return true;
+    if (isIntramammaryMed(med)) return true;
+    return Array.isArray(t?.udder_quarters) && t.udder_quarters.length > 0;
+  }
+
   function shortRouteTag(route) {
     const s = String(route || "").trim();
     const l = s.toLowerCase();
@@ -151,9 +214,7 @@
   function hasRelapseWithin30Days(treatment, allTreatments) {
     const diag = String(treatment?.diag || "").trim().toLowerCase();
     const date = String(treatment?.date || "").slice(0, 10);
-    const ids = Array.isArray(treatment?.animal_ids) && treatment.animal_ids.length
-      ? treatment.animal_ids
-      : (treatment?.animal_id ? [treatment.animal_id] : []);
+    const ids = extractAnimalIds(treatment);
     if (!diag || !date || !ids.length) return false;
     const idSet = new Set(ids.map((x) => String(x || "").trim().toUpperCase()));
     for (const other of allTreatments || []) {
@@ -163,9 +224,7 @@
       if (diff <= 0 || diff > 30) continue;
       const oDiag = String(other.diag || "").trim().toLowerCase();
       if (!oDiag || (oDiag !== diag && !oDiag.includes(diag) && !diag.includes(oDiag))) continue;
-      const oIds = Array.isArray(other.animal_ids) && other.animal_ids.length
-        ? other.animal_ids
-        : (other.animal_id ? [other.animal_id] : []);
+      const oIds = extractAnimalIds(other);
       if (oIds.some((x) => idSet.has(String(x || "").trim().toUpperCase()))) return true;
     }
     return false;
@@ -210,12 +269,12 @@
     const isNarcotic = String(med.kind || "").toLowerCase() === "narkotinis";
     const role = (med.handoverToKeeper && !isNarcotic) ? "milker" : "vet";
 
-    const animalIds = Array.isArray(t.animal_ids) && t.animal_ids.length
-      ? t.animal_ids
-      : (t.animal_id ? [t.animal_id] : []);
+    const animalIds = extractAnimalIds(t);
     const isGroup = animalIds.length > 1;
     const primaryAnimalId = animalIds[0] || "";
-    const animalObj = primaryAnimalId && animalsMap ? animalsMap[primaryAnimalId] : null;
+    const animalObj = primaryAnimalId && animalsMap
+      ? (animalsMap[`${t.farm_id || ""}::${primaryAnimalId}`] || animalsMap[primaryAnimalId] || animalsMap[primaryAnimalId.toUpperCase()] || null)
+      : null;
     const earShort = primaryAnimalId.length > 8 ? primaryAnimalId.slice(-5) : primaryAnimalId;
     const animalLabel = isGroup
       ? `Grupė (${animalIds.length} gyv.)`
@@ -228,7 +287,7 @@
     const relapse = hasRelapseWithin30Days(t, allTreatments);
     const wdInfo = computeMedWithdrawalDays(med);
     const perDoseQty = totalDoses > 0 && Number.isFinite(Number(med.qty)) ? round2(Number(med.qty) / totalDoses) : 0;
-    const isMastitis = isIntramammaryMed(med) || (Array.isArray(t.udder_quarters) && t.udder_quarters.length > 0);
+    const isMastitis = isMastitisContext(t, med);
     const isTerminal = TERMINAL_OUTCOMES.has(String(t.outcome || "").trim());
 
     const items = [];
@@ -350,13 +409,17 @@
     const rawAnimals = aDb && aDb.animals;
     if (Array.isArray(rawAnimals)) {
       for (const a of rawAnimals) {
-        if (a && a.id) animalsMap[a.id] = a;
+        if (!a || typeof a !== "object") continue;
+        if (a.id) animalsMap[a.id] = a;
+        if (a.number) animalsMap[a.number] = a;
+        if (a.ear) animalsMap[a.ear] = a;
       }
     } else if (rawAnimals && typeof rawAnimals === "object") {
       for (const [k, a] of Object.entries(rawAnimals)) {
         if (!a || typeof a !== "object") continue;
         animalsMap[k] = a;
         if (a.id) animalsMap[a.id] = a;
+        if (a.number) animalsMap[a.number] = a;
         if (a.ear) animalsMap[a.ear] = a;
       }
     }
@@ -374,8 +437,8 @@
 
   function getDailyTasksSnapshot(targetDate, opts = {}) {
     const tDb = opts.tDb || (typeof root.loadT === "function" ? root.loadT() : { treatments: [] });
-    const mDb = opts.mDb || (typeof root.loadM === "function" ? root.loadM() : { catalog: {}, batches: [] });
-    const aDb = opts.aDb || (typeof root.loadA === "function" ? root.loadA() : { animals: [], farms: {} });
+    const mDb = opts.mDb || (typeof root.loadM === "function" ? root.loadM() : { catalog: {}, batches: {} });
+    const aDb = opts.aDb || (typeof root.loadA === "function" ? root.loadA() : { animals: {}, farms: {} });
     const today = opts.today || getTodayStr();
     const date = targetDate || today;
     const yesterday = addDaysStr(today, -1);
@@ -398,6 +461,14 @@
     const overdueYesterday = date === today
       ? all.filter((x) => !x.isDone && x.scheduledDate === yesterday)
       : [];
+
+    // Greitieji diagnozių pasiūlymai paieškai (iš pasirinktos dienos darbų)
+    const diagSet = new Set();
+    for (const item of forDate) {
+      const d = String(item.diag || "").trim();
+      if (d) diagSet.add(d);
+    }
+    const diagSuggestions = [...diagSet].sort((a, b) => a.localeCompare(b, "lt"));
 
     // Vaistų krepšelis pasirinktai dienai ir aktyviai rolei (atlikti iškart išnyksta!)
     const basketSource = role === "milker" ? milkerPending : vetPending;
@@ -434,6 +505,7 @@
       },
       visibleList,
       overdueYesterday,
+      diagSuggestions,
       basket,
       calendarDots
     };
@@ -441,11 +513,25 @@
 
   /* ---------- VEIKSMAI (OFFLINE, ATOMINIAI) ---------- */
 
+  function shiftIsoByDays(isoVal, days) {
+    if (!isoVal || !days) return isoVal;
+    const s = String(isoVal);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return addDaysStr(s, days);
+    const dt = new Date(s);
+    if (Number.isNaN(dt.valueOf())) return isoVal;
+    dt.setTime(dt.getTime() + days * 86400000);
+    return dt.toISOString();
+  }
+
   function markTaskDone(taskKey, dateStr, opts = {}) {
+    const today = opts.today || getTodayStr();
+    const doneDate = dateStr || today;
+    if (diffDaysStr(today, doneDate) > 0) {
+      return null; // Ateities dienų darbų pažymėti į priekį negalima
+    }
     const tDb = opts.tDb || root.loadT();
     const daily = ensureDailyState(tDb);
     const nowIso = new Date().toISOString();
-    const doneDate = dateStr || getTodayStr();
 
     if (String(taskKey).startsWith("chk:")) {
       const id = taskKey.slice(4);
@@ -458,7 +544,7 @@
     } else {
       daily.marks[taskKey] = { status: "done", doneDate, doneAt: nowIso };
     }
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    if (!opts.tDb) persistT(tDb);
     return tDb;
   }
 
@@ -476,14 +562,14 @@
     } else {
       delete daily.marks[taskKey];
     }
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    if (!opts.tDb) persistT(tDb);
     return tDb;
   }
 
   function resolveOverdueYesterday(action, opts = {}) {
     const tDb = opts.tDb || root.loadT();
-    const mDb = opts.mDb || (typeof root.loadM === "function" ? root.loadM() : { catalog: {} });
-    const aDb = opts.aDb || (typeof root.loadA === "function" ? root.loadA() : { animals: [] });
+    const mDb = opts.mDb || (typeof root.loadM === "function" ? root.loadM() : { catalog: {}, batches: {} });
+    const aDb = opts.aDb || (typeof root.loadA === "function" ? root.loadA() : { animals: {}, farms: {} });
     const today = opts.today || getTodayStr();
     const yesterday = addDaysStr(today, -1);
     const snap = getDailyTasksSnapshot(today, { tDb, mDb, aDb, today });
@@ -501,6 +587,7 @@
       }
     } else if (action === "move_today") {
       const shiftedScheds = new Set();
+      const shiftedTreatIds = new Set();
       for (const item of snap.overdueYesterday) {
         if (item.kind === "checkup") {
           const chk = daily.checkups.find((c) => c.id === item.checkupId);
@@ -510,21 +597,26 @@
           const cur = daily.schedules[item.schedKey] || {};
           cur.shiftDays = (Number(cur.shiftDays) || 0) + 1;
           daily.schedules[item.schedKey] = cur;
-          // Pastumiam ir plannedLastDoseAt +1 d. (kad aktyvios išlaukos irgi pasislinktų +1 d.)
+          // Gydymo žurnalo įrašo (datos/kurso/kiekio) NEKEIČIAM — tik prailginam galutinę išlauką +1 d.!
           const tr = (tDb.treatments || []).find((x) => x.id === item.treatmentId);
           const med = tr && tr.meds && tr.meds[item.medIndex];
           if (med && med.plannedLastDoseAt) {
-            const dt = new Date(med.plannedLastDoseAt);
-            if (!Number.isNaN(dt.valueOf())) {
-              dt.setTime(dt.getTime() + 86400000);
-              med.plannedLastDoseAt = dt.toISOString();
+            med.plannedLastDoseAt = shiftIsoByDays(med.plannedLastDoseAt, 1);
+          }
+          if (tr && !shiftedTreatIds.has(tr.id)) {
+            shiftedTreatIds.add(tr.id);
+            if (typeof root.computeTreatmentWithdrawalSummary === "function") {
+              Object.assign(tr, root.computeTreatmentWithdrawalSummary(tr.meds || [], tr.firstDoseAt));
+            } else {
+              if (tr.milk_withdrawal_until) tr.milk_withdrawal_until = shiftIsoByDays(tr.milk_withdrawal_until, 1);
+              if (tr.meat_withdrawal_until) tr.meat_withdrawal_until = shiftIsoByDays(tr.meat_withdrawal_until, 1);
             }
           }
         }
       }
     }
 
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    if (!opts.tDb) persistT(tDb);
     return { count: snap.overdueYesterday.length, tDb };
   }
 
@@ -545,8 +637,36 @@
       createdAt: new Date().toISOString()
     };
     daily.checkups.push(checkup);
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    if (!opts.tDb) persistT(tDb);
     return checkup;
+  }
+
+  function getChainCourseInfo(tr, med, allTreatments) {
+    const rootId = tr.parent_treatment_id || tr.id;
+    const medKey = String(med.med_key || "").trim();
+    const medName = String(med.name || "").trim().toLowerCase();
+    let totalDays = 0;
+    let lastEndDate = String(tr.date || getTodayStr()).slice(0, 10);
+
+    for (const other of allTreatments || []) {
+      if (!other || isCancelledTreat(other)) continue;
+      const inChain = other.id === rootId || other.parent_treatment_id === rootId || other.id === tr.id;
+      if (!inChain) continue;
+      for (const m of other.meds || []) {
+        if (!m) continue;
+        const sameMed = (medKey && m.med_key === medKey) || (!medKey && String(m.name || "").trim().toLowerCase() === medName);
+        if (!sameMed) continue;
+        const d = Number(m.courseDays) > 1 ? Math.round(Number(m.courseDays)) : 1;
+        totalDays += d;
+        const oDate = String(other.date || "").slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(oDate)) {
+          const endD = addDaysStr(oDate, d);
+          if (diffDaysStr(lastEndDate, endD) > 0) lastEndDate = endD;
+        }
+      }
+    }
+    if (totalDays < 1) totalDays = Number(med.courseDays) > 1 ? Math.round(Number(med.courseDays)) : 1;
+    return { rootId, totalDays, nextDate: lastEndDate };
   }
 
   function recomputeCascadeForMed(med, card, newDays, species) {
@@ -613,8 +733,6 @@
     if (newDays < 1) return { ok: false, message: "Kursas negali būti trumpesnis nei 1 diena." };
 
     const card = (mDb.catalog && mDb.catalog[med.med_key]) || null;
-    const daily = ensureDailyState(tDb);
-    const schedKey = `${tr.id}:${medIndex}`;
     const intervalHours = Number(med.intervalHours) > 0 ? Number(med.intervalHours) : 24;
     const calcDoses = (d) => med.courseMode === "doses"
       ? Math.max(1, d)
@@ -629,7 +747,7 @@
 
     // 1. JUODRAŠTIS — koreguojame tiesiogiai tą patį įrašą ir sandėlį
     if (isDraftTreat(tr)) {
-      const batch = (mDb.batches || []).find((b) => b.id === med.batchId);
+      const batch = findBatch(mDb, med.batchId);
       if (qtyDelta > 0 && batch) {
         const free = typeof root.availableQty === "function"
           ? root.availableQty(batch, (typeof root.loadN === "function" ? root.loadN().pending : []))
@@ -655,10 +773,7 @@
       const newWd = computeMedWithdrawalDays(med);
       const wdDelta = (newWd.maxDays ?? 0) - (oldWd.maxDays ?? 0);
 
-      if (!opts.tDb) {
-        root.saveM(mDb);
-        root.saveT(tDb);
-      }
+      if (!opts.tDb) persistBoth(mDb, tDb);
       return {
         ok: true,
         mode: "draft_updated",
@@ -670,26 +785,21 @@
       };
     }
 
-    // 2. PATVIRTINTAS ŽURNALUI — neliečiame seno VMVT įrašo!
+    // 2. PATVIRTINTAS ŽURNALUI — trumpinti ar koreguoti negalima; „+“ sukuria naują +1 d. tęsinio juodraštį!
     if (delta < 0) {
-      const curSched = daily.schedules[schedKey] || {};
-      const curStop = curSched.stoppedAfterDose ?? oldDoses;
-      const nextStop = Math.max(1, curStop - 1);
-      curSched.stoppedAfterDose = nextStop;
-      daily.schedules[schedKey] = curSched;
-      if (!opts.tDb) root.saveT(tDb);
       return {
-        ok: true,
-        mode: "finalized_stopped",
-        courseDelta: -1,
-        wdDelta: 0,
-        message: "Patvirtinto žurnalo įrašas nepakeistas — ateities dozė sustabdyta Dienos darbuose."
+        ok: false,
+        mode: "finalized_locked",
+        message: "Patvirtinto VMVT įrašo trumpinti ar koreguoti negalima — leidžiama tik pridėti naują tęsinio dieną (+)."
       };
     }
 
-    // delta > 0 patvirtintam gydymui → sukuriame tvarkingą 1 dienos tęsinio juodraštį
-    const batch = (mDb.batches || []).find((b) => b.id === med.batchId);
-    const addQty = round2(Math.max(0.01, perDoseQty * (newDoses - oldDoses)));
+    // delta > 0 patvirtintam gydymui → sukuriame tvarkingą +1 d. tęsinio juodraštį
+    // Kaskada (×1,5) taikoma TIK jei visos grandinės (tėvinis + tęsiniai) dienos viršija lapelio max!
+    const chain = getChainCourseInfo(tr, med, tDb.treatments || []);
+    const nextChainDays = chain.totalDays + 1;
+    const batch = findBatch(mDb, med.batchId);
+    const addQty = round2(Math.max(0.01, perDoseQty * Math.max(1, newDoses - oldDoses)));
     if (batch) {
       const free = typeof root.availableQty === "function"
         ? root.availableQty(batch, (typeof root.loadN === "function" ? root.loadN().pending : []))
@@ -700,13 +810,27 @@
       batch.qty_left = round2(Number(batch.qty_left || 0) - addQty);
     }
 
-    const contDate = addDaysStr(String(tr.date || getTodayStr()).slice(0, 10), curDays);
+    const contDate = chain.nextDate || addDaysStr(String(tr.date || getTodayStr()).slice(0, 10), curDays);
     const contMed = JSON.parse(JSON.stringify(med));
     contMed.qty = addQty;
     contMed.courseDays = null;
     contMed.firstDoseAt = `${contDate}T08:00:00`;
     contMed.plannedLastDoseAt = `${contDate}T08:00:00`;
-    recomputeCascadeForMed(contMed, card, curDays + 1, tr.withdrawalSpecies || "");
+    // Pirma nuimam seną kaskadą kopijoje, tada perskaičiuojam pagal bendrą grandinės dienų skaičių
+    if (contMed.cascade && contMed.cascade.enabled) {
+      const rules = Array.isArray(contMed.withdrawalRulesSnapshot) ? contMed.withdrawalRulesSnapshot : [];
+      for (const r of rules) {
+        if (r && r.cascadeApplied && r._origDuration !== undefined) {
+          r.duration = r._origDuration;
+          r.unit = r._origUnit || "days";
+          delete r._origDuration;
+          delete r._origUnit;
+          delete r.cascadeApplied;
+        }
+      }
+      contMed.cascade = null;
+    }
+    recomputeCascadeForMed(contMed, card, nextChainDays, tr.withdrawalSpecies || "");
 
     const contId = typeof root.uid === "function" ? root.uid() : ("tr_cont_" + Date.now());
     const contTreat = {
@@ -714,11 +838,15 @@
       id: contId,
       seq_no: null,
       journal_status: "draft",
-      parent_treatment_id: tr.id,
+      parent_treatment_id: chain.rootId,
       date: contDate,
+      firstDoseAt: `${contDate}T08:00:00`,
       meds: [contMed],
       createdAt: new Date().toISOString()
     };
+    if (typeof root.computeTreatmentWithdrawalSummary === "function") {
+      Object.assign(contTreat, root.computeTreatmentWithdrawalSummary([contMed], contTreat.firstDoseAt));
+    }
     tDb.treatments.push(contTreat);
     if (batch && Array.isArray(mDb.movements)) {
       mDb.movements.push({
@@ -734,20 +862,18 @@
         owner: med.owner || batch.owner,
         farm_id: tr.farm_id,
         treatment_id: contId,
-        note: `Gydymo pratęsimas (+1 d.) iš Dienos darbų`
+        note: `Gydymo pratęsimas (+1 d., viso ${nextChainDays} d.) iš Dienos darbų`
       });
     }
-    if (!opts.tDb) {
-      root.saveM(mDb);
-      root.saveT(tDb);
-    }
+    if (!opts.tDb) persistBoth(mDb, tDb);
     return {
       ok: true,
       mode: "continuation_draft_created",
       courseDelta: 1,
+      chainDays: nextChainDays,
       wdDelta: (computeMedWithdrawalDays(contMed).maxDays ?? 0) - (oldWd.maxDays ?? 0),
       cascadeEnabled: Boolean(contMed.cascade && contMed.cascade.enabled),
-      message: `Sukurtas +1 d. tęsinio juodraštis (${contDate})${contMed.cascade && contMed.cascade.enabled ? " su Kaskada (×1,5)" : ""}.`
+      message: `Sukurtas +1 d. tęsinio juodraštis (${contDate}, viso ${nextChainDays} d.)${contMed.cascade && contMed.cascade.enabled ? " — viršytas lapelio kursas, įjungta Kaskada (×1,5)" : " — įprasta lapelio išlauka"}.`
     };
   }
 
@@ -760,7 +886,7 @@
     if (idx >= 0) cur.splice(idx, 1);
     else cur.push(quarterCode);
     tr.udder_quarters = cur;
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    if (!opts.tDb) persistT(tDb);
     return cur;
   }
 
@@ -769,6 +895,7 @@
     const tr = (tDb.treatments || []).find((x) => x.id === treatmentId);
     if (!tr) return false;
     tr.outcome = outcome;
+    tr.outcome_date = opts.outcomeDate || getTodayStr();
     const daily = ensureDailyState(tDb);
     (tr.meds || []).forEach((_, idx) => {
       const sk = `${tr.id}:${idx}`;
@@ -776,34 +903,40 @@
       cur.stoppedAfterDose = 0;
       daily.schedules[sk] = cur;
     });
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    if (!opts.tDb) persistT(tDb);
     return true;
   }
 
   function stopMedOnly(treatmentId, medIndex, opts = {}) {
     const tDb = opts.tDb || root.loadT();
     const tr = (tDb.treatments || []).find((x) => x.id === treatmentId);
-    if (!tr) return false;
+    if (!tr) return { ok: false, message: "Gydymo įrašas nerastas." };
+    if (!isDraftTreat(tr)) {
+      return { ok: false, message: "Patvirtinto VMVT įrašo nutraukti negalima — naują gydymą pradėkite per „Gydymas“." };
+    }
     const daily = ensureDailyState(tDb);
     const sk = `${tr.id}:${medIndex}`;
     const cur = daily.schedules[sk] || {};
     cur.stoppedAfterDose = 0;
     daily.schedules[sk] = cur;
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
-    return true;
+    if (!opts.tDb) persistT(tDb);
+    return { ok: true, message: "Vaisto ateities dozės sustabdytos. Esama išlauka išliko." };
   }
 
   function stopMedAndOpenNew(treatmentId, medIndex) {
-    stopMedOnly(treatmentId, medIndex);
-    if (typeof root.switchTab === "function") root.switchTab("treat");
-    if (typeof root.startContinueTreatment === "function") {
-      root.startContinueTreatment(treatmentId);
+    const res = stopMedOnly(treatmentId, medIndex);
+    if (!res || !res.ok) return res;
+    if (typeof root.startTreatmentContinuation === "function") {
+      root.startTreatmentContinuation(treatmentId);
+    } else if (typeof root.switchTab === "function") {
+      root.switchTab("treat");
     }
+    return res;
   }
 
   function toggleMilkerTransfer(treatmentId, medIndex, opts = {}) {
     const tDb = opts.tDb || root.loadT();
-    const mDb = opts.mDb || (typeof root.loadM === "function" ? root.loadM() : { catalog: {} });
+    const mDb = opts.mDb || (typeof root.loadM === "function" ? root.loadM() : { catalog: {}, batches: {} });
     const tr = (tDb.treatments || []).find((x) => x.id === treatmentId);
     const med = tr && tr.meds && tr.meds[medIndex];
     if (!tr || !med) return { ok: false, message: "Įrašas nerastas." };
@@ -821,7 +954,7 @@
     }
     med.handoverToKeeper = wantMilker;
     med.usageType = wantMilker ? "testinis" : "sunaudota";
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    if (!opts.tDb) persistT(tDb);
     return {
       ok: true,
       role: wantMilker ? "milker" : "vet",
@@ -838,7 +971,7 @@
     const cur = daily.schedules[sk] || {};
     cur.shift = shiftName;
     daily.schedules[sk] = cur;
-    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    if (!opts.tDb) persistT(tDb);
     return shiftName;
   }
 
@@ -1060,7 +1193,8 @@
       const stepper = h("div", "dt-stepper");
       const minusBtn = h("button", "dt-step-btn", "−");
       minusBtn.type = "button";
-      minusBtn.disabled = item.totalDays <= 1 || item.isNarcotic;
+      minusBtn.disabled = item.totalDays <= 1 || item.isNarcotic || !item.isDraft;
+      minusBtn.title = !item.isDraft ? "Patvirtinto VMVT įrašo trumpinti negalima" : "Sutrumpinti 1 diena";
       minusBtn.onclick = (e) => {
         e.stopPropagation();
         const res = adjustCourseDays(item.treatmentId, item.medIndex, -1);
@@ -1078,6 +1212,7 @@
       const plusBtn = h("button", "dt-step-btn", "+");
       plusBtn.type = "button";
       plusBtn.disabled = item.isNarcotic;
+      plusBtn.title = !item.isDraft ? "Pridėti +1 d. kaip naują tęsinio juodraštį" : "Pratęsti 1 diena";
       plusBtn.onclick = (e) => {
         e.stopPropagation();
         const res = adjustCourseDays(item.treatmentId, item.medIndex, 1);
@@ -1094,7 +1229,7 @@
       stepper.append(minusBtn, valSpan, plusBtn);
       cBox.appendChild(stepper);
       if (item.isNarcotic) cBox.appendChild(h("div", "dt-stop-note", "Narkotinis vaistas – keičiamas per Gydymų / Narkotikų skiltį."));
-      else if (!item.isDraft) cBox.appendChild(h("div", "dt-stop-note", "Patvirtintas VMVT įrašas: +1 d. sukurs atskirą tęsinio juodraštį."));
+      else if (!item.isDraft) cBox.appendChild(h("div", "dt-stop-note", "Patvirtintas VMVT įrašas: trumpinti negalima, o + sukurs naują +1 d. tęsinio juodraštį."));
 
       const wBox = h("div");
       wBox.appendChild(h("span", "dt-flbl", "Išlauka (pienui / mėsai)"));
@@ -1132,7 +1267,7 @@
         pInp.onchange = () => {
           const tDb = root.loadT();
           ensureDailyState(tDb).animalPens[item.animalId] = pInp.value.trim();
-          root.saveT(tDb);
+          persistT(tDb);
           renderDailyTasksTab();
         };
         sBox.append(pLbl, pInp);
@@ -1141,7 +1276,7 @@
       bot.append(cBox, wBox, sBox);
       exp.appendChild(bot);
 
-      // Tešmens ketvirčių apskritimas (jei mastitas / intramaminis)
+      // Tešmens ketvirčių apskritimas (visada kai diagnozė mastitas arba intramaminis vaistas)
       if (item.isMastitis) {
         const uBox = h("div", "dt-udder-box");
         uBox.appendChild(buildQuarterSvg(item.udderQuarters, true, (code) => {
@@ -1167,7 +1302,7 @@
         b.type = "button";
         b.onclick = (e) => {
           e.stopPropagation();
-          setTreatmentOutcome(item.treatmentId, val);
+          setTreatmentOutcome(item.treatmentId, val, { outcomeDate: uiState.selectedDate || getTodayStr() });
           uiState.expandedTaskKey = null;
           uiState.notice = { type: "ok", text: `Gyvuliui ${item.animalLabel} užfiksuota baigtis: „${val}“. Ateities darbai išvalyti.` };
           renderDailyTasksTab();
@@ -1176,23 +1311,33 @@
       });
       exp.appendChild(outPills);
 
-      // Nutraukimas / Keitimas
-      exp.appendChild(h("div", "dt-stop-note", "Nutraukus arba pakeitus vaistą, esama pieno/mėsos išlauka išlieka."));
+      // Nutraukimas / Keitimas (tik nepatvirtintiems juodraštiniams gydymams!)
+      exp.appendChild(h("div", "dt-stop-note",
+        item.isDraft
+          ? "Nutraukus arba pakeitus vaistą, esama pieno/mėsos išlauka išlieka."
+          : "Patvirtinto VMVT įrašo nutraukti negalima — naują gydymą pradėkite per „Gydymas“."
+      ));
       const stopRow = h("div", "dt-stop-actions");
       const stopBtn = h("button", "dt-btn-stop", "⏹ Nutraukti vaistą");
       stopBtn.type = "button";
+      stopBtn.disabled = !item.isDraft;
       stopBtn.onclick = (e) => {
         e.stopPropagation();
-        stopMedOnly(item.treatmentId, item.medIndex);
+        const res = stopMedOnly(item.treatmentId, item.medIndex);
         uiState.expandedTaskKey = null;
-        uiState.notice = { type: "ok", text: `Vaisto „${item.medName}“ ateities dozės sustabdytos. Esama išlauka išliko.` };
+        uiState.notice = { type: res.ok ? "ok" : "err", text: res.ok ? `Vaisto „${item.medName}“ ateities dozės sustabdytos. Esama išlauka išliko.` : res.message };
         renderDailyTasksTab();
       };
       const switchBtn = h("button", "dt-btn-switch", "⇄ Nutraukti ir keisti vaistą");
       switchBtn.type = "button";
+      switchBtn.disabled = !item.isDraft;
       switchBtn.onclick = (e) => {
         e.stopPropagation();
-        stopMedAndOpenNew(item.treatmentId, item.medIndex);
+        const res = stopMedAndOpenNew(item.treatmentId, item.medIndex);
+        if (res && !res.ok) {
+          uiState.notice = { type: "err", text: res.message };
+          renderDailyTasksTab();
+        }
       };
       stopRow.append(stopBtn, switchBtn);
       exp.appendChild(stopRow);
@@ -1201,7 +1346,7 @@
     return exp;
   }
 
-  function renderTaskRow(item, isExpanded, dailyState) {
+  function renderTaskRow(item, isExpanded, dailyState, snap) {
     const card = h("div", "dt-card");
     if (item.isLast && !item.isDone) card.classList.add("is-last");
     if (isExpanded) card.classList.add("is-expanded");
@@ -1210,6 +1355,8 @@
     const sched = item.schedKey && dailyState && dailyState.schedules ? dailyState.schedules[item.schedKey] : null;
     const shiftLabel = (sched && sched.shift)
       || (item.slotLabel === "Vakaras" ? "Vakarinis melžimas" : "Rytinis melžimas");
+    const isFutureDate = diffDaysStr(snap.today, snap.date) > 0;
+    const isPastDate = diffDaysStr(snap.date, snap.today) > 0;
 
     const row = h("div", "dt-row");
     row.onclick = () => {
@@ -1224,25 +1371,48 @@
     const left = h("div", "dt-left");
     const chkBtn = h("button", item.isDone ? "dt-chk is-done" : "dt-chk", item.isDone ? "✓" : "");
     chkBtn.type = "button";
-    chkBtn.title = item.isDone ? "Grąžinti į neatliktus" : "Pažymėti kaip atliktą";
+    if (isFutureDate && !item.isDone) {
+      chkBtn.disabled = true;
+      chkBtn.title = "Ateities dienų darbų pažymėti į priekį negalima";
+    } else {
+      chkBtn.title = item.isDone ? "Grąžinti į neatliktus" : "Pažymėti kaip atliktą";
+    }
     chkBtn.onclick = (e) => {
       e.stopPropagation();
       if (item.isDone) {
+        const doneBeforeToday = (item.doneDate && diffDaysStr(item.doneDate, snap.today) > 0) || isPastDate;
+        if (doneBeforeToday && typeof root.confirm === "function") {
+          const ok = root.confirm(`Ar tikrai norite nuimti ankstesnės dienos (${item.doneDate || snap.date}) atlikimo žymą gyvuliui ${item.animalLabel}?`);
+          if (!ok) return;
+        }
         undoTaskDone(item.taskKey);
         uiState.checkupPrompt = null;
       } else {
-        markTaskDone(item.taskKey, uiState.selectedDate || getTodayStr());
+        if (isFutureDate) {
+          uiState.notice = { type: "err", text: "Ateities dienų darbų pažymėti į priekį negalima — leidžiama pildyti tik šiandieną ir ankstesnes dienas." };
+          renderDailyTasksTab();
+          return;
+        }
+        const doneDate = snap.date || snap.today;
+        markTaskDone(item.taskKey, doneDate, { today: snap.today });
         if (uiState.expandedTaskKey === item.taskKey) uiState.expandedTaskKey = null;
         if (item.kind === "med" && item.isLast) {
-          uiState.checkupPrompt = {
-            treatmentId: item.treatmentId,
-            farmId: item.farmId,
-            animalId: item.animalId,
-            animalLabel: item.animalLabel,
-            pen: item.pen,
-            diag: item.diag,
-            dueDate: addDaysStr(uiState.selectedDate || getTodayStr(), 2)
-          };
+          if (uiState.skipCheckupPrompt) {
+            setTreatmentOutcome(item.treatmentId, "Pasveiko", { outcomeDate: doneDate });
+            uiState.checkupPrompt = null;
+            uiState.notice = { type: "ok", text: `Paskutinė dozė atlikta — gyvuliui ${item.animalLabel} iškart užfiksuota „Pasveiko“.` };
+          } else {
+            uiState.checkupPrompt = {
+              treatmentId: item.treatmentId,
+              farmId: item.farmId,
+              animalId: item.animalId,
+              animalLabel: item.animalLabel,
+              pen: item.pen,
+              diag: item.diag,
+              doneDate,
+              dueDate: addDaysStr(doneDate, 2)
+            };
+          }
         }
       }
       renderDailyTasksTab();
@@ -1311,6 +1481,12 @@
     const mount = typeof root.$ === "function" ? root.$("dt-root") : document.getElementById("dt-root");
     if (!mount) return;
 
+    // Išsaugom paieškos laukelio žymeklį, kad rašant nešokinėtų fokusas
+    const prevActive = typeof document !== "undefined" ? document.activeElement : null;
+    const wasSearchFocused = Boolean(prevActive && prevActive.id === "dt-search-inp");
+    const prevSelStart = wasSearchFocused ? prevActive.selectionStart : null;
+    const prevSelEnd = wasSearchFocused ? prevActive.selectionEnd : null;
+
     const today = getTodayStr();
     if (!uiState.selectedDate) uiState.selectedDate = today;
     const tDb = typeof root.loadT === "function" ? root.loadT() : { treatments: [] };
@@ -1344,7 +1520,7 @@
       bToday.type = "button";
       bToday.onclick = () => {
         const res = resolveOverdueYesterday("move_today");
-        uiState.notice = { type: "info", text: `Perkelta į šiandieną (${res.count} užd.). Likusios gydymo dienos ir išlaukos pastumtos +1 d.` };
+        uiState.notice = { type: "info", text: `Perkelta į šiandieną (${res.count} užd.). Galutinė išlauka ir grafikas pastumti +1 d. (VMVT žurnalo įrašas nepakeistas).` };
         renderDailyTasksTab();
       };
       ovBtns.append(bYest, bToday);
@@ -1356,7 +1532,10 @@
     const topBar = h("div", "dt-top-bar");
     const titleArea = h("div", "dt-title-area");
     const h2 = h("h2", "", "Dienos gydymo darbai");
-    if (snap.date !== snap.today) h2.appendChild(h("span", "dt-other-day-badge", "Kita diena"));
+    if (snap.date !== snap.today) {
+      const isFut = diffDaysStr(snap.today, snap.date) > 0;
+      h2.appendChild(h("span", "dt-other-day-badge", isFut ? "Ateities diena (tik peržiūra)" : "Ankstesnė diena"));
+    }
     titleArea.appendChild(h2);
 
     const dateRow = h("div", "dt-date-row");
@@ -1394,8 +1573,19 @@
 
     if (uiState.calendarOpen) shell.appendChild(renderCalendarPopup(snap));
 
-    // 2 EILUTĖ — Segmentuota mėlyna kapsulė + Paieška + Vaistų krepšelis
+    // 2 EILUTĖ — Mažas kvadratukas (be užrašo) + Segmentuota mėlyna kapsulė + Paieška + Vaistų krepšelis
     const navBar = h("div", "dt-nav-bar");
+    const skipChk = document.createElement("input");
+    skipChk.type = "checkbox";
+    skipChk.className = "dt-skip-chk";
+    skipChk.checked = Boolean(uiState.skipCheckupPrompt);
+    skipChk.title = "Neklausti dėl +2 d. kontrolinės apžiūros — pažymėjus paskutinę dozę iškart uždėti „Pasveiko“";
+    skipChk.setAttribute("aria-label", skipChk.title);
+    skipChk.onchange = () => {
+      uiState.skipCheckupPrompt = skipChk.checked;
+    };
+    navBar.appendChild(skipChk);
+
     const seg = h("div", "dt-seg-tabs");
     [
       ["vet", `Mano darbai (${snap.counts.vet})`],
@@ -1415,11 +1605,15 @@
 
     const searchBtn = h("button", uiState.searchOpen ? "dt-tool-circle active" : "dt-tool-circle", "🔍");
     searchBtn.type = "button";
-    searchBtn.title = "Paieška pagal ausies Nr.";
+    searchBtn.title = "Paieška pagal ausies Nr., gardą, vaistą arba diagnozę";
     searchBtn.onclick = () => {
       uiState.searchOpen = !uiState.searchOpen;
       if (!uiState.searchOpen) uiState.searchQuery = "";
       renderDailyTasksTab();
+      if (uiState.searchOpen) {
+        const inp = document.getElementById("dt-search-inp");
+        if (inp) inp.focus();
+      }
     };
 
     const totalShots = snap.basket.reduce((s, b) => s + b.shotsCount, 0);
@@ -1433,20 +1627,44 @@
     navBar.append(searchBtn, basketBtn);
     shell.appendChild(navBar);
 
-    // Paieška
+    // Paieška su užuomina ir greitais diagnozių pasiūlymais
     if (uiState.searchOpen) {
+      const sBox = h("div", "dt-search-box");
+      sBox.appendChild(h("div", "dt-search-hint", "Filtruoti pagal ausies Nr., gardą, vaistą arba diagnozę (pasirinkite žemiau arba įveskite):"));
       const sWrap = h("div", "dt-search-wrap");
       const sInp = document.createElement("input");
+      sInp.id = "dt-search-inp";
       sInp.type = "search";
       sInp.className = "dt-search-inp";
-      sInp.placeholder = "Įveskite ausies nr. (pvz., 4812)…";
+      sInp.placeholder = "Pvz., 4812, Mastitas, Penicilinas…";
       sInp.value = uiState.searchQuery;
       sInp.oninput = () => { uiState.searchQuery = sInp.value; renderDailyTasksTab(); };
       const clr = h("button", "dt-btn-return-pos", "Išvalyti");
       clr.type = "button";
-      clr.onclick = () => { uiState.searchQuery = ""; renderDailyTasksTab(); };
+      clr.onclick = () => {
+        uiState.searchQuery = "";
+        renderDailyTasksTab();
+        const inp = document.getElementById("dt-search-inp");
+        if (inp) inp.focus();
+      };
       sWrap.append(sInp, clr);
-      shell.appendChild(sWrap);
+      sBox.appendChild(sWrap);
+
+      if (snap.diagSuggestions && snap.diagSuggestions.length) {
+        const chips = h("div", "dt-search-chips");
+        for (const diag of snap.diagSuggestions) {
+          const isOn = uiState.searchQuery.trim().toLowerCase() === diag.toLowerCase();
+          const cBtn = h("button", isOn ? "dt-search-chip active" : "dt-search-chip", diag);
+          cBtn.type = "button";
+          cBtn.onclick = () => {
+            uiState.searchQuery = isOn ? "" : diag;
+            renderDailyTasksTab();
+          };
+          chips.appendChild(cBtn);
+        }
+        sBox.appendChild(chips);
+      }
+      shell.appendChild(sBox);
     }
 
     // Mūsų žalias Vaistų krepšelis
@@ -1495,9 +1713,14 @@
         uiState.notice = { type: "ok", text: `Kontrolinė apžiūra gyvuliui ${cp.animalLabel} suplanuota ${formatLtDateShort(cp.dueDate)}.` };
         renderDailyTasksTab();
       };
-      const skipCp = h("button", "dt-btn-close-strip", "Nereikia");
+      const skipCp = h("button", "dt-btn-close-strip", "Nereikia (Pasveiko)");
       skipCp.type = "button";
-      skipCp.onclick = () => { uiState.checkupPrompt = null; renderDailyTasksTab(); };
+      skipCp.onclick = () => {
+        setTreatmentOutcome(cp.treatmentId, "Pasveiko", { outcomeDate: cp.doneDate || snap.date || snap.today });
+        uiState.checkupPrompt = null;
+        uiState.notice = { type: "ok", text: `Gyvuliui ${cp.animalLabel} užfiksuota baigtis „Pasveiko“.` };
+        renderDailyTasksTab();
+      };
       cAct.append(addCp, skipCp);
       cBox.appendChild(cAct);
       shell.appendChild(cBox);
@@ -1520,11 +1743,21 @@
         : snap.visibleList;
 
       for (const item of ordered) {
-        listWrap.appendChild(renderTaskRow(item, expanded && item.taskKey === expanded.taskKey, dailyState));
+        listWrap.appendChild(renderTaskRow(item, expanded && item.taskKey === expanded.taskKey, dailyState, snap));
       }
     }
     shell.appendChild(listWrap);
     mount.appendChild(shell);
+
+    if (wasSearchFocused && uiState.searchOpen) {
+      const inp = document.getElementById("dt-search-inp");
+      if (inp) {
+        inp.focus();
+        if (prevSelStart !== null && prevSelEnd !== null) {
+          try { inp.setSelectionRange(prevSelStart, prevSelEnd); } catch (_) {}
+        }
+      }
+    }
   }
 
   root.renderDailyTasksTab = renderDailyTasksTab;
