@@ -15,6 +15,9 @@
 | **VMVT patikrinimo klausimynas KT-2-6-D3 (2 priedas)** „Bendrieji veterinarijos paslaugų tiekėjo reikalavimai“ | VMVT inspektorių tikrinimo klausimynas (8 punktas – „kaskados“ taikymas) | [VMVT DOCX](https://vmvt.lrv.lt/public/canonical/1778756950/4719/KT-2-6-D3%202%20priedas.docx) |
 | **VMVT paaiškinimas (2026-06-02)** „„Kaskados“ principas veterinarijoje: kai įprastų gydymo sprendimų nepakanka“ | Oficialus VMVT praktinis išaiškinimas veterinarijos gydytojams | [vmvt.lrv.lt](https://vmvt.lrv.lt/lt/visuomenei/naujienos/kaskados-principas-veterinarijoje-kai-iprastu-gydymo-sprendimu-nepakanka-iPW) |
 | **Komisijos reglamentas (ES) Nr. 37/2010** ir **Reglamentas (EB) Nr. 470/2009** | Didžiausios leidžiamosios liekanų koncentracijos (DLK / MRL) maistiniuose gyvūnuose | [EUR-Lex 470/2009](https://eur-lex.europa.eu/legal-content/LT/TXT/?uri=CELEX:32009R0470) |
+| **Reglamentas (ES) 2018/848** (II priedo II d. 1.5.2.5 p.) | Ekologinės gamybos taisyklės (dviguba išlauka chemiškai susintetintiems alopatiniams vaistams) | [EUR-Lex (LT)](https://eur-lex.europa.eu/legal-content/LT/TXT/?uri=CELEX:32018R0848) · [EUR-Lex (ALL)](https://eur-lex.europa.eu/legal-content/EN/ALL/?uri=CELEX:32018R0848) |
+| **Reglamentas (ES) 2026/2818** (2026-12-16, paskelbtas 2026-12-29) | Pakeičia Regl. (ES) 2018/848 1.5.2.5 p. – panaikina 48 val. minimumą prie 0 d. išlaukos ir suderina su Regl. (ES) 2019/6 | [EUR-Lex (HTML)](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32026R2818) · [EUR-Lex (PDF)](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ:L_202602818) |
+| **EK pranešimas OJ C 126/2022 (RIPAC)** (2022-03-21) | Europos Komisijos aiškinimas dėl išlaukų ekologinėje gyvulininkystėje ir sąsajos su Regl. (ES) 2019/6 | [EUR-Lex (OJ C 126/2022)](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:C:2022:126:FULL) |
 
 ---
 
@@ -78,11 +81,29 @@ Kai vaistas maistiniam gyvūnui naudojamas **ne pagal rinkodaros leidimo sąlyga
 
 ---
 
-## 5. Svarbios pastabos programėlės logikai
+## 5. Ekologiniai ūkiai (Reglamentas (ES) 2018/848 ir 2026/2818 pakeitimas)
+
+### 5.1. Bendra taisyklė (Regl. (ES) 2018/848, II priedo II d., 1.5.2.5 p.)
+- Chemiškai susintetintiems alopatiniams veterinariniams vaistams (įskaitant antibiotikus, NVNU ir kt.) ekologiniame ūkyje taikoma **dviguba (`× 2`) išlauka**.
+- Vakcinoms, homeopatiniams ir fitoterapiniams preparatams ši dvigubinimo taisyklė netaikoma.
+
+### 5.2. Išlauka, kai lapelyje nurodyta `0 parų` (svarbus 2026-12-29 pasikeitimas!)
+- **Ankstesnė tvarka (iki Regl. (ES) 2026/2818 įsigaliojimo):**
+  - Chemiškai susintetintiems alopatiniams vaistams galiojo privalomas **ne mažiau kaip 48 valandų** minimumas — **net tada, kai lapelyje išlauka buvo `0 parų`**.
+- **Nauja tvarka pagal Reglamentą (ES) 2026/2818** (priimtą 2026-12-16, paskelbtą ES oficialiajame leidinyje 2026-12-29):
+  - **Panaikintas privalomas 48 valandų minimumas**, o bazė tiesiogiai suderinta su Reglamentu (ES) 2019/6:
+    - **Naudojant pagal lapelį:** `lapelio išlauka × 2`. Jei lapelyje `0 parų` → **`0 parų`** (`48 val.` nebetaikoma).
+    - **Naudojant pagal „kaskadą“ (ne pagal lapelį):** `Regl. (ES) 2019/6 115 str. išlauka × 2`. Kadangi pagal 115 str. prie `0 d.` kaskados atveju minimumas yra `1 para`, ekologiniam ūkiui gaunasi **`2 paros (48 val.)`**; kai nėra išlaukos lapelyje – `7 d. × 2 = 14 d.` pienui ir `28 d. × 2 = 56 d.` mėsai.
+- **Praktinė pastaba dėl pereinamojo laikotarpio:** ES reglamentas įsigalioja praėjus ~20 dienų nuo paskelbimo (2027 m. sausio antroje pusėje). Iki įsigaliojimo (ir kol Lietuvos sertifikavimo įstaiga **„Ekoagros“** atnaujina savo patikros gaires) rekomenduojama pasitikslinti su „Ekoagros“ dėl tikslios taikymo datos.
+
+---
+
+## 6. Svarbios pastabos programėlės logikai
 
 - Programėlė **niekada** negali automatiškai ir tyliai laikyti nežinomos išlaukos nuline (`null !== 0`).
 - Jei vartotojas pats pažymi „Kaskada / ne pagal lapelį (Regl. 2019/6 113–115 str.)“, sistema turi:
-  1. Aiškiai parodyti apskaičiuotą **minimalią teisinę ribą** (`× 1,5`, arba `7 d. pienui / 28 d. mėsai`, jei lapelyje nėra išlaukos tai rūšiai/produkcijai, arba `min. 1 d.`, jei lapelyje buvo `0 d.`).
+  1. Aiškiai parodyti apskaičiuotą **minimalią teisinę ribą** (`× 1,5` su apvalinimu į viršų pagal 115 str. 2 d., arba `7 d. pienui / 28 d. mėsai`, jei lapelyje nėra išlaukos tai rūšiai/produkcijai, arba `min. 1 d.`, jei lapelyje buvo `0 d.`).
   2. Leisti gydytojui nustatyti **lygią arba ilgesnę** išlauką (įspėti/blokuoti, jei bandoma įrašyti trumpesnę nei 115 str. minimumas).
   3. Automatiškai įrašyti aiškią nuorodą į **Gydymo žurnalo 12 skiltį (Pastabos)** (pvz., `Kaskada (Regl. (ES) 2019/6 113, 115 str.): pratęstas kursas; taikyta min. ×1,5 išlauka`).
   4. Perspėti, kad tai tik skaičiavimo pagalbininkas – galutinę atsakomybę už veikliosios medžiagos tinkamumą (Regl. (EB) Nr. 470/2009) ir klinikinį pagrindimą prisiima veterinarijos gydytojas.
+- **Ateities reikalavimas (naudotojo pastaba 2026-12-30):** diegiant išlaukų skaičiavimą (tiek „kaskados“, tiek **ekologinio ūkio** režimui), prie pat išlaukos laukų programėlėje turi būti pateikta **tiesioginė nuoroda į atitinkamą teisinį dokumentą** (EUR-Lex / e-TAR / VMVT), kad prireikus gydytojas ar inspektorius galėtų vienu paspaudimu atsiversti oficialų šaltinį.

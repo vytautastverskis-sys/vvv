@@ -1153,3 +1153,13 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - Sukurtas ir išsaugotas oficialių šaltinių bei taisyklių aprašas `teisine_baze/Kaskada_ir_ne_pagal_lapeli_Reglamentas_2019_6_ir_LT.md` (Reglamentas (ES) 2019/6 106, 107, 113, 115 str., LR veterinarinių vaistų įstatymas Nr. XIV-1088 18 str., VMVT B1-457, VMVT klausimynas KT-2-6-D3 8 p., VMVT 2026-06-02 paaiškinimas ir tiesioginės oficialios nuorodos).
   - Papildytas `Funkciju_ir_teises_aktu_aprasymas.md` nuoroda į naują failą.
 - **Kodo nekeista**; naudotojui pateiktas siūlymas, kaip „Kaskados“ režimas turėtų atrodyti programėlės gydymų formoje ir žurnale.
+
+
+---
+
+## 2026-12-30 — Teisinės bazės papildymas: Ekologinių ūkių išlaukos (Regl. (ES) 2018/848 ir 2026/2818)
+
+- **Šaka:** `work/teisine-baze-eko-20261230` (atsarginė šaka `backup/main-before-teisine-baze-eko-20261230`)
+- **Kas padaryta:**
+  - Papildytas `teisine_baze/Kaskada_ir_ne_pagal_lapeli_Reglamentas_2019_6_ir_LT.md` skyriumi apie ekologinius ūkius (Regl. (ES) 2018/848 II priedo II d. 1.5.2.5 p., 2026-12-29 paskelbtas Regl. (ES) 2026/2818, panaikinantis 48 val. minimumą prie 0 d. išlaukos, ir EK pranešimas OJ C 126/2022) su oficialiomis EUR-Lex nuorodomis.
+  - Užfiksuotas naudotojo ateities reikalavimas: prie išlaukų programėlėje (kaskados ir eko režimuose) pridėti tiesioginę nuorodą į atitinkamą teisinį dokumentą.
