@@ -452,7 +452,7 @@ Naujausi pakeitimai patikrinti tiksliniais bandymais; visa testų rinktinė po j
 - **Teisės aktai:** šiame techniniame sąsajos etape teisės aktų redakcijos nekeistos; gydymo duomenų ir vaistų nurašymo saugikliai išlaikyti.
 - **Testai:** `node --check js/*.js` OK; `tests/voice-treatment.test.cjs` PASS; `tests/voice-input.test.cjs` PASS; **54/54** ne-naršyklės Node testai PASS (likę 4 – Playwright naršyklės testai).
 
-### 2026-12-30 — Balso vedlio grupinio gydymo (kelių gyvūnų) atpažinimas (bandomoji šaka `fix-multi-animal-voice`, dar nesujungta į `main`)
+### 2026-12-30 — Balso vedlio grupinio gydymo (kelių gyvūnų) atpažinimas (sujungta į `main`, atsarginė šaka `backup-main-2026-12-30-pries-grupinio-balso-pataisos`)
 - **Pakeista (`js/voice-treatment.js?v=20261230-guide6`, `js/treatments.js?v=20261230-group1`, `vetas3.html`, `tests/voice-treatment.test.cjs` ir 6 testų `treatments.js` versijos žymos):**
   - **Daugiskaitos būklės, baigtys ir kategorijos:** vedlys atpažįsta „kliniškai sveiki“, „klinikiškai sveiki“, „sveiki / sveikos“, „patenkinami / patenkinamos“, „vidutiniai“, „sunkios“, „įvairios“, „atlikti / atliktos“, „gydomi / gydomos“, „išvežti“ ir t. t.
   - **Tikroji grupės `#t-condition` reikšmė (`resolveConditionValue`):** kai pasirinkti 2+ gyvūnai ir formoje parinktis pasikeičia iš `Kliniškai sveikas` į `Kliniškai sveiki`, vedlys parenka būtent aktyvią sąrašo parinktį (`Kliniškai sveiki`).
