@@ -770,33 +770,88 @@
     return true;
   }
 
-  function stopMedAndOpenNew(treatmentId, medIndex) {
-    const tDb = root.loadT();
+  function stopMedOnly(treatmentId, medIndex, opts = {}) {
+    const tDb = opts.tDb || root.loadT();
     const tr = (tDb.treatments || []).find((x) => x.id === treatmentId);
-    if (!tr) return;
+    if (!tr) return false;
     const daily = ensureDailyState(tDb);
     const sk = `${tr.id}:${medIndex}`;
     const cur = daily.schedules[sk] || {};
     cur.stoppedAfterDose = 0;
     daily.schedules[sk] = cur;
-    root.saveT(tDb);
+    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    return true;
+  }
+
+  function stopMedAndOpenNew(treatmentId, medIndex) {
+    stopMedOnly(treatmentId, medIndex);
     if (typeof root.switchTab === "function") root.switchTab("treat");
     if (typeof root.startContinueTreatment === "function") {
-      root.startContinueTreatment(tr.id);
+      root.startContinueTreatment(treatmentId);
     }
+  }
+
+  function toggleMilkerTransfer(treatmentId, medIndex, opts = {}) {
+    const tDb = opts.tDb || root.loadT();
+    const mDb = opts.mDb || (typeof root.loadM === "function" ? root.loadM() : { catalog: {} });
+    const tr = (tDb.treatments || []).find((x) => x.id === treatmentId);
+    const med = tr && tr.meds && tr.meds[medIndex];
+    if (!tr || !med) return { ok: false, message: "Įrašas nerastas." };
+
+    const wantMilker = !med.handoverToKeeper;
+    if (wantMilker) {
+      if (String(med.kind || "").toLowerCase() === "narkotinis") {
+        return { ok: false, message: "Narkotinio vaisto negalima perduoti melžėjai (VMVT B1-457 43.9 p.)." };
+      }
+      const card = (mDb.catalog && mDb.catalog[med.med_key]) || {};
+      const isVetOnly = card.rxStatus === "tik_vet" || Boolean(card.leafletData && card.leafletData.vet_only);
+      if (isVetOnly) {
+        return { ok: false, message: `„${med.name}“ pažymėtas „tik veterinarijos gydytojui“ — melžėjai perduoti negalima (B1-457 43.9 p.).` };
+      }
+    }
+    med.handoverToKeeper = wantMilker;
+    med.usageType = wantMilker ? "testinis" : "sunaudota";
+    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    return {
+      ok: true,
+      role: wantMilker ? "milker" : "vet",
+      message: wantMilker
+        ? `„${med.name}“ perduota į Melžėjos darbų skirtuką.`
+        : `„${med.name}“ grąžinta į Mano darbų skirtuką.`
+    };
+  }
+
+  function setMedShift(treatmentId, medIndex, shiftName, opts = {}) {
+    const tDb = opts.tDb || root.loadT();
+    const daily = ensureDailyState(tDb);
+    const sk = `${treatmentId}:${medIndex}`;
+    const cur = daily.schedules[sk] || {};
+    cur.shift = shiftName;
+    daily.schedules[sk] = cur;
+    if (!opts.tDb && typeof root.saveT === "function") root.saveT(tDb);
+    return shiftName;
+  }
+
+  function formatLtDateFull(isoDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ""))) return String(isoDate || "");
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    const wdNames = ["sekmadienis", "pirmadienis", "antradienis", "trečiadienis", "ketvirtadienis", "penktadienis", "šeštadienis"];
+    const mGen = (LT_MONTHS_GEN[m - 1] || "").toLowerCase();
+    return `${y} m. ${mGen} ${d} d., ${wdNames[dt.getUTCDay()] || ""}`;
   }
 
   /* ---------- SVG 4 KETVIRČIŲ IKONOS (KP / DP / KU / DU) ---------- */
 
   function buildQuarterSvg(quarters, interactive, onToggle) {
     const qSet = new Set(Array.isArray(quarters) ? quarters : []);
-    const size = interactive ? 96 : 24;
+    const size = interactive ? 84 : 22;
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
     svg.setAttribute("width", String(size));
     svg.setAttribute("height", String(size));
-    svg.style.cssText = interactive ? "display:block;cursor:pointer;user-select:none;" : "display:inline-block;vertical-align:middle;flex-shrink:0;";
+    svg.style.cssText = interactive ? "display:block;cursor:pointer;user-select:none;flex-shrink:0;" : "display:inline-block;vertical-align:middle;flex-shrink:0;";
 
     const defs = [
       { code: "KP", d: "M 50 50 L 50 6 A 44 44 0 0 0 6 50 Z", tx: 31, ty: 36 },
@@ -832,7 +887,7 @@
     return svg;
   }
 
-  /* ---------- UI RENDERINIMAS ---------- */
+  /* ---------- UI RENDERINIMAS (TIKSLUS DIZAINAS) ---------- */
 
   function h(tag, cls, text) {
     const node = document.createElement(tag);
@@ -841,13 +896,27 @@
     return node;
   }
 
+  function collapseExpanded(taskKey) {
+    uiState.expandedTaskKey = null;
+    uiState.flashTaskKey = taskKey;
+    setTimeout(() => {
+      if (uiState.flashTaskKey === taskKey) {
+        uiState.flashTaskKey = null;
+        const flashed = document.querySelector(".dt-flash");
+        if (flashed) flashed.classList.remove("dt-flash");
+      }
+    }, 1100);
+    renderDailyTasksTab();
+  }
+
   function renderCalendarPopup(snap) {
-    const pop = h("div", "dt-cal-pop");
+    const pop = h("div", "dt-cal-card");
     const y = uiState.calYear || Number(snap.date.slice(0, 4));
     const m = Number.isInteger(uiState.calMonth) ? uiState.calMonth : (Number(snap.date.slice(5, 7)) - 1);
 
     const head = h("div", "dt-cal-head");
-    const prevBtn = h("button", "dt-cal-nav", "◀");
+    const navGrp = h("div", "dt-cal-nav-grp");
+    const prevBtn = h("button", "dt-cal-arrow", "‹");
     prevBtn.type = "button";
     prevBtn.onclick = () => {
       let nm = m - 1, ny = y;
@@ -873,7 +942,7 @@
     ySel.value = String(y);
     ySel.onchange = () => { uiState.calYear = Number(ySel.value); renderDailyTasksTab(); };
 
-    const nextBtn = h("button", "dt-cal-nav", "▶");
+    const nextBtn = h("button", "dt-cal-arrow", "›");
     nextBtn.type = "button";
     nextBtn.onclick = () => {
       let nm = m + 1, ny = y;
@@ -881,30 +950,47 @@
       uiState.calYear = ny; uiState.calMonth = nm;
       renderDailyTasksTab();
     };
-    head.append(prevBtn, mSel, ySel, nextBtn);
+    navGrp.append(prevBtn, mSel, ySel, nextBtn);
+
+    const rightGrp = h("div", "dt-cal-right");
+    const jumpToday = h("button", "dt-cal-today", "📅 Šiandien");
+    jumpToday.type = "button";
+    jumpToday.onclick = () => {
+      uiState.selectedDate = snap.today;
+      uiState.calendarOpen = false;
+      uiState.expandedTaskKey = null;
+      renderDailyTasksTab();
+    };
+    const closeCal = h("button", "dt-cal-close", "✕");
+    closeCal.type = "button";
+    closeCal.onclick = () => { uiState.calendarOpen = false; renderDailyTasksTab(); };
+    rightGrp.append(jumpToday, closeCal);
+    head.append(navGrp, rightGrp);
     pop.appendChild(head);
 
-    const grid = h("div", "dt-cal-grid");
-    for (const wd of LT_WEEKDAYS) grid.appendChild(h("div", "dt-cal-wd", wd));
+    const wdRow = h("div", "dt-cal-weekdays");
+    for (const wd of LT_WEEKDAYS) wdRow.appendChild(h("span", "", wd));
+    pop.appendChild(wdRow);
 
+    const grid = h("div", "dt-cal-days");
     const firstDay = new Date(Date.UTC(y, m, 1));
-    const startOffset = (firstDay.getUTCDay() + 6) % 7; // Pirmadienis = 0
+    const startOffset = (firstDay.getUTCDay() + 6) % 7;
     const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    for (let i = 0; i < startOffset; i++) grid.appendChild(h("div", "dt-cal-empty"));
+    for (let i = 0; i < startOffset; i++) grid.appendChild(h("div"));
 
     for (let day = 1; day <= daysInMonth; day++) {
       const iso = `${y}-${pad2(m + 1)}-${pad2(day)}`;
       const dots = snap.calendarDots[iso];
-      const cell = h("button", "dt-cal-day");
+      const cell = h("button", "dt-cal-cell");
       cell.type = "button";
-      if (iso === snap.date) cell.classList.add("is-selected");
+      if (iso === snap.date) cell.classList.add("selected");
       if (iso === snap.today) cell.classList.add("is-today");
       cell.appendChild(h("span", "", String(day)));
       if (dots && (dots.hasVet || dots.hasMilker)) {
-        const dotRow = h("span", "dt-cal-dots");
-        if (dots.hasVet) dotRow.appendChild(h("span", "dt-dot dt-dot-vet"));
-        if (dots.hasMilker) dotRow.appendChild(h("span", "dt-dot dt-dot-milker"));
-        cell.appendChild(dotRow);
+        const ind = h("span", "dt-cal-ind");
+        if (dots.hasVet) ind.appendChild(h("i", "dt-dot-blue"));
+        if (dots.hasMilker) ind.appendChild(h("i", "dt-dot-amber"));
+        cell.appendChild(ind);
       }
       cell.onclick = () => {
         uiState.selectedDate = iso;
@@ -916,48 +1002,53 @@
     }
     pop.appendChild(grid);
 
-    const legend = h("div", "dt-cal-legend");
-    legend.innerHTML = '<span><i class="dt-dot dt-dot-vet"></i> Veterinaro</span><span><i class="dt-dot dt-dot-milker"></i> Melžėjos</span>';
-    pop.appendChild(legend);
+    const foot = h("div", "dt-cal-foot");
+    const leg = h("div", "dt-cal-legend");
+    leg.innerHTML = '<span><i class="dt-dot-blue"></i> Veterinaro darbai</span><span><i class="dt-dot-amber"></i> Melžėjos darbai</span>';
+    foot.append(leg, h("span", "", "Paspauskite dieną darbams atverti"));
+    pop.appendChild(foot);
     return pop;
   }
 
-  function renderExpandedDetail(item) {
-    const det = h("div", "dt-detail");
+  function renderExpandedDetail(item, shiftLabel) {
+    const exp = h("div", "dt-exp");
 
-    // 1. Gardo / grupės greitas įvedimas + diagnozė
-    const metaRow = h("div", "dt-det-meta");
-    if (item.diag) metaRow.appendChild(h("div", "dt-det-diag", `Diagnozė: ${item.diag}`));
-    if (item.animalId && !item.isGroup) {
-      const penWrap = h("label", "dt-pen-wrap");
-      penWrap.appendChild(h("span", "", "Gardas / grupė:"));
-      const penInp = document.createElement("input");
-      penInp.type = "text";
-      penInp.placeholder = "pvz. G3";
-      penInp.value = item.pen || "";
-      penInp.className = "dt-pen-inp";
-      penInp.onclick = (e) => e.stopPropagation();
-      penInp.onchange = () => {
-        const tDb = root.loadT();
-        const daily = ensureDailyState(tDb);
-        daily.animalPens[item.animalId] = penInp.value.trim();
-        root.saveT(tDb);
-        renderDailyTasksTab();
-      };
-      penWrap.appendChild(penInp);
-      metaRow.appendChild(penWrap);
-    }
+    // Viršutinė juosta: pavadinimas + „← Grąžinti į vietą“
+    const top = h("div", "dt-exp-top");
+    top.appendChild(h("div", "dt-exp-title", `Gydymo koregavimas${item.route ? " (" + item.route + ")" : ""}`));
+    const retBtn = h("button", "dt-btn-return-pos", "← Grąžinti į vietą");
+    retBtn.type = "button";
+    retBtn.onclick = (e) => { e.stopPropagation(); collapseExpanded(item.taskKey); };
+    top.appendChild(retBtn);
+    exp.appendChild(top);
+
+    // 3 stulpelių info eilė: Diagnozė / Preparatas / Dozė
+    const g3 = h("div", "dt-exp-grid3");
+    const col1 = h("div");
+    col1.appendChild(h("span", "dt-flbl", "Gydymo protokolas (diagnozė)"));
+    col1.appendChild(h("div", "dt-freadonly", item.diag || "—"));
+    const col2 = h("div");
+    col2.appendChild(h("span", "dt-flbl", "Preparatas"));
+    col2.appendChild(h("div", "dt-freadonly", item.medName));
+    const col3 = h("div");
+    col3.appendChild(h("span", "dt-flbl", "Dozė"));
+    col3.appendChild(h("div", "dt-freadonly", item.kind === "med" ? `${fmtNum(item.perDoseQty)} ${item.unit}` : "Be vaistų"));
+    g3.append(col1, col2, col3);
+    exp.appendChild(g3);
+
     if (item.isGroup && item.animalIds.length) {
-      metaRow.appendChild(h("div", "dt-det-group", `Gyvuliai: ${item.animalIds.join(", ")}`));
+      const grpNote = h("div", "dt-stop-note", `Grupės gyvuliai (${item.animalIds.length}): ${item.animalIds.join(", ")}`);
+      exp.appendChild(grpNote);
     }
-    det.appendChild(metaRow);
 
     if (item.kind === "med") {
-      // 2. Kurso keitimas (-1 d. / +1 d.)
-      const courseRow = h("div", "dt-det-sec");
-      courseRow.appendChild(h("div", "dt-det-lbl", "Kurso trukmė ir išlauka"));
-      const ctrl = h("div", "dt-course-ctrl");
-      const minusBtn = h("button", "dt-btn dt-btn-sec", "−1 d.");
+      // Apatiniai valdikliai: Kursas (- / +), Išlauka (dienomis), Melžimo pamaina + Gardas
+      const bot = h("div", "dt-exp-bottom");
+
+      const cBox = h("div");
+      cBox.appendChild(h("span", "dt-flbl", `Kursas${item.leafletMax ? ` (lapelyje ${item.leafletMax} d.)` : ""}`));
+      const stepper = h("div", "dt-stepper");
+      const minusBtn = h("button", "dt-step-btn", "−");
       minusBtn.type = "button";
       minusBtn.disabled = item.totalDays <= 1 || item.isNarcotic;
       minusBtn.onclick = (e) => {
@@ -973,9 +1064,8 @@
         }
         renderDailyTasksTab();
       };
-
-      const curInfo = h("span", "dt-course-val", `${item.totalDays} d. (${item.wdText})`);
-      const plusBtn = h("button", "dt-btn dt-btn-sec", "+1 d.");
+      const valSpan = h("span", "dt-course-val", item.progressText);
+      const plusBtn = h("button", "dt-step-btn", "+");
       plusBtn.type = "button";
       plusBtn.disabled = item.isNarcotic;
       plusBtn.onclick = (e) => {
@@ -991,91 +1081,137 @@
         }
         renderDailyTasksTab();
       };
-      ctrl.append(minusBtn, curInfo, plusBtn);
-      courseRow.appendChild(ctrl);
-      if (item.isNarcotic) {
-        courseRow.appendChild(h("div", "dt-det-hint", "Narkotinis vaistas – kurso trukmė keičiama per Gydymų / Narkotikų skiltį."));
-      } else if (!item.isDraft) {
-        courseRow.appendChild(h("div", "dt-det-hint", "Įrašas jau patvirtintas VMVT žurnalui: +1 d. sukurs atskirą tęsinio juodraštį."));
-      }
-      det.appendChild(courseRow);
+      stepper.append(minusBtn, valSpan, plusBtn);
+      cBox.appendChild(stepper);
+      if (item.isNarcotic) cBox.appendChild(h("div", "dt-stop-note", "Narkotinis vaistas – keičiamas per Gydymų / Narkotikų skiltį."));
+      else if (!item.isDraft) cBox.appendChild(h("div", "dt-stop-note", "Patvirtintas VMVT įrašas: +1 d. sukurs atskirą tęsinio juodraštį."));
 
-      // 3. Tešmens ketvirčių redagavimas (jei mastitas / intramaminis)
+      const wBox = h("div");
+      wBox.appendChild(h("span", "dt-flbl", "Išlauka (pienui / mėsai)"));
+      const wVal = h("div", "dt-wd-val");
+      const milkStr = item.wdMilkDays !== null ? `Pienas: ${item.wdMilkDays} d.` : "";
+      const meatStr = item.wdMeatDays !== null ? `Mėsa: ${item.wdMeatDays} d.` : "";
+      wVal.textContent = [milkStr, meatStr].filter(Boolean).join("  •  ") || item.wdText;
+      wBox.appendChild(wVal);
+
+      const sBox = h("div");
+      sBox.appendChild(h("span", "dt-flbl", "Melžimo pamaina"));
+      const shiftSel = document.createElement("select");
+      shiftSel.className = "dt-fselect";
+      ["Rytinis melžimas", "Vakarinis melžimas"].forEach((optTxt) => {
+        const o = h("option", "", optTxt); o.value = optTxt;
+        shiftSel.appendChild(o);
+      });
+      shiftSel.value = shiftLabel;
+      shiftSel.onclick = (e) => e.stopPropagation();
+      shiftSel.onchange = () => {
+        setMedShift(item.treatmentId, item.medIndex, shiftSel.value);
+        renderDailyTasksTab();
+      };
+      sBox.appendChild(shiftSel);
+
+      if (item.animalId && !item.isGroup) {
+        const pLbl = h("span", "dt-flbl", "Gardas / sekcija");
+        pLbl.style.marginTop = "8px";
+        const pInp = document.createElement("input");
+        pInp.type = "text";
+        pInp.className = "dt-finput";
+        pInp.placeholder = "pvz. Gydymo gardas";
+        pInp.value = item.pen || "";
+        pInp.onclick = (e) => e.stopPropagation();
+        pInp.onchange = () => {
+          const tDb = root.loadT();
+          ensureDailyState(tDb).animalPens[item.animalId] = pInp.value.trim();
+          root.saveT(tDb);
+          renderDailyTasksTab();
+        };
+        sBox.append(pLbl, pInp);
+      }
+
+      bot.append(cBox, wBox, sBox);
+      exp.appendChild(bot);
+
+      // Tešmens ketvirčių apskritimas (jei mastitas / intramaminis)
       if (item.isMastitis) {
-        const udderSec = h("div", "dt-det-sec dt-udder-sec");
-        udderSec.appendChild(h("div", "dt-det-lbl", "Tešmens ketvirčiai (paspausk ketvirtį)"));
-        const uBody = h("div", "dt-udder-body");
-        uBody.appendChild(buildQuarterSvg(item.udderQuarters, true, (code) => {
+        const uBox = h("div", "dt-udder-box");
+        uBox.appendChild(buildQuarterSvg(item.udderQuarters, true, (code) => {
           toggleUdderQuarter(item.treatmentId, code);
           renderDailyTasksTab();
         }));
-        const qList = item.udderQuarters.length ? item.udderQuarters.join(", ") : "nepasirinkta";
-        uBody.appendChild(h("div", "dt-det-hint", `Gydomi ketvirčiai: ${qList}`));
-        udderSec.appendChild(uBody);
-        det.appendChild(udderSec);
+        const uTxt = h("div");
+        uTxt.appendChild(h("div", "dt-flbl", "Tešmens ketvirčiai (paspausk ketvirtį)"));
+        uTxt.appendChild(h("div", "dt-stop-note", `Pažymėti ketvirčiai: ${item.udderQuarters.length ? item.udderQuarters.join(", ") : "nepasirinkta"}`));
+        uBox.appendChild(uTxt);
+        exp.appendChild(uBox);
       }
 
-      // 4. Gydymo baigtis / Nutraukimas
-      const actSec = h("div", "dt-det-sec");
-      actSec.appendChild(h("div", "dt-det-lbl", "Veiksmai ir ligos baigtis"));
-      const actRow = h("div", "dt-act-row");
-      const chgBtn = h("button", "dt-btn dt-btn-warn", "Keisti vaistą");
-      chgBtn.type = "button";
-      chgBtn.onclick = (e) => {
-        e.stopPropagation();
-        stopMedAndOpenNew(item.treatmentId, item.medIndex);
-      };
-      actRow.appendChild(chgBtn);
-
+      // Gydymo baigtis
+      exp.appendChild(h("div", "dt-outcome-lbl", "Gydymo baigtis (užbaigia ir išvalo likusias užduotis):"));
+      const outPills = h("div", "dt-outcome-pills");
       [
-        ["Pasveiko", "dt-btn-ok"],
-        ["Išbrokuota", "dt-btn-sec"],
-        ["Nugaišo", "dt-btn-danger"]
-      ].forEach(([lbl, cls]) => {
-        const b = h("button", `dt-btn ${cls}`, lbl);
+        ["Pasveiko", "✓ Pasveiko", "dt-btn-outcome"],
+        ["Išbrokuota", "↪ Išbrokuota", "dt-btn-outcome"],
+        ["Nugaišo", "✕ Nugaišo", "dt-btn-outcome dead"]
+      ].forEach(([val, lbl, cls]) => {
+        const b = h("button", cls, lbl);
         b.type = "button";
         b.onclick = (e) => {
           e.stopPropagation();
-          setTreatmentOutcome(item.treatmentId, lbl);
+          setTreatmentOutcome(item.treatmentId, val);
           uiState.expandedTaskKey = null;
-          uiState.notice = { type: "ok", text: `Gyvuliui ${item.animalLabel} užfiksuota baigtis: „${lbl}“. Ateities darbai išvalyti.` };
+          uiState.notice = { type: "ok", text: `Gyvuliui ${item.animalLabel} užfiksuota baigtis: „${val}“. Ateities darbai išvalyti.` };
           renderDailyTasksTab();
         };
-        actRow.appendChild(b);
+        outPills.appendChild(b);
       });
-      actSec.appendChild(actRow);
-      det.appendChild(actSec);
+      exp.appendChild(outPills);
+
+      // Nutraukimas / Keitimas
+      exp.appendChild(h("div", "dt-stop-note", "Nutraukus arba pakeitus vaistą, esama pieno/mėsos išlauka išlieka."));
+      const stopRow = h("div", "dt-stop-actions");
+      const stopBtn = h("button", "dt-btn-stop", "⏹ Nutraukti vaistą");
+      stopBtn.type = "button";
+      stopBtn.onclick = (e) => {
+        e.stopPropagation();
+        stopMedOnly(item.treatmentId, item.medIndex);
+        uiState.expandedTaskKey = null;
+        uiState.notice = { type: "ok", text: `Vaisto „${item.medName}“ ateities dozės sustabdytos. Esama išlauka išliko.` };
+        renderDailyTasksTab();
+      };
+      const switchBtn = h("button", "dt-btn-switch", "⇄ Nutraukti ir keisti vaistą");
+      switchBtn.type = "button";
+      switchBtn.onclick = (e) => {
+        e.stopPropagation();
+        stopMedAndOpenNew(item.treatmentId, item.medIndex);
+      };
+      stopRow.append(stopBtn, switchBtn);
+      exp.appendChild(stopRow);
     }
 
-    return det;
+    return exp;
   }
 
-  function renderTaskRow(item, isExpanded) {
+  function renderTaskRow(item, isExpanded, dailyState) {
     const card = h("div", "dt-card");
     if (item.isLast && !item.isDone) card.classList.add("is-last");
     if (isExpanded) card.classList.add("is-expanded");
     if (uiState.flashTaskKey === item.taskKey) card.classList.add("dt-flash");
 
+    const sched = item.schedKey && dailyState && dailyState.schedules ? dailyState.schedules[item.schedKey] : null;
+    const shiftLabel = (sched && sched.shift)
+      || (item.slotLabel === "Vakaras" ? "Vakarinis melžimas" : "Rytinis melžimas");
+
     const row = h("div", "dt-row");
     row.onclick = () => {
-      if (uiState.expandedTaskKey === item.taskKey) {
-        uiState.expandedTaskKey = null;
-        uiState.flashTaskKey = item.taskKey;
-        setTimeout(() => {
-          if (uiState.flashTaskKey === item.taskKey) {
-            uiState.flashTaskKey = null;
-            const flashed = document.querySelector(".dt-flash");
-            if (flashed) flashed.classList.remove("dt-flash");
-          }
-        }, 1200);
-      } else {
+      if (uiState.expandedTaskKey === item.taskKey) collapseExpanded(item.taskKey);
+      else {
         uiState.expandedTaskKey = item.taskKey;
         uiState.flashTaskKey = null;
+        renderDailyTasksTab();
       }
-      renderDailyTasksTab();
     };
 
-    // Kairėje — apskritas pažymėjimo rutuliukas „Atlikta“
+    const left = h("div", "dt-left");
     const chkBtn = h("button", item.isDone ? "dt-chk is-done" : "dt-chk", item.isDone ? "✓" : "");
     chkBtn.type = "button";
     chkBtn.title = item.isDone ? "Grąžinti į neatliktus" : "Pažymėti kaip atliktą";
@@ -1101,48 +1237,63 @@
       }
       renderDailyTasksTab();
     };
-    row.appendChild(chkBtn);
+    left.appendChild(chkBtn);
 
-    // Vidurys — kompaktiška informacija be horizontalaus slinkimo
-    const body = h("div", "dt-row-body");
-    const line1 = h("div", "dt-line1");
-    line1.appendChild(h("span", "dt-ear", item.animalLabel));
-    if (item.pen) line1.appendChild(h("span", "dt-pen-pill", item.pen));
-    if (item.slotLabel) line1.appendChild(h("span", "dt-slot-pill", item.slotLabel));
-    if (item.isLast && !item.isDone) line1.appendChild(h("span", "dt-badge dt-badge-last", "PASKUTINIS"));
-    if (item.relapse) line1.appendChild(h("span", "dt-badge dt-badge-relapse", "RECIDYVAS"));
-    if (item.cascadeActive) line1.appendChild(h("span", "dt-badge dt-badge-cascade", "KASKADA (×1.5)"));
-    body.appendChild(line1);
+    const info = h("div", "dt-info");
+    const badges = h("div", "dt-badges");
+    badges.appendChild(h("span", item.isDone ? "dt-ear is-done" : "dt-ear", item.animalLabel));
+    if (item.pen) badges.appendChild(h("span", "dt-pill-tag dt-pill-gray", item.pen));
+    badges.appendChild(h("span", item.role === "milker" ? "dt-pill-tag dt-pill-milker" : "dt-pill-tag dt-pill-vet",
+      item.role === "milker" ? "Melžėjai" : "Vet. gydytojas"));
+    if (item.routeShort) badges.appendChild(h("span", "dt-pill-tag dt-pill-route", item.routeShort));
+    if (item.isMastitis) badges.appendChild(buildQuarterSvg(item.udderQuarters, false));
+    if (item.isLast && !item.isDone) badges.appendChild(h("span", "dt-pill-tag dt-pill-last", "⚑ PASKUTINIS"));
+    if (item.relapse) badges.appendChild(h("span", "dt-pill-tag dt-pill-relapse", "RECIDYVAS"));
+    if (item.cascadeActive) badges.appendChild(h("span", "dt-pill-tag dt-pill-cascade", "KASKADA (×1.5)"));
+    info.appendChild(badges);
 
-    const line2 = h("div", "dt-line2");
-    if (item.isMastitis) {
-      line2.appendChild(buildQuarterSvg(item.udderQuarters, false));
+    const sub = h("div", item.isDone ? "dt-sub is-done" : "dt-sub");
+    if (item.diag) {
+      sub.appendChild(h("span", "dt-sub-diag", item.diag));
+      sub.appendChild(document.createTextNode("  •  "));
     }
-    const medSummary = item.kind === "med"
-      ? `${item.medName} • ${fmtNum(item.perDoseQty)} ${item.unit}${item.routeShort ? " (" + item.routeShort + ")" : ""}`
+    const medLine = item.kind === "med"
+      ? `${item.medName} (${fmtNum(item.perDoseQty)} ${item.unit}${item.route ? ", " + item.route : ""})`
       : item.medName;
-    line2.appendChild(h("span", "dt-med-txt", medSummary));
-    body.appendChild(line2);
+    sub.appendChild(document.createTextNode(medLine));
+    sub.appendChild(document.createElement("br"));
 
-    const line3 = h("div", "dt-line3");
     const delta = item.schedKey ? uiState.deltaBadges[item.schedKey] : null;
-    const progSpan = h("span", "dt-prog", item.progressText);
-    if (delta && delta.courseDelta) {
-      progSpan.appendChild(h("span", "dt-delta", ` ${delta.courseDelta > 0 ? "+" : ""}${delta.courseDelta}`));
-    }
-    line3.appendChild(progSpan);
+    const progCls = item.isLast && !item.isDone ? "dt-course-green" : "";
+    const progSpan = h("span", progCls, `• ${item.progressText}${item.isLast && !item.isDone ? " (paskutinė kurso d.)" : ""}`);
+    if (delta && delta.courseDelta) progSpan.appendChild(h("sup", "dt-sup-red", `${delta.courseDelta > 0 ? "+" : ""}${delta.courseDelta}`));
+    sub.appendChild(progSpan);
     if (item.wdText) {
-      const wdSpan = h("span", "dt-wd", item.wdText);
-      if (delta && delta.wdDelta) {
-        wdSpan.appendChild(h("span", "dt-delta", ` ${delta.wdDelta > 0 ? "+" : ""}${delta.wdDelta}`));
-      }
-      line3.appendChild(wdSpan);
+      const wdSpan = h("span", "", `  •  ${item.wdText}`);
+      if (delta && delta.wdDelta) wdSpan.appendChild(h("sup", "dt-sup-red", `${delta.wdDelta > 0 ? "+" : ""}${delta.wdDelta}`));
+      sub.appendChild(wdSpan);
     }
-    body.appendChild(line3);
+    info.appendChild(sub);
+    left.appendChild(info);
 
-    row.appendChild(body);
+    const right = h("div", "dt-right");
+    right.appendChild(h("span", "dt-shift-pill", shiftLabel));
+    if (item.kind === "med" && !item.isDone && !item.isNarcotic) {
+      const trBtn = h("button", "dt-transfer-btn", item.role === "milker" ? "Grąžinti vet." : "Perduoti melžėjai");
+      trBtn.type = "button";
+      trBtn.onclick = (e) => {
+        e.stopPropagation();
+        const res = toggleMilkerTransfer(item.treatmentId, item.medIndex);
+        uiState.notice = { type: res.ok ? "ok" : "err", text: res.message };
+        if (uiState.expandedTaskKey === item.taskKey) uiState.expandedTaskKey = null;
+        renderDailyTasksTab();
+      };
+      right.appendChild(trBtn);
+    }
+
+    row.append(left, right);
     card.appendChild(row);
-    if (isExpanded) card.appendChild(renderExpandedDetail(item));
+    if (isExpanded) card.appendChild(renderExpandedDetail(item, shiftLabel));
     return card;
   }
 
@@ -1152,21 +1303,54 @@
 
     const today = getTodayStr();
     if (!uiState.selectedDate) uiState.selectedDate = today;
+    const tDb = typeof root.loadT === "function" ? root.loadT() : { treatments: [] };
+    const dailyState = ensureDailyState(tDb);
     const snap = getDailyTasksSnapshot(uiState.selectedDate, {
+      tDb,
       today,
       role: uiState.activeRole,
       searchQuery: uiState.searchQuery
     });
 
     mount.textContent = "";
-    const wrap = h("div", "dt-wrap");
+    const shell = h("div", "dt-shell");
 
-    // 1. VIRŠUTINĖ DALIS — 1 eilutė
-    const top1 = h("div", "dt-top1");
-    const titleGroup = h("div", "dt-title-grp");
-    titleGroup.appendChild(h("h2", "dt-title", "Dienos darbai"));
+    // VĖLUOJANTYS VAKARYKŠČIAI DARBAI (viršuje kaip raudona juosta)
+    if (snap.overdueYesterday.length > 0) {
+      const ov = h("div", "dt-overdue-strip");
+      const ovLeft = h("div", "dt-overdue-left");
+      const ovCows = [...new Set(snap.overdueYesterday.map((x) => `${x.earShort || x.animalLabel} (${x.medName})`))].slice(0, 3).join(", ");
+      ovLeft.appendChild(h("span", "", `🕒 Vėluoja ${snap.overdueYesterday.length} užd. iš vakar:`));
+      ovLeft.appendChild(h("span", "dt-overdue-cows", ovCows + (snap.overdueYesterday.length > 3 ? "…" : "")));
+      const ovBtns = h("div", "dt-overdue-btns");
+      const bYest = h("button", "dt-btn-ov-blue", "📅 Atlikta vakar (pamiršau pažymėti)");
+      bYest.type = "button";
+      bYest.onclick = () => {
+        const res = resolveOverdueYesterday("done_yesterday");
+        uiState.notice = { type: "ok", text: `Užskaityta vakarykšte data (${res.count} užd.). Gydymo dienos ir išlaukos nepasislinko.` };
+        renderDailyTasksTab();
+      };
+      const bToday = h("button", "dt-btn-ov-red", "✓ Atlikti ir paslinkti kursą (+1 d.)");
+      bToday.type = "button";
+      bToday.onclick = () => {
+        const res = resolveOverdueYesterday("move_today");
+        uiState.notice = { type: "info", text: `Perkelta į šiandieną (${res.count} užd.). Likusios gydymo dienos ir išlaukos pastumtos +1 d.` };
+        renderDailyTasksTab();
+      };
+      ovBtns.append(bYest, bToday);
+      ov.append(ovLeft, ovBtns);
+      shell.appendChild(ov);
+    }
 
-    const dateBtn = h("button", "dt-date-btn", `${formatLtDateShort(snap.date)} ▾`);
+    // 1 EILUTĖ — Pavadinimas, data su kalendoriumi ir „+ Naujas“
+    const topBar = h("div", "dt-top-bar");
+    const titleArea = h("div", "dt-title-area");
+    const h2 = h("h2", "", "Dienos gydymo darbai");
+    if (snap.date !== snap.today) h2.appendChild(h("span", "dt-other-day-badge", "Kita diena"));
+    titleArea.appendChild(h2);
+
+    const dateRow = h("div", "dt-date-row");
+    const dateBtn = h("button", "dt-date-trigger", `📅 ${formatLtDateFull(snap.date)} ${uiState.calendarOpen ? "⌃" : "⌄"}`);
     dateBtn.type = "button";
     dateBtn.onclick = () => {
       uiState.calendarOpen = !uiState.calendarOpen;
@@ -1174,57 +1358,54 @@
       uiState.calMonth = Number(snap.date.slice(5, 7)) - 1;
       renderDailyTasksTab();
     };
-    titleGroup.appendChild(dateBtn);
-
+    dateRow.appendChild(dateBtn);
     if (snap.date !== snap.today) {
-      const todayBtn = h("button", "dt-today-btn", "Grįžti į šiandien");
-      todayBtn.type = "button";
-      todayBtn.onclick = () => {
+      const retToday = h("button", "dt-btn-return-today", "📅 Grįžti į šiandien");
+      retToday.type = "button";
+      retToday.onclick = () => {
         uiState.selectedDate = snap.today;
         uiState.calendarOpen = false;
         uiState.expandedTaskKey = null;
         renderDailyTasksTab();
       };
-      titleGroup.appendChild(todayBtn);
+      dateRow.appendChild(retToday);
     }
-    top1.appendChild(titleGroup);
+    titleArea.appendChild(dateRow);
 
-    const newBtn = h("button", "dt-new-btn", "+ Naujas gydymas");
+    const newBtn = h("button", "dt-btn-new", "+ Naujas");
     newBtn.type = "button";
     newBtn.onclick = () => {
       if (typeof root.switchTab === "function") root.switchTab("treat");
       const newCard = document.getElementById("t-new-card");
       if (newCard) newCard.scrollIntoView({ behavior: "smooth", block: "start" });
     };
-    top1.appendChild(newBtn);
-    wrap.appendChild(top1);
+    topBar.append(titleArea, newBtn);
+    shell.appendChild(topBar);
 
-    // Mėnesio kalendorius (kai atidarytas)
-    if (uiState.calendarOpen) wrap.appendChild(renderCalendarPopup(snap));
+    if (uiState.calendarOpen) shell.appendChild(renderCalendarPopup(snap));
 
-    // 2 eilutė — horizontaliai slenkantys skirtukai + 2 ikonėlės dešinėje
-    const top2 = h("div", "dt-top2");
-    const pills = h("div", "dt-pills");
+    // 2 EILUTĖ — Segmentuota mėlyna kapsulė + Paieška + Vaistų krepšelis
+    const navBar = h("div", "dt-nav-bar");
+    const seg = h("div", "dt-seg-tabs");
     [
       ["vet", `Mano darbai (${snap.counts.vet})`],
-      ["milker", `Perduota melžėjai (${snap.counts.milker})`],
-      ["done", `Atlikta (${snap.counts.done})`]
+      ["milker", `Melžėjos (${snap.counts.milker})`],
+      ["done", `Atlikti (${snap.counts.done})`]
     ].forEach(([id, lbl]) => {
-      const b = h("button", uiState.activeRole === id ? "dt-pill on" : "dt-pill", lbl);
+      const b = h("button", uiState.activeRole === id ? "dt-seg-tab active" : "dt-seg-tab", lbl);
       b.type = "button";
       b.onclick = () => {
         uiState.activeRole = id;
         uiState.expandedTaskKey = null;
         renderDailyTasksTab();
       };
-      pills.appendChild(b);
+      seg.appendChild(b);
     });
-    top2.appendChild(pills);
+    navBar.appendChild(seg);
 
-    const tools = h("div", "dt-tools");
-    const searchBtn = h("button", uiState.searchOpen ? "dt-icon-btn on" : "dt-icon-btn", "🔍");
+    const searchBtn = h("button", uiState.searchOpen ? "dt-tool-circle active" : "dt-tool-circle", "🔍");
     searchBtn.type = "button";
-    searchBtn.title = "Ieškoti pagal ausies Nr.";
+    searchBtn.title = "Paieška pagal ausies Nr.";
     searchBtn.onclick = () => {
       uiState.searchOpen = !uiState.searchOpen;
       if (!uiState.searchOpen) uiState.searchQuery = "";
@@ -1232,32 +1413,33 @@
     };
 
     const totalShots = snap.basket.reduce((s, b) => s + b.shotsCount, 0);
-    const basketBtn = h("button", uiState.basketOpen ? "dt-icon-btn on" : "dt-icon-btn");
+    const basketBtn = h("button", uiState.basketOpen ? "dt-basket-pill active" : "dt-basket-pill", `🧰 ${totalShots}`);
     basketBtn.type = "button";
     basketBtn.title = "Vaistų krepšelis pasirinktai dienai";
-    basketBtn.appendChild(document.createTextNode("🧺"));
-    if (totalShots > 0) basketBtn.appendChild(h("span", "dt-basket-cnt", String(totalShots)));
     basketBtn.onclick = () => {
       uiState.basketOpen = !uiState.basketOpen;
       renderDailyTasksTab();
     };
-    tools.append(searchBtn, basketBtn);
-    top2.appendChild(tools);
-    wrap.appendChild(top2);
+    navBar.append(searchBtn, basketBtn);
+    shell.appendChild(navBar);
 
-    // Paieškos juosta (kai atidaryta)
+    // Paieška
     if (uiState.searchOpen) {
-      const sBox = h("div", "dt-search-box");
+      const sWrap = h("div", "dt-search-wrap");
       const sInp = document.createElement("input");
       sInp.type = "search";
-      sInp.placeholder = "Įvesk ausies Nr., gardą arba vaistą…";
+      sInp.className = "dt-search-inp";
+      sInp.placeholder = "Įveskite ausies nr. (pvz., 4812)…";
       sInp.value = uiState.searchQuery;
       sInp.oninput = () => { uiState.searchQuery = sInp.value; renderDailyTasksTab(); };
-      sBox.appendChild(sInp);
-      wrap.appendChild(sBox);
+      const clr = h("button", "dt-btn-return-pos", "Išvalyti");
+      clr.type = "button";
+      clr.onclick = () => { uiState.searchQuery = ""; renderDailyTasksTab(); };
+      sWrap.append(sInp, clr);
+      shell.appendChild(sWrap);
     }
 
-    // Vaistų krepšelis (kai atidarytas)
+    // Mūsų žalias Vaistų krepšelis
     if (uiState.basketOpen) {
       const bBox = h("div", "dt-basket-box");
       const roleLbl = uiState.activeRole === "milker" ? "Melžėjos darbams" : "Mano darbams";
@@ -1274,27 +1456,28 @@
         }
         bBox.appendChild(ul);
       }
-      wrap.appendChild(bBox);
+      shell.appendChild(bBox);
     }
 
-    // Pranešimo juosta (jei buvo veiksmas)
+    // Pranešimo juosta
     if (uiState.notice) {
-      const nBox = h("div", `dt-notice dt-notice-${uiState.notice.type}`);
+      const nCls = uiState.notice.type === "err" ? "dt-info-strip is-err" : (uiState.notice.type === "ok" ? "dt-info-strip is-ok" : "dt-info-strip");
+      const nBox = h("div", nCls);
       nBox.appendChild(h("span", "", uiState.notice.text));
-      const xBtn = h("button", "dt-x", "✕");
+      const xBtn = h("button", "dt-btn-close-strip", "Uždaryti");
       xBtn.type = "button";
       xBtn.onclick = () => { uiState.notice = null; renderDailyTasksTab(); };
       nBox.appendChild(xBtn);
-      wrap.appendChild(nBox);
+      shell.appendChild(nBox);
     }
 
     // Kontrolinės apžiūros pasiūlymas po PASKUTINIS
     if (uiState.checkupPrompt) {
       const cp = uiState.checkupPrompt;
-      const cBox = h("div", "dt-checkup-prompt");
+      const cBox = h("div", "dt-info-strip");
       cBox.appendChild(h("span", "", `Paskutinė dozė gyvuliui ${cp.animalLabel} atlikta! Sukurti kontrolinę apžiūrą po 2 d. (${formatLtDateShort(cp.dueDate)})?`));
       const cAct = h("div", "dt-overdue-btns");
-      const addCp = h("button", "dt-btn dt-btn-ok", "+ Apžiūra po 2 d.");
+      const addCp = h("button", "dt-btn-ov-blue", "+ Apžiūra po 2 d.");
       addCp.type = "button";
       addCp.onclick = () => {
         createControlCheckup(cp);
@@ -1302,43 +1485,18 @@
         uiState.notice = { type: "ok", text: `Kontrolinė apžiūra gyvuliui ${cp.animalLabel} suplanuota ${formatLtDateShort(cp.dueDate)}.` };
         renderDailyTasksTab();
       };
-      const skipCp = h("button", "dt-btn dt-btn-sec", "Nereikia");
+      const skipCp = h("button", "dt-btn-close-strip", "Nereikia");
       skipCp.type = "button";
       skipCp.onclick = () => { uiState.checkupPrompt = null; renderDailyTasksTab(); };
       cAct.append(addCp, skipCp);
       cBox.appendChild(cAct);
-      wrap.appendChild(cBox);
+      shell.appendChild(cBox);
     }
 
-    // 2. VĖLUOJANTYS VAKARYKŠČIAI DARBAI
-    if (snap.overdueYesterday.length > 0) {
-      const ov = h("div", "dt-overdue");
-      const ovAnimals = [...new Set(snap.overdueYesterday.map((x) => x.animalLabel))].slice(0, 5).join(", ");
-      ov.appendChild(h("div", "dt-overdue-txt", `Neužbaigti vakarykščiai darbai (${snap.overdueYesterday.length}): ${ovAnimals}${snap.overdueYesterday.length > 5 ? "…" : ""}`));
-      const ovBtns = h("div", "dt-overdue-btns");
-      const bYest = h("button", "dt-btn dt-btn-ok", "Atlikta vakar (pamiršau pažymėti)");
-      bYest.type = "button";
-      bYest.onclick = () => {
-        const res = resolveOverdueYesterday("done_yesterday");
-        uiState.notice = { type: "ok", text: `Užskaityta vakarykšte data (${res.count} darb.). Gydymo dienos ir išlaukos nepasislinko.` };
-        renderDailyTasksTab();
-      };
-      const bToday = h("button", "dt-btn dt-btn-danger", "Atlikti šiandien (+1 d.)");
-      bToday.type = "button";
-      bToday.onclick = () => {
-        const res = resolveOverdueYesterday("move_today");
-        uiState.notice = { type: "warn", text: `Perkelta į šiandieną (${res.count} darb.). Likusios gydymo dienos ir išlaukos pastumtos +1 d.` };
-        renderDailyTasksTab();
-      };
-      ovBtns.append(bYest, bToday);
-      ov.appendChild(ovBtns);
-      wrap.appendChild(ov);
-    }
-
-    // 3 & 4. DARBŲ SĄRAŠAS SU „IŠŠOKIMO Į VIRŠŲ“ MECHANIKA
-    const listBox = h("div", "dt-list");
+    // Darbų sąrašas su „iššokimo į viršų“ mechanika
+    const listWrap = h("div", "dt-tasks-wrap");
     if (!snap.visibleList.length) {
-      listBox.appendChild(h("div", "dt-empty",
+      listWrap.appendChild(h("div", "dt-empty",
         uiState.activeRole === "done"
           ? "Šią dieną dar nėra pažymėtų atliktų darbų."
           : "Šiai dienai suplanuotų darbų nėra."
@@ -1352,12 +1510,11 @@
         : snap.visibleList;
 
       for (const item of ordered) {
-        listBox.appendChild(renderTaskRow(item, expanded && item.taskKey === expanded.taskKey));
+        listWrap.appendChild(renderTaskRow(item, expanded && item.taskKey === expanded.taskKey, dailyState));
       }
     }
-    wrap.appendChild(listBox);
-
-    mount.appendChild(wrap);
+    shell.appendChild(listWrap);
+    mount.appendChild(shell);
   }
 
   root.renderDailyTasksTab = renderDailyTasksTab;
@@ -1372,7 +1529,10 @@
     markTaskDone,
     renderDailyTasksTab,
     resolveOverdueYesterday,
+    setMedShift,
     setTreatmentOutcome,
+    stopMedOnly,
+    toggleMilkerTransfer,
     toggleUdderQuarter,
     undoTaskDone
   });

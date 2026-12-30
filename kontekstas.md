@@ -1197,3 +1197,14 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
     3. **Kompaktiška gyvulio eilutė ir „iššokimo į viršų“ kortelė:** 1 paspaudimo atlikimo rutuliukas (antrą kartą sandėlio nenurašo), `PASKUTINIS` (ir kontrolinės apžiūros po 2 d. pasiūlymas), `RECIDYVAS` (30 d.), `KASKADA (×1.5)`, išlauka dienomis, 4 ketvirčių SVG (`KP / DP / KU / DU`), 2×/d. (`Rytas` / `Vakaras`) ir grupinių gydymų palaikymas.
     4. **VMVT saugikliai:** juodraščiams `+1 d. / -1 d.` koreguoja patį juodraštį, sandėlį ir automatiškai įjungia/nuima ES 2019/6 Kaskadą (`×1,5`); jau patvirtintiems žurnalo įrašams `+1 d.` sukuria atskirą tęsinio juodraštį, neliesdamas VMVT įrašo; narkotiniai vaistai neperduodami melžėjai ir neleidžia greito kiekio keitimo.
 - **Testai:** `node --check js/*.js` OK; naujas `tests/daily-tasks.test.cjs` PASS; visa vietinė testų rinktinė **55/55 PASS**.
+
+
+---
+
+## 2026-12-30 — „Dienos darbai“ dizaino priderinimas pagal pateiktą maketą (`programeles_vet_dizainas.txt`)
+
+- **Šaka:** `work/dienos-darbai-dizainas-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-dizainas-20261230`)
+- **Kas padaryta (jokių kitų programėlės skilčių neliesta):**
+  - Pritaikytas tikslus vizualinis dizainas iš pateikto maketo izoliuotuose `.dt-shell` / `.dt-*` stiliuose `css/app.css` ir `js/daily-tasks.js`: pilna lietuviška data su savaitės diena, mėlynas `+ Naujas`, segmentuota mėlyna kapsulė (`Mano darbai | Melžėjos | Atlikti`), `⚑ PASKUTINIS` žalia kortelė, raudona vakarykščių darbų juosta, `← Grąžinti į vietą`, `Perduoti melžėjai` / `Grąžinti vet.` su B1-457 43.9 p. saugikliu (neleidžia narkotinių ir `tik_vet`), `Melžimo pamaina`, apvalus `− / +` kurso žingsniuoklis, `⏹ Nutraukti vaistą` ir `⇄ Nutraukti ir keisti vaistą`.
+  - Paliktas mūsų žalias **Vaistų krepšelis** (`.dt-basket-box`) pagal naudotojo pageidavimą.
+- **Testai:** `node --check js/*.js` OK; visa vietinė testų rinktinė **55/55 PASS**.

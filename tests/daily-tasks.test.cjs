@@ -193,10 +193,34 @@ const sampleCatalog = {
   assert.strictEqual(tDb.treatments[0].meds[0].plannedLastDoseAt, "2026-12-31T08:00:00.000Z");
 }
 
-// 4. Verify HTML wiring
+// 4. Test toggleMilkerTransfer (blocks narcotics & tik_vet), stopMedOnly, and setMedShift
+{
+  const tDb = {
+    treatments: [{
+      id: "t_tr", farm_id: "f1", date: "2026-12-30", animal_id: "LT0077", outcome: "Gydoma",
+      meds: [
+        { med_key: "ketamin", name: "Ketamidor", kind: "narkotinis", qty: 10, unit: "ml", route: "i/m" },
+        { med_key: "vetonly", name: "VetOnlyMed", kind: "antibiotikas", qty: 10, unit: "ml", route: "i/m" },
+        { med_key: "synulox", name: "Synulox LC", kind: "antibiotikas", qty: 3, unit: "vnt.", route: "į tešmenį" }
+      ]
+    }]
+  };
+  const mDb = { catalog: { vetonly: { rxStatus: "tik_vet" }, synulox: {} } };
+  assert.strictEqual(api.toggleMilkerTransfer("t_tr", 0, { tDb, mDb }).ok, false, "narcotic cannot be transferred to milker");
+  assert.strictEqual(api.toggleMilkerTransfer("t_tr", 1, { tDb, mDb }).ok, false, "tik_vet cannot be transferred to milker");
+  const okTr = api.toggleMilkerTransfer("t_tr", 2, { tDb, mDb });
+  assert.strictEqual(okTr.ok, true);
+  assert.strictEqual(okTr.role, "milker");
+  api.setMedShift("t_tr", 2, "Vakarinis melžimas", { tDb });
+  assert.strictEqual(tDb.dailyTasks.schedules["t_tr:2"].shift, "Vakarinis melžimas");
+  api.stopMedOnly("t_tr", 2, { tDb });
+  assert.strictEqual(tDb.dailyTasks.schedules["t_tr:2"].stoppedAfterDose, 0);
+}
+
+// 5. Verify HTML wiring
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('data-tab="daily"'));
 assert.ok(html.includes('id="tab-daily"'));
-assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily1'));
+assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily2'));
 
 console.log("daily-tasks.test.cjs PASS");
