@@ -294,12 +294,17 @@ const sampleCatalog = {
   assert.strictEqual(mDbObj.batches.b_obj.qty_left, 100, "all stock restored after undoing continuation drafts");
   assert.strictEqual(tDbReal.treatments.length, 1, "only original finalized record remains");
   assert.strictEqual(api.adjustCourseDays("t_fin_3d", 0, -1, { tDb: tDbReal, mDb: mDbObj }).ok, false, "once back at finalized record, minus locks again");
+
+  // Stock shortage flag must be true when batch runs out
+  mDbObj.batches.b_obj.qty_left = 0;
+  const snapEmpty = api.getDailyTasksSnapshot("2026-12-30", { tDb: tDbReal, mDb: mDbObj, aDb: aDbObj, today: "2026-12-30" });
+  assert.strictEqual(snapEmpty.visibleList[0].stockShortage, true, "must flag stockShortage inside card when batch is empty");
 }
 
 // 6. Verify HTML wiring
 const html = fs.readFileSync(path.join(ROOT, "vetas3.html"), "utf8");
 assert.ok(html.includes('data-tab="daily"'));
 assert.ok(html.includes('id="tab-daily"'));
-assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily7'));
+assert.ok(html.includes('js/daily-tasks.js?v=20261230-daily8'));
 
 console.log("daily-tasks.test.cjs PASS");

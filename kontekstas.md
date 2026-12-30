@@ -1259,6 +1259,15 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - **Pakeista:** `js/daily-tasks.js` pridėta `findLatestContinuationDraft` — spaudžiant `−` prie patvirtinto VMVT gydymo, jei yra nepatvirtintų per `+` pridėtų tęsinio juodraščių, pašalina naujausią tęsinio juodraštį ir grąžina vaisto kiekį į sandėlį (o pasiekus pradinį patvirtintą įrašą, `−` vėl užsirakina); `vetas3.html` `?v=20261230-daily7`; `tests/daily-tasks.test.cjs` papildytas 3× `+` → 3× `−` sandėlio grąžinimo ir užrakto testu.
 - **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
 
+---
+
+## 2026-12-30 — „Dienos darbai“: likučio trūkumo įspėjimas kortelėje ir pašalintas „Grąžinti į vietą“ mygtukas
+
+- **Šaka:** `work/dienos-darbai-korteles-pranesimas-likutis-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-korteles-pranesimas-likutis-20261230`)
+- **Pakeista:** `js/daily-tasks.js` išskleistoje kortelėje rodoma pranešimų juosta ir aiškus raudonas įspėjimas po `− / +` kai sandėlyje nepakanka likučio pratęsimui (užrakinant `+`), taip pat pašalintas mygtukas „← Grąžinti į vietą“ (kortelę galima užverti paspaudus jos viršutinę eilutę); `vetas3.html` `?v=20261230-daily8`; `tests/daily-tasks.test.cjs` papildytas `stockShortage` patikra.
+- **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
+
+
 
 
 

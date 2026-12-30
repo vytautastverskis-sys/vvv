@@ -255,7 +255,7 @@
     return maxD;
   }
 
-  function generateMedScheduleItems(t, med, medIndex, allTreatments, dailyState, catalog, animalsMap) {
+  function generateMedScheduleItems(t, med, medIndex, allTreatments, dailyState, catalog, animalsMap, mDb) {
     if (!t || !med || isCancelledTreat(t)) return [];
     if (typeof root.isCancelledUnusedMed === "function" && root.isCancelledUnusedMed(med)) return [];
     const baseDate = String(t.date || "").slice(0, 10);
@@ -298,6 +298,14 @@
     const relapse = hasRelapseWithin30Days(t, allTreatments);
     const wdInfo = computeMedWithdrawalDays(med);
     const perDoseQty = totalDoses > 0 && Number.isFinite(Number(med.qty)) ? round2(Number(med.qty) / totalDoses) : 0;
+    const perDayQty = round2(perDoseQty * (courseMode === "doses" ? 1 : dosesPerDay));
+    const batchObj = mDb ? findBatch(mDb, med.batchId) : null;
+    const stockFree = batchObj
+      ? round2(typeof root.availableQty === "function"
+          ? root.availableQty(batchObj, (typeof root.loadN === "function" ? root.loadN().pending : []))
+          : Number(batchObj.qty_left || 0))
+      : null;
+    const stockShortage = Boolean(batchObj && perDayQty > 0 && stockFree + 1e-9 < perDayQty);
     const isMastitis = isMastitisContext(t, med);
     const isTerminal = TERMINAL_OUTCOMES.has(String(t.outcome || "").trim());
     const duApi = root.vetDiagnosesUdder;
@@ -363,6 +371,9 @@
         medName: med.name || "Vaistas",
         doseText: med.dose || `${fmtNum(perDoseQty)} ${med.unit || ""}`.trim(),
         perDoseQty,
+        perDayQty,
+        stockFree,
+        stockShortage,
         unit: med.unit || "ml",
         route: med.route || "",
         routeShort: shortRouteTag(med.route),
@@ -447,7 +458,7 @@
     for (const t of allTreatments) {
       if (!t || isCancelledTreat(t)) continue;
       (t.meds || []).forEach((med, idx) => {
-        items.push(...generateMedScheduleItems(t, med, idx, allTreatments, dailyState, catalog, animalsMap));
+        items.push(...generateMedScheduleItems(t, med, idx, allTreatments, dailyState, catalog, animalsMap, mDb));
       });
     }
     items.push(...generateCheckupItems(dailyState));
@@ -1232,14 +1243,22 @@
   function renderExpandedDetail(item, shiftLabel) {
     const exp = h("div", "dt-exp");
 
-    // Viršutinė juosta: pavadinimas + „← Grąžinti į vietą“
+    // Viršutinė juosta: pavadinimas (suskleisti galima paspaudus pačios kortelės viršutinę eilutę)
     const top = h("div", "dt-exp-top");
     top.appendChild(h("div", "dt-exp-title", `Gydymo koregavimas${item.route ? " (" + item.route + ")" : ""}`));
-    const retBtn = h("button", "dt-btn-return-pos", "← Grąžinti į vietą");
-    retBtn.type = "button";
-    retBtn.onclick = (e) => { e.stopPropagation(); collapseExpanded(item.taskKey); };
-    top.appendChild(retBtn);
     exp.appendChild(top);
+
+    // Pranešimo juosta pačioje išskleistoje kortelėje (kad telefone per visą ekraną visada matytųsi!)
+    if (uiState.notice) {
+      const nCls = uiState.notice.type === "err" ? "dt-info-strip is-err" : (uiState.notice.type === "ok" ? "dt-info-strip is-ok" : "dt-info-strip");
+      const nBox = h("div", nCls);
+      nBox.appendChild(h("span", "", uiState.notice.text));
+      const xBtn = h("button", "dt-btn-close-strip", "Uždaryti");
+      xBtn.type = "button";
+      xBtn.onclick = (e) => { e.stopPropagation(); uiState.notice = null; renderDailyTasksTab(); };
+      nBox.appendChild(xBtn);
+      exp.appendChild(nBox);
+    }
 
     // 3 stulpelių info eilė: Diagnozė / Preparatas / Dozė
     const g3 = h("div", "dt-exp-grid3");
@@ -1289,8 +1308,10 @@
       const valSpan = h("span", "dt-course-val", item.progressText);
       const plusBtn = h("button", "dt-step-btn", "+");
       plusBtn.type = "button";
-      plusBtn.disabled = item.isNarcotic;
-      plusBtn.title = !item.isDraft ? "Pridėti +1 d. kaip naują tęsinio juodraštį" : "Pratęsti 1 diena";
+      plusBtn.disabled = item.isNarcotic || item.stockShortage;
+      plusBtn.title = item.stockShortage
+        ? `Sandėlyje pasibaigė / nepakanka likučio pratęsimui (liko ${fmtNum(item.stockFree)} ${item.unit})`
+        : (!item.isDraft ? "Pridėti +1 d. kaip naują tęsinio juodraštį" : "Pratęsti 1 diena");
       plusBtn.onclick = (e) => {
         e.stopPropagation();
         const res = adjustCourseDays(item.treatmentId, item.medIndex, 1);
@@ -1306,7 +1327,13 @@
       };
       stepper.append(minusBtn, valSpan, plusBtn);
       cBox.appendChild(stepper);
-      if (item.isNarcotic) cBox.appendChild(h("div", "dt-stop-note", "Narkotinis vaistas – keičiamas per Gydymų / Narkotikų skiltį."));
+      if (item.stockShortage) {
+        const stWarn = h("div", "dt-stop-note", `⚠ Sandėlyje nepakanka likučio pratęsimui (liko ${fmtNum(item.stockFree)} ${item.unit}, reikia ${fmtNum(item.perDayQty)} ${item.unit}).`);
+        stWarn.style.color = "#b91c1c";
+        stWarn.style.fontWeight = "600";
+        stWarn.style.marginTop = "4px";
+        cBox.appendChild(stWarn);
+      } else if (item.isNarcotic) cBox.appendChild(h("div", "dt-stop-note", "Narkotinis vaistas – keičiamas per Gydymų / Narkotikų skiltį."));
       else if (!item.isDraft) cBox.appendChild(h("div", "dt-stop-note", "Patvirtintas VMVT įrašas: trumpinti negalima, o + sukurs naują +1 d. tęsinio juodraštį."));
 
       const wBox = h("div");
@@ -1764,8 +1791,8 @@
       shell.appendChild(bBox);
     }
 
-    // Pranešimo juosta
-    if (uiState.notice) {
+    // Pranešimo juosta (kai kortelė suskleista; kai išskleista — rodoma pačioje kortelėje)
+    if (uiState.notice && !uiState.expandedTaskKey) {
       const nCls = uiState.notice.type === "err" ? "dt-info-strip is-err" : (uiState.notice.type === "ok" ? "dt-info-strip is-ok" : "dt-info-strip");
       const nBox = h("div", nCls);
       nBox.appendChild(h("span", "", uiState.notice.text));
