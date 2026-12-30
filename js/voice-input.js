@@ -91,13 +91,169 @@
     { re: /\b(?:isorisk|ant\s+od|pursk|pour)/i, route: "išoriškai" }
   ];
 
-  function extractUdderQuarters(folded) {
+  const LT_NUM_SINGLE = {
+    nulis: 0, nulio: 0, nuli: 0, nuliu: 0,
+    vienas: 1, viena: 1, vieno: 1, vienos: 1, vienus: 1,
+    du: 2, dvi: 2, dvieju: 2, dviem: 2,
+    trys: 3, tris: 3, triju: 3, trim: 3, trimis: 3,
+    keturi: 4, keturios: 4, keturis: 4, keturias: 4, keturiu: 4,
+    penki: 5, penkios: 5, penkis: 5, penkias: 5, penkiu: 5,
+    sesi: 6, sesios: 6, sesis: 6, sesias: 6, sesiu: 6,
+    septyni: 7, septynios: 7, septynis: 7, septynias: 7, septyniu: 7,
+    astuoni: 8, astuonios: 8, astuonis: 8, astuonias: 8, astuoniu: 8,
+    devyni: 9, devynios: 9, devynis: 9, devynias: 9, devyniu: 9
+  };
+  const LT_NUM_TEENS = {
+    desimt: 10, desimties: 10, vienuolika: 11, vienuolikos: 11,
+    dvylika: 12, dvylikos: 12, trylika: 13, trylikos: 13,
+    keturiolika: 14, keturiolikos: 14, penkiolika: 15, penkiolikos: 15,
+    sesiolika: 16, sesiolikos: 16, septyniolika: 17, septyniolikos: 17,
+    astuoniolika: 18, astuoniolikos: 18, devyniolika: 19, devyniolikos: 19
+  };
+  const LT_NUM_TENS = {
+    dvidesimt: 20, dvidesimties: 20, trisdesimt: 30, trisdesimties: 30,
+    keturiasdesimt: 40, keturiasdesimties: 40, penkiasdesimt: 50, penkiasdesimties: 50,
+    sesiasdesimt: 60, sesiasdesimties: 60, septyniasdesimt: 70, septyniasdesimties: 70,
+    astuoniasdesimt: 80, astuoniasdesimties: 80, devyniasdesimt: 90, devyniasdesimties: 90
+  };
+
+  function classifyLtNumberWord(w) {
+    if (!w) return null;
+    if (/^\d+$/.test(w)) return { kind: "digits", raw: w, val: Number(w) };
+    if (w === "simtas" || w === "simtai" || w === "simtu" || w === "simta") return { kind: "hundred", val: 100 };
+    if (Object.prototype.hasOwnProperty.call(LT_NUM_TENS, w)) return { kind: "ten", val: LT_NUM_TENS[w] };
+    if (Object.prototype.hasOwnProperty.call(LT_NUM_TEENS, w)) return { kind: "teen", val: LT_NUM_TEENS[w] };
+    if (Object.prototype.hasOwnProperty.call(LT_NUM_SINGLE, w)) return { kind: "unit", val: LT_NUM_SINGLE[w] };
+    return null;
+  }
+
+  function joinLtNumberSeq(tokens) {
+    const chunks = [];
+    let acc = null;
+    let accKind = null;
+    const flush = () => {
+      if (acc !== null) {
+        chunks.push(String(acc));
+        acc = null;
+        accKind = null;
+      }
+    };
+    const items = [];
+    for (const raw of tokens) {
+      const w = foldLt(raw).replace(/[^a-z0-9]/g, "");
+      const cls = classifyLtNumberWord(w);
+      if (cls) items.push(cls);
+    }
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const next = items[i + 1] || null;
+      if (it.kind === "hundred") {
+        if (accKind === "unit" && acc >= 1 && acc <= 9) { acc = acc * 100; accKind = "hundred"; }
+        else if (acc === null) { acc = 100; accKind = "hundred"; }
+        else { flush(); acc = 100; accKind = "hundred"; }
+      } else if (it.kind === "ten") {
+        if (accKind === "hundred") { acc += it.val; accKind = "ten"; }
+        else { flush(); acc = it.val; accKind = "ten"; }
+      } else if (it.kind === "teen") {
+        if (accKind === "hundred") { acc += it.val; accKind = "done"; }
+        else { flush(); acc = it.val; accKind = "done"; }
+      } else if (it.kind === "unit") {
+        if (it.val === 0) { flush(); chunks.push("0"); }
+        else if (accKind === "ten" || accKind === "hundred") { acc += it.val; accKind = "done"; }
+        else { flush(); acc = it.val; accKind = "unit"; }
+      } else if (it.kind === "digits") {
+        if (next && next.kind === "hundred" && /^[1-9]$/.test(it.raw)) { flush(); acc = it.val; accKind = "unit"; }
+        else { flush(); chunks.push(it.raw); }
+      }
+    }
+    flush();
+    return chunks.length ? chunks.join("") : null;
+  }
+
+  function normalizeSpokenNumbersLt(text) {
+    const raw = String(text || "");
+    if (!raw.trim()) return raw;
+    const rawTokens = raw.split(/(\s+)/);
+    const wordInfos = [];
+    for (let i = 0; i < rawTokens.length; i++) {
+      if (!rawTokens[i] || /^\s+$/.test(rawTokens[i])) continue;
+      const m = rawTokens[i].match(/^([„“"'(\[]*)(.*?)([.,!?;:)\]"'“”]*)$/);
+      const lead = m ? m[1] : "";
+      const core = m ? m[2] : rawTokens[i];
+      const trail = m ? m[3] : "";
+      const foldedCore = foldLt(core).replace(/[^a-z0-9]/g, "");
+      const cls = core === "DU" ? null : classifyLtNumberWord(foldedCore);
+      wordInfos.push({ idx: i, lead, core, trail, folded: foldedCore, cls, isWordNumber: Boolean(cls && cls.kind !== "digits") });
+    }
+    const out = rawTokens.slice();
+    let wi = 0;
+    while (wi < wordInfos.length) {
+      const cur = wordInfos[wi];
+      const isDecSep = info => info && (info.folded === "kablelis" || info.folded === "taskas" || info.folded === "koma");
+      if (cur.cls === null || cur.lead) { wi++; continue; }
+      let end = wi;
+      let hasWord = cur.isWordNumber;
+      let decPos = -1;
+      let halfEnd = -1;
+      while (end + 1 < wordInfos.length) {
+        const prev = wordInfos[end];
+        const nxt = wordInfos[end + 1];
+        if (prev.trail && !/^[,;]$/.test(prev.trail)) break;
+        if (nxt.lead) break;
+        if (nxt.cls !== null && !(prev.cls && prev.cls.kind === "digits" && nxt.cls.kind === "digits" && !hasWord)) {
+          end++;
+          if (nxt.isWordNumber) hasWord = true;
+          continue;
+        }
+        if (decPos < 0 && isDecSep(nxt) && end + 2 < wordInfos.length && wordInfos[end + 2].cls !== null && !wordInfos[end + 2].lead) {
+          decPos = end + 1;
+          end += 2;
+          hasWord = true;
+          continue;
+        }
+        if (decPos < 0 && (nxt.folded === "ir" || nxt.folded === "su") && end + 2 < wordInfos.length && /^pus[eė]/.test(wordInfos[end + 2].folded)) {
+          halfEnd = end + 2;
+          end += 2;
+          hasWord = true;
+          break;
+        }
+        break;
+      }
+      if (hasWord) {
+        let replacement = null;
+        if (halfEnd >= 0) {
+          const leftStr = joinLtNumberSeq(wordInfos.slice(wi, halfEnd - 1).map(x => x.core));
+          if (leftStr !== null) replacement = `${leftStr},5`;
+        } else if (decPos >= 0) {
+          const leftStr = joinLtNumberSeq(wordInfos.slice(wi, decPos).map(x => x.core));
+          const rightStr = joinLtNumberSeq(wordInfos.slice(decPos + 1, end + 1).map(x => x.core));
+          if (leftStr !== null && rightStr !== null) replacement = `${leftStr},${rightStr}`;
+        } else {
+          replacement = joinLtNumberSeq(wordInfos.slice(wi, end + 1).map(x => x.core));
+        }
+        if (replacement !== null) {
+          const startTokIdx = wordInfos[wi].idx;
+          const endTokIdx = wordInfos[end].idx;
+          out[startTokIdx] = `${wordInfos[wi].lead}${replacement}${wordInfos[end].trail}`;
+          for (let k = startTokIdx + 1; k <= endTokIdx; k++) out[k] = "";
+          wi = end + 1;
+          continue;
+        }
+      }
+      wi++;
+    }
+    return out.join("").replace(/\s{2,}/g, " ").trim();
+  }
+
+  function extractUdderQuarters(folded, raw) {
     if (/\bvisi\s*(?:4|keturi)\b/.test(folded)) return ["KP", "DP", "KU", "DU"];
     const found = new Set();
     if (/\bkp\b|kair\w*\s+priek\w*/.test(folded)) found.add("KP");
     if (/\bdp\b|desin\w*\s+priek\w*/.test(folded)) found.add("DP");
     if (/\bku\b|kair\w*\s+(?:uzpak|galin)\w*/.test(folded)) found.add("KU");
-    if (/\bdu\b|desin\w*\s+(?:uzpak|galin)\w*/.test(folded)) found.add("DU");
+    if (/\bDU\b/.test(String(raw || "")) || /desin\w*\s+(?:uzpak|galin)\w*/.test(folded) || (/\b(?:kp|dp|ku)\b/.test(folded) && /\bdu\b/.test(folded))) {
+      found.add("DU");
+    }
     return ["KP", "DP", "KU", "DU"].filter(q => found.has(q));
   }
 
@@ -227,16 +383,17 @@
 
   function parseTreatmentVoiceOffline(text, context) {
     const raw = String(text || "").trim();
-    const folded = foldLt(raw);
+    const normalized = normalizeSpokenNumbersLt(raw);
+    const folded = foldLt(normalized);
     const ctx = context && typeof context === "object" ? context : {};
-    const animal_num = matchAnimal(raw, ctx.animals);
+    const animal_num = matchAnimal(normalized, ctx.animals);
     const diag = matchDiagnosis(folded, ctx.diagnoses);
-    const udder_quarters = extractUdderQuarters(folded);
-    const temperature = extractTemperature(raw);
-    const meds = matchMedicineAndDose(raw, folded, ctx.batches);
+    const udder_quarters = extractUdderQuarters(folded, normalized);
+    const temperature = extractTemperature(normalized);
+    const meds = matchMedicineAndDose(normalized, folded, ctx.batches);
     return {
       source: "offline",
-      transcript: raw,
+      transcript: normalized,
       animal_num,
       diag,
       udder_quarters,
@@ -268,6 +425,7 @@
     setVoiceEnabled,
     getVoiceEngine,
     setVoiceEngine,
+    normalizeSpokenNumbersLt,
     parseTreatmentVoiceOffline,
     buildVoiceAiPrompt
   };
@@ -420,11 +578,13 @@
         else interims += (interims ? " " : "") + chunk.trim();
       }
       if (finals) {
-        dictationBaseText = dictationBaseText ? `${dictationBaseText} ${finals}`.trim() : finals;
+        const normFinal = normalizeSpokenNumbersLt(finals);
+        dictationBaseText = dictationBaseText ? `${dictationBaseText} ${normFinal}`.trim() : normFinal;
       }
       if (targetInput) {
-        targetInput.value = interims
-          ? (dictationBaseText ? `${dictationBaseText} ${interims}` : interims)
+        const normInterim = interims ? normalizeSpokenNumbersLt(interims) : "";
+        targetInput.value = normInterim
+          ? (dictationBaseText ? `${dictationBaseText} ${normInterim}` : normInterim)
           : dictationBaseText;
         targetInput.dispatchEvent(new Event("input"));
       }

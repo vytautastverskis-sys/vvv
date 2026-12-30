@@ -720,6 +720,12 @@ Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to ats
 - Keli gyvūnai į bendrą gydymą įvedami viena fraze („4567 ir 8910“), per „pridėti gyvulį [Nr.]“ / „pridėk [Nr.]“ arba pasakius „pridėti gyvulį“ ir tada numerį.
 - Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS.
 
+2026-12-29 – žodžiais diktuotų skaičių vertimas į skaitmenis (vedlys + diktafonas) ir apsauga nuo gyvulių ištrynimo (sujungta į main, atsarginė šaka backup-main-2026-12-30-pries-skaiciu-ir-dar-apsaugos)
+- Abiejuose balso moduliuose (js/voice-treatment.js ir js/voice-input.js) žodžiais užrašyti skaičiai paverčiami skaitmenimis („penki penki“ -> 55, „penkiasdešimt penki šeši septyni“ -> 5567, „39 kablelis aštuoni“ -> 39,8, „penkiolika ml“ -> 15 ml).
+- Vedlyje vienas žodis „dar“ su pauze nebeištrina sąrašo, o jau pridėti gyvuliai niekada neištrinami naujo numerio ar pašalinio žodžio be skaitmenų (pridėtos komandos „nuimk paskutinį“ ir „pakeisk [Nr.]“).
+- Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, tests/voice-input.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS.
+
+
 
 
 

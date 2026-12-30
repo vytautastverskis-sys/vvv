@@ -91,25 +91,54 @@
     spalio: 10, spalis: 10, lapkricio: 11, lapkritis: 11, gruodzio: 12, gruodis: 12
   };
 
-  const LT_UNITS = {
-    nulis: 0, nulio: 0,
-    vienas: 1, viena: 1, vieno: 1, vienos: 1, pirma: 1, pirmas: 1,
-    du: 2, dvi: 2, dvieju: 2, antras: 2, antra: 2,
-    trys: 3, triju: 3, trecias: 3, trecia: 3,
-    keturi: 4, keturios: 4, keturiu: 4, ketvirtas: 4, ketvirta: 4,
-    penki: 5, penkios: 5, penkiu: 5, penktas: 5, penkta: 5,
-    sesi: 6, sesios: 6, sesiu: 6, sestas: 6, sesta: 6,
-    septyni: 7, septynios: 7, septyniu: 7, septintas: 7, septinta: 7,
-    astuoni: 8, astuonios: 8, astuoniu: 8, astuntas: 8, astunta: 8,
-    devyni: 9, devynios: 9, devyniu: 9, devintas: 9, devinta: 9,
-    desimt: 10, desimtas: 10, desimta: 10,
-    vienuolika: 11, dvylika: 12, trylika: 13, keturiolika: 14, penkiolika: 15,
-    sesiolika: 16, septyniolika: 17, astuoniolika: 18, devyniolika: 19
+  const LT_SINGLE_DIGITS = {
+    nulis: 0, nulio: 0, nuli: 0, nuliu: 0,
+    vienas: 1, viena: 1, vieno: 1, vienos: 1, vienus: 1,
+    du: 2, dvi: 2, dvieju: 2, dviem: 2,
+    trys: 3, tris: 3, triju: 3, trim: 3, trimis: 3,
+    keturi: 4, keturios: 4, keturis: 4, keturias: 4, keturiu: 4,
+    penki: 5, penkios: 5, penkis: 5, penkias: 5, penkiu: 5,
+    sesi: 6, sesios: 6, sesis: 6, sesias: 6, sesiu: 6,
+    septyni: 7, septynios: 7, septynis: 7, septynias: 7, septyniu: 7,
+    astuoni: 8, astuonios: 8, astuonis: 8, astuonias: 8, astuoniu: 8,
+    devyni: 9, devynios: 9, devynis: 9, devynias: 9, devyniu: 9
+  };
+
+  const LT_TEENS = {
+    desimt: 10, desimties: 10,
+    vienuolika: 11, vienuolikos: 11,
+    dvylika: 12, dvylikos: 12,
+    trylika: 13, trylikos: 13,
+    keturiolika: 14, keturiolikos: 14,
+    penkiolika: 15, penkiolikos: 15,
+    sesiolika: 16, sesiolikos: 16,
+    septyniolika: 17, septyniolikos: 17,
+    astuoniolika: 18, astuoniolikos: 18,
+    devyniolika: 19, devyniolikos: 19
   };
 
   const LT_TENS = {
-    dvidesimt: 20, trisdesimt: 30, keturiasdesimt: 40, penkiasdesimt: 50,
-    sesiasdesimt: 60, septyniasdesimt: 70, astuoniasdesimt: 80, devyniasdesimt: 90
+    dvidesimt: 20, dvidesimties: 20,
+    trisdesimt: 30, trisdesimties: 30,
+    keturiasdesimt: 40, keturiasdesimties: 40,
+    penkiasdesimt: 50, penkiasdesimties: 50,
+    sesiasdesimt: 60, sesiasdesimties: 60,
+    septyniasdesimt: 70, septyniasdesimties: 70,
+    astuoniasdesimt: 80, astuoniasdesimties: 80,
+    devyniasdesimt: 90, devyniasdesimties: 90
+  };
+
+  const LT_ORDINALS = {
+    pirmas: 1, pirma: 1, pirmoji: 1,
+    antras: 2, antra: 2, antroji: 2,
+    trecias: 3, trecia: 3, trecioji: 3,
+    ketvirtas: 4, ketvirta: 4, ketvirtoji: 4,
+    penktas: 5, penkta: 5, penktoji: 5,
+    sestas: 6, sesta: 6, sestoji: 6,
+    septintas: 7, septinta: 7, septintoji: 7,
+    astuntas: 8, astunta: 8, astuntoji: 8,
+    devintas: 9, devinta: 9, devintoji: 9,
+    desimtas: 10, desimta: 10
   };
 
   const LT_ORDINAL_CHOICE = {
@@ -134,27 +163,194 @@
     return foldLt(str).replace(/^[.,!?;:\s]+|[.,!?;:\s]+$/g, "");
   }
 
-  function wordsToInt(tokens){
-    let total = 0, current = 0, found = false;
+  function classifyNumberWord(w, allowOrdinals){
+    if(!w) return null;
+    if(/^\d+$/.test(w)) return { kind: "digits", raw: w, val: Number(w) };
+    if(w === "simtas" || w === "simtai" || w === "simtu" || w === "simta") return { kind: "hundred", val: 100 };
+    if(Object.prototype.hasOwnProperty.call(LT_TENS, w)) return { kind: "ten", val: LT_TENS[w] };
+    if(Object.prototype.hasOwnProperty.call(LT_TEENS, w)) return { kind: "teen", val: LT_TEENS[w] };
+    if(Object.prototype.hasOwnProperty.call(LT_SINGLE_DIGITS, w)) return { kind: "unit", val: LT_SINGLE_DIGITS[w] };
+    if(allowOrdinals && Object.prototype.hasOwnProperty.call(LT_ORDINALS, w)){
+      const v = LT_ORDINALS[w];
+      return { kind: v >= 10 ? "teen" : "unit", val: v };
+    }
+    return null;
+  }
+
+  // Konvertuoja skaičių žodžių / skaitmenų seką į skaitmenų eilutę:
+  // „penki penki“ -> „55“, „penkiasdešimt penki“ -> „55“, „nulis penki“ -> „05“, „šimtas dvidešimt trys“ -> „123“
+  function parseNumberTokenSeq(tokens, opts){
+    const allowOrdinals = Boolean(opts && opts.allowOrdinals);
+    const chunks = [];
+    let acc = null;
+    let accKind = null;
+    const flush = () => {
+      if(acc !== null){
+        chunks.push(String(acc));
+        acc = null;
+        accKind = null;
+      }
+    };
+    const items = [];
     for(const raw of tokens){
       const w = foldLt(raw).replace(/[^a-z0-9]/g, "");
       if(!w) continue;
-      if(/^\d+$/.test(w)){
-        current += Number(w);
-        found = true;
-      } else if(w === "simtas" || w === "simtai" || w === "simtu"){
-        current = (current || 1) * 100;
-        found = true;
-      } else if(Object.prototype.hasOwnProperty.call(LT_TENS, w)){
-        current += LT_TENS[w];
-        found = true;
-      } else if(Object.prototype.hasOwnProperty.call(LT_UNITS, w)){
-        current += LT_UNITS[w];
-        found = true;
+      const cls = classifyNumberWord(w, allowOrdinals);
+      if(cls) items.push(cls);
+    }
+    for(let i = 0; i < items.length; i++){
+      const it = items[i];
+      const next = items[i + 1] || null;
+      if(it.kind === "hundred"){
+        if(accKind === "unit" && acc >= 1 && acc <= 9){
+          acc = acc * 100;
+          accKind = "hundred";
+        } else if(acc === null){
+          acc = 100;
+          accKind = "hundred";
+        } else {
+          flush();
+          acc = 100;
+          accKind = "hundred";
+        }
+      } else if(it.kind === "ten"){
+        if(accKind === "hundred"){
+          acc += it.val;
+          accKind = "ten";
+        } else {
+          flush();
+          acc = it.val;
+          accKind = "ten";
+        }
+      } else if(it.kind === "teen"){
+        if(accKind === "hundred"){
+          acc += it.val;
+          accKind = "done";
+        } else {
+          flush();
+          acc = it.val;
+          accKind = "done";
+        }
+      } else if(it.kind === "unit"){
+        if(it.val === 0){
+          flush();
+          chunks.push("0");
+        } else if(accKind === "ten" || accKind === "hundred"){
+          acc += it.val;
+          accKind = "done";
+        } else {
+          flush();
+          acc = it.val;
+          accKind = "unit";
+        }
+      } else if(it.kind === "digits"){
+        if(next && next.kind === "hundred" && /^[1-9]$/.test(it.raw)){
+          flush();
+          acc = it.val;
+          accKind = "unit";
+        } else {
+          flush();
+          chunks.push(it.raw);
+        }
       }
     }
-    total += current;
-    return found ? total : null;
+    flush();
+    return chunks.length ? chunks.join("") : null;
+  }
+
+  function wordsToInt(tokens){
+    const str = parseNumberTokenSeq(tokens, { allowOrdinals: true });
+    if(str === null) return null;
+    const n = Number(str);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // Tekste pakeičia lietuviškus skaičių žodžius į skaitmenis, palikdamas žodžius, skyrybą ir didžiąją „DU“ santrumpą
+  function normalizeSpokenNumbersInText(text){
+    const raw = String(text || "");
+    if(!raw.trim()) return raw;
+    const rawTokens = raw.split(/(\s+)/);
+    const wordIndices = [];
+    const wordInfos = [];
+    for(let i = 0; i < rawTokens.length; i++){
+      if(!rawTokens[i] || /^\s+$/.test(rawTokens[i])) continue;
+      const m = rawTokens[i].match(/^([„“"'(\[]*)(.*?)([.,!?;:)\]"'“”]*)$/);
+      const lead = m ? m[1] : "";
+      const core = m ? m[2] : rawTokens[i];
+      const trail = m ? m[3] : "";
+      const foldedCore = foldLt(core).replace(/[^a-z0-9]/g, "");
+      const isUppercaseQuarter = core === "DU";
+      const cls = isUppercaseQuarter ? null : classifyNumberWord(foldedCore, false);
+      wordIndices.push(i);
+      wordInfos.push({ idx: i, lead, core, trail, folded: foldedCore, cls, isWordNumber: Boolean(cls && cls.kind !== "digits") });
+    }
+
+    const out = rawTokens.slice();
+    let wi = 0;
+    while(wi < wordInfos.length){
+      const cur = wordInfos[wi];
+      const isDecSep = info => info && (info.folded === "kablelis" || info.folded === "taskas" || info.folded === "koma");
+      const canStart = cur.cls !== null && !cur.lead;
+      if(!canStart){ wi++; continue; }
+
+      let end = wi;
+      let hasWord = cur.isWordNumber;
+      let decPos = -1;
+      let halfEnd = -1;
+
+      while(end + 1 < wordInfos.length){
+        const prev = wordInfos[end];
+        const nxt = wordInfos[end + 1];
+        if(prev.trail && !/^[,;]$/.test(prev.trail)) break;
+        if(nxt.lead) break;
+        if(nxt.cls !== null && !(prev.cls && prev.cls.kind === "digits" && nxt.cls.kind === "digits" && !hasWord)){
+          end++;
+          if(nxt.isWordNumber) hasWord = true;
+          continue;
+        }
+        if(decPos < 0 && isDecSep(nxt) && end + 2 < wordInfos.length && wordInfos[end + 2].cls !== null && !wordInfos[end + 2].lead){
+          decPos = end + 1;
+          end += 2;
+          hasWord = true;
+          continue;
+        }
+        if(decPos < 0 && (nxt.folded === "ir" || nxt.folded === "su") && end + 2 < wordInfos.length && /^pus[eė]/.test(wordInfos[end + 2].folded)){
+          halfEnd = end + 2;
+          end += 2;
+          hasWord = true;
+          break;
+        }
+        break;
+      }
+
+      if(hasWord){
+        let replacement = null;
+        if(halfEnd >= 0){
+          const leftTokens = wordInfos.slice(wi, halfEnd - 1).map(x => x.core);
+          const leftStr = parseNumberTokenSeq(leftTokens, { allowOrdinals: false });
+          if(leftStr !== null) replacement = `${leftStr},5`;
+        } else if(decPos >= 0){
+          const leftTokens = wordInfos.slice(wi, decPos).map(x => x.core);
+          const rightTokens = wordInfos.slice(decPos + 1, end + 1).map(x => x.core);
+          const leftStr = parseNumberTokenSeq(leftTokens, { allowOrdinals: false });
+          const rightStr = parseNumberTokenSeq(rightTokens, { allowOrdinals: false });
+          if(leftStr !== null && rightStr !== null) replacement = `${leftStr},${rightStr}`;
+        } else {
+          const seqTokens = wordInfos.slice(wi, end + 1).map(x => x.core);
+          replacement = parseNumberTokenSeq(seqTokens, { allowOrdinals: false });
+        }
+        if(replacement !== null){
+          const startTokIdx = wordInfos[wi].idx;
+          const endTokIdx = wordInfos[end].idx;
+          out[startTokIdx] = `${wordInfos[wi].lead}${replacement}${wordInfos[end].trail}`;
+          for(let k = startTokIdx + 1; k <= endTokIdx; k++) out[k] = "";
+          wi = end + 1;
+          continue;
+        }
+      }
+      wi++;
+    }
+    return out.join("").replace(/\s{2,}/g, " ").trim();
   }
 
   function parseLithuanianNumber(text){
@@ -164,32 +360,47 @@
     if(folded === "puse" || folded === "pus") return 0.5;
     if(folded.startsWith("pusantro") || folded.startsWith("pusantros")) return 1.5;
 
-    const digitMatch = raw.match(/(\d+(?:[.,]\d+)?)/);
-    if(digitMatch){
-      let val = Number(digitMatch[1].replace(",", "."));
-      if(Number.isFinite(val)){
-        if(/\bir\s+pus[eė]/.test(folded) && Number.isInteger(val)) val += 0.5;
-        return val;
-      }
-    }
-
+    // Pirmiausia tikriname žodinę dešimtainę skyrybą („39 kablelis aštuoni“, „penkiolika taškas penki“, „penki kablelis nulis penki“)
     const sepMatch = folded.match(/^(.+?)\s+(?:kablelis|taskas|koma)\s+(.+)$/);
     if(sepMatch){
-      const intPart = wordsToInt(sepMatch[1].split(/\s+/));
-      const fracTokens = sepMatch[2].split(/\s+/).filter(Boolean);
-      const fracPart = wordsToInt(fracTokens);
-      if(intPart !== null && fracPart !== null){
-        return Number(`${intPart}.${String(fracPart)}`);
+      const intStr = parseNumberTokenSeq(sepMatch[1].split(/[\s,;:]+/), { allowOrdinals: true });
+      const fracStr = parseNumberTokenSeq(sepMatch[2].split(/[\s,;:]+/), { allowOrdinals: true });
+      if(intStr !== null && fracStr !== null){
+        const val = Number(`${intStr}.${fracStr}`);
+        if(Number.isFinite(val)) return val;
       }
     }
 
-    const halfMatch = folded.match(/^(.+?)\s+ir\s+puse\b/);
+    const halfMatch = folded.match(/^(.+?)\s+(?:ir|su)\s+pus[eė]\b/);
     if(halfMatch){
-      const intPart = wordsToInt(halfMatch[1].split(/\s+/));
-      if(intPart !== null) return intPart + 0.5;
+      const intStr = parseNumberTokenSeq(halfMatch[1].split(/[\s,;:]+/), { allowOrdinals: true });
+      if(intStr !== null){
+        const n = Number(intStr);
+        if(Number.isFinite(n)) return n + 0.5;
+      }
     }
 
-    return wordsToInt(folded.split(/\s+/));
+    const explicitDec = raw.match(/(\d+[.,]\d+)/);
+    if(explicitDec){
+      const val = Number(explicitDec[1].replace(",", "."));
+      if(Number.isFinite(val)) return val;
+    }
+
+    // Jei tekstas maišytas su žodžiais ir skaitmenimis („penki penki“, „penkiolika ml“, „5 penki“), ištraukiame pirmą skaičiaus seką
+    const tokens = folded.split(/[\s,;:/+-]+/).filter(Boolean);
+    const numRun = [];
+    for(const t of tokens){
+      if(classifyNumberWord(t, true)) numRun.push(t);
+      else if(numRun.length) break;
+    }
+    if(numRun.length){
+      const digitStr = parseNumberTokenSeq(numRun, { allowOrdinals: true });
+      if(digitStr !== null){
+        const n = Number(digitStr);
+        if(Number.isFinite(n)) return n;
+      }
+    }
+    return null;
   }
 
   function pad2(n){ return String(n).padStart(2, "0"); }
@@ -211,7 +422,7 @@
       now.setDate(now.getDate() - 1);
       return formatIsoDateLocal(now);
     }
-    const ago = folded.match(/pries\s+(\d+|vien[aą]|du|dvi|tris|trys|keturias|keturis|penkias|penkis|sesias|septynias)\s+dien/);
+    const ago = folded.match(/pries\s+(.+?)\s+dien/);
     if(ago){
       const days = parseLithuanianNumber(ago[1]);
       if(days && days > 0){
@@ -251,13 +462,18 @@
       const h = Number(hm[1]), m = Number(hm[2]);
       if(h >= 0 && h <= 23 && m >= 0 && m <= 59) return `${pad2(h)}:${pad2(m)}`;
     }
-    const valMin = folded.match(/\b(\d{1,2})\s*(?:val|valand[aou]|h)[a-z]*\s*(\d{1,2})?\b/);
-    if(valMin){
-      const h = Number(valMin[1]), m = valMin[2] ? Number(valMin[2]) : 0;
-      if(h >= 0 && h <= 23 && m >= 0 && m <= 59) return `${pad2(h)}:${pad2(m)}`;
+    const valSplit = folded.match(/^(.+?)\s*(?:val|valand[a-z]*|h)\b(?:\s*(.+))?$/);
+    if(valSplit){
+      const h = parseLithuanianNumber(valSplit[1]);
+      const minRaw = (valSplit[2] || "").replace(/\b(?:min|minut[a-z]*)\b/g, "").trim();
+      const m = minRaw ? parseLithuanianNumber(minRaw) : 0;
+      if(h !== null && m !== null && Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59){
+        return `${pad2(h)}:${pad2(m)}`;
+      }
     }
-    const tokens = folded.split(/\s+/).filter(Boolean);
-    if(tokens.length >= 1 && tokens.length <= 3){
+    const cleanMin = folded.replace(/\b(?:min|minut[a-z]*)\b/g, " ").trim();
+    const tokens = cleanMin.split(/\s+/).filter(Boolean);
+    if(tokens.length >= 1 && tokens.length <= 4){
       const h = wordsToInt([tokens[0]]);
       if(h !== null && h >= 0 && h <= 23){
         const m = tokens.length > 1 ? wordsToInt(tokens.slice(1)) : 0;
@@ -304,18 +520,29 @@
 
   function extractSpokenDigits(text){
     const folded = cleanCommand(text);
-    const digitMap = {
-      nulis: "0", nulio: "0", vienas: "1", viena: "1", du: "2", dvi: "2",
-      trys: "3", keturi: "4", keturios: "4", penki: "5", penkios: "5",
-      sesi: "6", sesios: "6", septyni: "7", septynios: "7",
-      astuoni: "8", astuonios: "8", devyni: "9", devynios: "9"
+    if(!folded) return "";
+    const tokens = folded.split(/[\s,.;:!?/+-]+/).filter(Boolean);
+    const out = [];
+    let run = [];
+    const flushRun = () => {
+      if(!run.length) return;
+      const digits = parseNumberTokenSeq(run, { allowOrdinals: false });
+      if(digits) out.push(digits);
+      run = [];
     };
-    const parts = folded.split(/\s+/).map(w => {
-      if(/^\d+$/.test(w)) return w;
-      if(Object.prototype.hasOwnProperty.call(digitMap, w)) return digitMap[w];
-      return w;
-    });
-    return parts.join("").replace(/[^0-9]/g, "");
+    for(const tok of tokens){
+      if(/^[a-z]+\d+$/.test(tok)){
+        // pvz. „lt000011114567“
+        flushRun();
+        out.push(tok.replace(/[^0-9]/g, ""));
+      } else if(classifyNumberWord(tok, false)){
+        run.push(tok);
+      } else {
+        flushRun();
+      }
+    }
+    flushRun();
+    return out.join("").replace(/[^0-9]/g, "");
   }
 
   function formatAnimalNumberShort(num){
@@ -578,6 +805,9 @@
     }
     if(/^(?:pasalinti vaista|istrinti vaista|salinti vaista|nuimti vaista)$/.test(q)){
       return { type: "remove_med" };
+    }
+    if(/^(?:nuimk paskutini|nuimti paskutini|pasalinti paskutini|pasalink paskutini|atsauk paskutini|istrink paskutini|nuimti gyvuli|nuimk gyvuli|pasalinti gyvuli|pasalink gyvuli|nuimti gyvuna|pasalinti gyvuna)$/.test(q)){
+      return { type: "remove_last_animal" };
     }
 
     // Galima užbaigti frazę komanda vienu įkvėpimu: „mastitas toliau“, „39,8 toliau“, „pridėti gyvulį 8910 toliau“
@@ -888,14 +1118,37 @@
     function applyAnimalInput(text, append){
       invalidateReviewIfOpen();
       let cleanInput = String(text || "").trim();
+      const foldedInput = cleanCommand(cleanInput);
+
+      // Vienas žodis „dar“ / „pridėk“ / „plius“ / „dar vieną“ (su pauze prieš numerį) NIEKADA neištrina esamų gyvulių
+      if(/^(?:dar|daro|plius|ir|pridek|prideti|dar\s+vien[as]?)$/.test(foldedInput)){
+        state.pendingChoice = null;
+        state.appendNextAnimal = true;
+        return emit("Pridėk gyvulį.");
+      }
+
+      const existingCount = (api && typeof api.getSelectedAnimals === "function") ? api.getSelectedAnimals().length : 0;
+      let forceReplace = false;
       let effectiveAppend = Boolean(append || state.appendNextAnimal);
       state.appendNextAnimal = false;
 
-      // Kelių gyvulių papildymas esant gyvulio žingsnyje: „pridėk 8910“, „dar 8910“, „plius 8910“
-      const inlineAdd = cleanInput.match(/^(?:prid[eė]k|prid[eė]ti|dar|plius)\s+(.+)$/i);
-      if(inlineAdd){
-        effectiveAppend = true;
-        cleanInput = inlineAdd[1].trim();
+      // Aiškus pakeitimas: „pakeisk 4567“ arba „tik 4567“
+      const explicitReplace = cleanInput.match(/^(?:pakeisk|pakeisti|tik)\s+(.+)$/i);
+      if(explicitReplace){
+        forceReplace = true;
+        effectiveAppend = false;
+        cleanInput = explicitReplace[1].trim();
+      } else {
+        // Kelių gyvulių papildymas esant gyvulio žingsnyje: „pridėk 8910“, „dar 8910“, „plius 8910“, „ir 8910“
+        const inlineAdd = cleanInput.match(/^(?:prid[eė]k|prid[eė]ti|dar\s+vien[aąs]?|dar|daro|plius|ir)\s+(.+)$/i);
+        if(inlineAdd){
+          effectiveAppend = true;
+          cleanInput = inlineAdd[1].trim();
+        }
+        // Saugiklis: jei jau pasirinktas bent 1 tikras ūkio gyvulys, papildomas numeris NIEKADA neištrina esamų
+        if(existingCount > 0){
+          effectiveAppend = true;
+        }
       }
 
       const farmId = getEl("t-farm")?.value || "";
@@ -916,7 +1169,7 @@
           } else if(res.matches.length > 1 && !firstAmbiguous){
             firstAmbiguous = { part, matches: res.matches.slice(0, 5), append: true };
           } else if(res.matches.length === 0){
-            notFound.push(part);
+            notFound.push(normalizeSpokenNumbersInText(part));
           }
         });
         if(addedNums.length){
@@ -929,7 +1182,7 @@
             const optDisp = firstAmbiguous.matches.map((a, i) => `${i + 1}) ${formatAnimalNumberShort(a.number)}${a.name ? " " + a.name : ""}`).join("; ");
             const optSpoken = firstAmbiguous.matches.map((a, i) => `${i + 1}) ${formatAnimalNumberForSpeech(a.number, false)}${a.name ? " " + a.name : ""}`).join("; ");
             return emit(
-              `Pridėta: ${shortList}. Dar radau kelis (${firstAmbiguous.part}): ${optDisp}. Sakyk pirmas arba antras.`,
+              `Pridėta: ${shortList}. Dar radau kelis (${normalizeSpokenNumbersInText(firstAmbiguous.part)}): ${optDisp}. Sakyk pirmas arba antras.`,
               { speakText: `Pridėta: ${spokenList}. Dar radau kelis: ${optSpoken}. Sakyk pirmas arba antras.` }
             );
           }
@@ -965,7 +1218,13 @@
           { speakText: `Radau ${res.matches.length} gyvulius: ${spokenTxt}. Sakyk pirmas arba antras.` }
         );
       }
-      const manualVal = cleanInput;
+      // Jei jau yra pasirinktų ūkio gyvulių, o mikrofonas pagavo pašalinį žodį be skaitmenų – neištriname ir neteršiame sąrašo
+      const normalizedManual = normalizeSpokenNumbersInText(cleanInput);
+      const spokenDigits = extractSpokenDigits(cleanInput);
+      if(existingCount > 0 && !forceReplace && !spokenDigits){
+        return emit(`Gyvulio „${cleanInput}“ neradau. Esami ${existingCount} išsaugoti.`);
+      }
+      const manualVal = normalizedManual || cleanInput;
       const inp = getEl("t-animal-num");
       if(inp){
         inp.value = (effectiveAppend && inp.value.trim()) ? `${inp.value.trim()}, ${manualVal}` : manualVal;
@@ -1048,10 +1307,12 @@
           markVoice(`kategorija: ${cat || "automatiškai"}`);
           return finishField(`Kategorija: ${getStepValueDisplay("animal_category")}.`);
         }
-        case "age":
-          setSimpleInput("t-age", text, "input");
-          markVoice(`amžius: ${text}`);
-          return finishField(`Amžius: ${text}.`);
+        case "age": {
+          const normAge = normalizeSpokenNumbersInText(text);
+          setSimpleInput("t-age", normAge, "input");
+          markVoice(`amžius: ${normAge}`);
+          return finishField(`Amžius: ${normAge}.`);
+        }
         case "onset": {
           const iso = parseLithuanianDate(text, nowFn());
           if(!iso) return emit(`Požymių datos nesupratau: „${text}“.`);
@@ -1067,7 +1328,7 @@
           return finishField(`Būklė: ${cond}.`);
         }
         case "state": {
-          const val = setFreeTextInput("t-state", text, step);
+          const val = setFreeTextInput("t-state", normalizeSpokenNumbersInText(text), step);
           markVoice(`būklės komentaras: ${val}`);
           return finishField(`Komentaras: ${val}.`);
         }
@@ -1082,7 +1343,7 @@
           return finishField(`Temperatūra: ${formatted} °C.`);
         }
         case "tests": {
-          const val = setFreeTextInput("t-tests", text, step);
+          const val = setFreeTextInput("t-tests", normalizeSpokenNumbersInText(text), step);
           markVoice(`tyrimai: ${val}`);
           return finishField(`Tyrimai: ${val}.`);
         }
@@ -1146,7 +1407,8 @@
         case "med_dose": {
           const rows = api.getMedRows();
           const cur = String(rows[state.activeMedIndex]?.dose || "").trim();
-          const nextDose = (step.appendable && state.fieldDictated && cur) ? `${cur} ${text}` : text;
+          const normDose = normalizeSpokenNumbersInText(text);
+          const nextDose = (step.appendable && state.fieldDictated && cur) ? `${cur} ${normDose}` : normDose;
           api.updateMedRow(state.activeMedIndex, { dose: nextDose });
           markVoice(`dozė: ${nextDose}`);
           return finishField(`Dozavimas: ${nextDose}.`);
@@ -1182,7 +1444,7 @@
           return finishField(u === "testinis" ? "Perduota tęstiniam." : "Sunaudota.");
         }
         case "withhold_note": {
-          const val = setFreeTextInput("t-withhold", text, step);
+          const val = setFreeTextInput("t-withhold", normalizeSpokenNumbersInText(text), step);
           markVoice(`išlauka: ${val}`);
           return finishField(`Pastaba: ${val}.`);
         }
@@ -1272,7 +1534,7 @@
           state.appendNextAnimal = false;
           return clearCurrentStep();
         case "help":
-          return emit("Komandos: toliau, atgal, pakartok, visas numeris, išvalyk, perskaityk viską, pridėti gyvulį, pridėti vaistą, peržiūra, stop.");
+          return emit("Komandos: toliau, atgal, pakartok, visas numeris, išvalyk, nuimk paskutinį, perskaityk viską, pridėti gyvulį, pridėti vaistą, peržiūra, stop.");
         case "mode":
           state.mode = parsed.mode;
           return emit(
@@ -1293,6 +1555,34 @@
             return emit(`Pašalinta. ${buildStepPrompt(false)}`, { speakText: `Pašalinta. ${buildStepPrompt(true)}` });
           }
           return emit("Vaistų nėra.");
+        }
+        case "remove_last_animal": {
+          invalidateReviewIfOpen();
+          state.pendingChoice = null;
+          state.appendNextAnimal = false;
+          const prevKeys = (api && typeof api.getSelectedAnimals === "function") ? api.getSelectedAnimals() : [];
+          if(prevKeys.length > 0){
+            const removedKey = prevKeys[prevKeys.length - 1];
+            const removedNum = String(removedKey).split("::")[1] || removedKey;
+            const remain = prevKeys.slice(0, -1);
+            api.clearSelectedAnimals();
+            remain.forEach((k, idx) => api.selectAnimal(k, { append: idx > 0 }));
+            const shortRem = formatAnimalNumberShort(removedNum);
+            const spokenRem = formatAnimalNumberForSpeech(removedNum, false);
+            return emit(
+              `Nuimtas: ${shortRem}. Liko: ${remain.length}.`,
+              { speakText: `Nuimtas: ${spokenRem}. Liko: ${remain.length}.` }
+            );
+          }
+          const inp = getEl("t-animal-num");
+          if(inp && inp.value.trim()){
+            const parts = inp.value.split(",").map(s => s.trim()).filter(Boolean);
+            const removed = parts.pop() || "";
+            inp.value = parts.join(", ");
+            fireElEvent(inp, "input");
+            return emit(`Nuimta: ${formatAnimalNumberShort(removed)}.`, { speakText: `Nuimta: ${formatAnimalNumberForSpeech(removed, false)}.` });
+          }
+          return emit("Gyvulių nėra.");
         }
         case "add_animal":
           state.stepId = "animal";
@@ -1770,6 +2060,7 @@
     QUICK_STEP_IDS,
     foldLt,
     parseLithuanianNumber,
+    normalizeSpokenNumbersInText,
     parseLithuanianDate,
     parseLithuanianTime,
     parseUdderQuarters,
