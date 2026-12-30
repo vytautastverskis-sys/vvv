@@ -725,6 +725,12 @@ Kitas darbas: pertvarkyti DI išlaukų pasiūlymus ir jų peržiūrą; po to ats
 - Vedlyje vienas žodis „dar“ su pauze nebeištrina sąrašo, o jau pridėti gyvuliai niekada neištrinami naujo numerio ar pašalinio žodžio be skaitmenų (pridėtos komandos „nuimk paskutinį“ ir „pakeisk [Nr.]“).
 - Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, tests/voice-input.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS.
 
+2026-12-30 – balso vedlio grupinio gydymo (kelių gyvūnų) atpažinimo pataisa (bandomoji šaka fix-multi-animal-voice, dar nesujungta į main)
+- Įvedus kelis gyvūnus vedlys dabar atpažįsta daugiskaitos būkles ir baigtis (pvz. „kliniškai sveiki“, „klinikiškai sveiki“, „patenkinami“, „atlikti“, „gydomi“) ir parenka tikrąją grupės parinktį „Kliniškai sveiki“.
+- Grupiniam gydymui automatiškai praleidžiamas paslėptas temperatūros laukas, o pasakyti tešmens ketvirčiai priskiriami visiems pasirinktiems gyvūnams.
+- Testai: JS sintaksė OK, tests/voice-treatment.test.cjs PASS, 54/54 ne-naršyklės Node testai PASS. Laukia Vyto patvirtinimo sujungti į main.
+
+
 
 
 

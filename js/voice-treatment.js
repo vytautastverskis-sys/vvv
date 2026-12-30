@@ -36,26 +36,26 @@
   ];
 
   const CONDITION_RULES = [
-    { value: "Patenkinama", words: ["patenkinama", "patenkinamas", "normali", "gera"] },
-    { value: "Kliniškai sveikas", words: ["kliniskai sveikas", "sveikas", "sveika", "profilaktika"] },
-    { value: "Vidutinė", words: ["vidutine", "vidutinis", "vidutiniska"] },
-    { value: "Sunki", words: ["sunki", "sunkus", "bloga", "kritine", "silpna"] },
-    { value: "Įvairi", words: ["ivairi", "ivairus", "skirtinga"] }
+    { value: "Patenkinama", words: ["patenkinama", "patenkinamas", "patenkinami", "patenkinamos", "normali", "normalus", "gera", "geras", "geri", "geros"] },
+    { value: "Kliniškai sveikas", words: ["kliniskai sveikas", "kliniskai sveika", "kliniskai sveiki", "kliniskai sveikos", "klinikiskai sveikas", "klinikiskai sveika", "klinikiskai sveiki", "klinikiskai sveikos", "sveikas", "sveika", "sveiki", "sveikos", "profilaktika", "profilaktinis", "profilaktiniai"] },
+    { value: "Vidutinė", words: ["vidutine", "vidutinis", "vidutiniai", "vidutines", "vidutiniska", "vidutiniskai"] },
+    { value: "Sunki", words: ["sunki", "sunkus", "sunkios", "bloga", "blogas", "blogi", "kritine", "kritinis", "silpna", "silpnas", "silpni"] },
+    { value: "Įvairi", words: ["ivairi", "ivairus", "ivairios", "skirtinga", "skirtingi", "skirtingos"] }
   ];
 
   const OUTCOME_RULES = [
-    { value: "Gydoma", words: ["gydoma", "gydomas", "testi", "aktyvus"] },
-    { value: "Atlikta", words: ["atlikta", "atliktas", "vienkartine", "uzbaigta"] },
-    { value: "Pasveiko", words: ["pasveiko", "isgijo", "sveika", "sveikas"] },
-    { value: "Nugaišo", words: ["nugaiso", "krito", "mire"] },
-    { value: "Išvežtas į skerdyklą", words: ["skerdykla", "isveztas", "isvezta", "brokuota"] }
+    { value: "Gydoma", words: ["gydoma", "gydomas", "gydomi", "gydomos", "testi", "tesiama", "tesiamas", "aktyvus", "aktyvi"] },
+    { value: "Atlikta", words: ["atlikta", "atliktas", "atlikti", "atliktos", "vienkartine", "uzbaigta", "uzbaigti", "uzbaigtos", "baigta"] },
+    { value: "Pasveiko", words: ["pasveiko", "isgijo", "pagijo", "sveika", "sveikas", "sveiki", "sveikos"] },
+    { value: "Nugaišo", words: ["nugaiso", "nugaise", "krito", "mire"] },
+    { value: "Išvežtas į skerdyklą", words: ["skerdykla", "isveztas", "isvezta", "isvezti", "isveztos", "brokuota", "brokuotas", "brokuoti", "brokuotos"] }
   ];
 
   const CATEGORY_RULES = [
     { value: "", words: ["automatiskai", "auto", "pagal rusi"] },
-    { value: "cattle_under_1y", words: ["verselis", "verseliai", "versis", "telycaite", "jaunesni nei 1", "iki metu", "iki 1 metu"] },
-    { value: "cattle_dairy", words: ["pieniniai", "pieninis", "pienine", "karve", "karves", "melziama"] },
-    { value: "cattle_beef", words: ["mesiniai", "mesinis", "mesine", "bulius", "buliai", "galvijai mesiniai"] },
+    { value: "cattle_under_1y", words: ["verselis", "verseliai", "versis", "versiai", "telycaite", "telycaites", "jaunesni nei 1", "iki metu", "iki 1 metu"] },
+    { value: "cattle_dairy", words: ["pieniniai", "pieninis", "pienine", "pienines", "karve", "karves", "melziama", "melziamos", "telycia", "telycios"] },
+    { value: "cattle_beef", words: ["mesiniai", "mesinis", "mesine", "mesines", "bulius", "buliai", "buliukai", "galvijai mesiniai"] },
     { value: "pigs_fattening", words: ["penimos kiaules", "penima kiaule", "penimi"] },
     { value: "pigs_other", words: ["kiaules", "kiaule", "parsavede", "parseliai", "kuilys"] },
     { value: "chickens_broilers", words: ["broileriai", "broileris"] },
@@ -876,13 +876,35 @@
       lastReply: ""
     };
 
+    function isGroupMode(){
+      return Boolean(api && typeof api.getSelectedAnimals === "function" && api.getSelectedAnimals().length > 1);
+    }
+
+    function resolveConditionValue(matchedVal){
+      const isGroup = isGroupMode();
+      if(matchedVal === "Kliniškai sveikas" || matchedVal === "Kliniškai sveiki"){
+        const condEl = getEl("t-condition");
+        const opts = condEl && condEl.options ? [...condEl.options].map(o => o.value) : [];
+        if(isGroup){
+          if(!opts.length || opts.includes("Kliniškai sveiki")) return "Kliniškai sveiki";
+        } else {
+          if(!opts.length || opts.includes("Kliniškai sveikas")) return "Kliniškai sveikas";
+        }
+        if(opts.includes("Kliniškai sveiki")) return "Kliniškai sveiki";
+        if(opts.includes("Kliniškai sveikas")) return "Kliniškai sveikas";
+        return isGroup ? "Kliniškai sveiki" : "Kliniškai sveikas";
+      }
+      return matchedVal;
+    }
+
     function getStepList(){
+      const base = isGroupMode() ? FULL_STEPS.filter(s => s.id !== "temp") : FULL_STEPS;
       if(state.mode === "quick"){
-        const list = FULL_STEPS.filter(s => QUICK_STEP_IDS.includes(s.id));
-        if(!list.some(s => s.id === state.stepId)) return FULL_STEPS;
+        const list = base.filter(s => QUICK_STEP_IDS.includes(s.id));
+        if(!list.some(s => s.id === state.stepId)) return base;
         return list;
       }
-      return FULL_STEPS;
+      return base;
     }
 
     function currentStep(){
@@ -1323,9 +1345,10 @@
         case "condition": {
           const cond = matchCondition(text);
           if(!cond) return emit(`Būklės neatpažinau: „${text}“.`);
-          setSimpleInput("t-condition", cond, "change");
-          markVoice(`būklė: ${cond}`);
-          return finishField(`Būklė: ${cond}.`);
+          const resolvedCond = resolveConditionValue(cond);
+          setSimpleInput("t-condition", resolvedCond, "change");
+          markVoice(`būklė: ${resolvedCond}`);
+          return finishField(`Būklė: ${resolvedCond}.`);
         }
         case "state": {
           const val = setFreeTextInput("t-state", normalizeSpokenNumbersInText(text), step);
@@ -1333,6 +1356,9 @@
           return finishField(`Komentaras: ${val}.`);
         }
         case "temp": {
+          if(isGroupMode()){
+            return emit("Grupiniam gydymui temperatūra nerašoma.");
+          }
           const numVal = parseLithuanianNumber(text);
           if(!(numVal >= 34 && numVal <= 44)){
             return emit(`Temperatūra netiksli: „${text}“.`);
@@ -1593,6 +1619,9 @@
           }
           return applyAnimalInput(parsed.value, true);
         case "jump": {
+          if(parsed.stepId === "temp" && isGroupMode()){
+            return emit("Grupiniam gydymui temperatūra nerašoma.");
+          }
           if(parsed.stepId === "review" && !parsed.inlineValue){
             return moveToStep("review", "");
           }
