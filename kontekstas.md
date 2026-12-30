@@ -1182,3 +1182,18 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
      - Prie kiekvieno vaisto išlaukų pridėta kompaktiška varnelė `Kaskada / ne pagal lapelį (ES 2019/6)` ir tiesioginė nuoroda `📄 Regl. (ES) 2019/6` į EUR-Lex.
      - Pažymėjus atrakinamos **tik šio gydymo** išlaukos (`withdrawalRulesToSave` tuščias – pačios kortelės nekeičia), `DRAUDŽIAMA` eilutės niekada neatrakinamos, skaičiuojama `× 1,5` su apvalinimu į viršų (ir `0 d. → 1 d.`, valandos↔paros konversija, bei `Min. 7 d. pienui / 28 d. mėsai`), įspėjama įvedus trumpesnę nei 115 str. minimumas, išsaugoma taisant juodraštį ir automatiškai įrašoma į **Gydymo žurnalo 12 skiltį** (`formatMedicationWithhold`).
 - **Testai:** `node --check js/*.js` OK; naujas `tests/cascade-and-minmax-dosing.test.cjs` PASS; visa vietinė testų rinktinė **54/54 PASS**.
+
+
+---
+
+## 2026-12-30 — „Dienos darbai“ (Daily Tasks) mobile-first modulis
+
+- **Šaka:** `work/dienos-darbai-modulis-20261230` (atsarginė šaka `backup/main-before-dienos-darbai-modulis-20261230`)
+- **Kas padaryta (esamų skilčių logika nepakeista):**
+  - Sukurtas atskiras, 100 % offline veikiantis modulis `js/daily-tasks.js` (būsena saugoma `tDb.dailyTasks` `STORE_T` saugykloje) ir pridėti izoliuoti `.dt-*` stiliai `css/app.css`.
+  - Pridėtas naujas viršutinis skirtukas **`Dienos darbai`** (`vetas3.html`, `js/app-core.js` `switchTab`):
+    1. **Minimalistinė 2 eilučių viršutinė dalis:** data su pilnu mėnesio kalendoriumi (spalvoti taškeliai veterinaro ir melžėjos darbams, mygtukas „Grįžti į šiandien“), `+ Naujas gydymas`, skirtukai `Mano darbai (X)` / `Perduota melžėjai (X)` / `Atlikta (X)`, greita paieška pagal ausies Nr. ir gyvas **Vaistų krepšelis** su skaitliuku.
+    2. **Vėluojantys vakarykščiai darbai:** „Atlikta vakar (pamiršau pažymėti)“ (be poslinkio) ir „Atlikti šiandien (+1 d.)“ (pastumia likusias dienas ir `plannedLastDoseAt` +1 d.).
+    3. **Kompaktiška gyvulio eilutė ir „iššokimo į viršų“ kortelė:** 1 paspaudimo atlikimo rutuliukas (antrą kartą sandėlio nenurašo), `PASKUTINIS` (ir kontrolinės apžiūros po 2 d. pasiūlymas), `RECIDYVAS` (30 d.), `KASKADA (×1.5)`, išlauka dienomis, 4 ketvirčių SVG (`KP / DP / KU / DU`), 2×/d. (`Rytas` / `Vakaras`) ir grupinių gydymų palaikymas.
+    4. **VMVT saugikliai:** juodraščiams `+1 d. / -1 d.` koreguoja patį juodraštį, sandėlį ir automatiškai įjungia/nuima ES 2019/6 Kaskadą (`×1,5`); jau patvirtintiems žurnalo įrašams `+1 d.` sukuria atskirą tęsinio juodraštį, neliesdamas VMVT įrašo; narkotiniai vaistai neperduodami melžėjai ir neleidžia greito kiekio keitimo.
+- **Testai:** `node --check js/*.js` OK; naujas `tests/daily-tasks.test.cjs` PASS; visa vietinė testų rinktinė **55/55 PASS**.

@@ -509,11 +509,12 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 /* ---------- skirtukai ---------- */
 window.switchTab = function(tabName){
   document.querySelectorAll("#main-nav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===tabName));
-  for(const t of ["animals","meds","treat","narc","biocides","settings"]){
+  for(const t of ["animals","meds","treat","daily","narc","biocides","settings"]){
     const elTab = $("tab-"+t);
     if(elTab) elTab.classList.toggle("hidden",t!==tabName);
   }
   if(tabName==="treat"){ syncTreatForm(); renderT(); }
+  if(tabName==="daily" && typeof renderDailyTasksTab === "function"){ renderDailyTasksTab(); }
   if(tabName==="narc"){ renderN(); }
   if(tabName==="biocides"){ renderBio(); }
   if(tabName==="settings"){ renderSuppliersTable(); }
