@@ -1294,6 +1294,17 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `vetas3.html` `?v=20270102-guide7`; `tests/voice-treatment.test.cjs` papildytas testais abiem naujoms komandoms.
 - **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
 
+---
+
+## 2027-01-02 — Balso vedlys: mikrofono „Pauzės“ režimas (pokalbiui su kolega) ir pažadinimas balsu
+
+- **Šaka:** `work/balso-vedlys-pauzes-rezimas-20270102` (atsarginė šaka `backup/main-before-balso-vedlys-pauzes-rezimas-20270102`)
+- **Pakeista:**
+  - `js/voice-treatment.js`: pridėta `paused` būsena — komandos **`pauzė` / `palauk` / `luktelk` / `neklausyk` / `neįrašinėk`** (arba mygtukas `⏸ Pauzė`) sustabdo rašymą neišjungiant mikrofono ir visiškai ignoruoja pokalbį su kolega; pažadinama 2 žodžių frazėmis **`diktuojam toliau` / `tęsiam įrašą` / `vedly klausyk` / `pratęsiam įrašą`** (arba mygtuku `▶ Tęsti diktavimą`); `stop` toliau visiškai išjungia mikrofoną.
+  - `vetas3.html` (`#t-vguide-pause`, `?v=20270102-guide8`), `css/app.css` (`.voice-guide-box.paused` geltonas rėmelis), `balso_komandu_zinynas.html` / `.pdf` atnaujinta 1 lapo A4 atmintinė, `tests/voice-treatment.test.cjs` papildytas pauzės/pažadinimo testais.
+- **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
+
+
 
 
 

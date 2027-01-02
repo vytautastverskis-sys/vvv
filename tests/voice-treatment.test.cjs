@@ -275,7 +275,7 @@ assert.match(r.reply, /30123.*iš viso 3/);
 r = ctrl.handleCommand("40123");
 assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910, LT000033330123, LT000044440123");
 // Random barn noise without digits must NOT wipe or pollute selected animals
-r = ctrl.handleCommand("palauk");
+r = ctrl.handleCommand("hmm žiūriu");
 assert.match(r.reply, /išsaugoti/);
 assert.equal(nodes.get("t-animal-num").value, "LT000011114567, LT000022228910, LT000033330123, LT000044440123");
 // "nuimk paskutinį" removes ONLY the last animal
@@ -485,12 +485,39 @@ r = ctrl.handleCommand("antras");
 assert.equal(run("tMedRows.length"), 1, "choosing disambiguation after keisti vaistą must replace active row");
 assert.equal(run("tMedRows[0].batchId"), "b_amox2");
 
+// Pause / Sleep mode: ignores colleague chatter & accidental commands until explicit 2-word wake phrase
+const stepBeforePause = ctrl.getSnapshot().stepId;
+const diagBeforePause = nodes.get("t-diag").value;
+r = ctrl.handleCommand("pauzė");
+assert.equal(r.state.paused, true, "pauzė must enable pause mode");
+assert.equal(r.state.active, true, "pauzė must keep guide active without disconnecting");
+
+r = ctrl.handleCommand("diagnozė visai kita liga");
+assert.equal(r.ignoredWhilePaused, true, "speech while paused must be ignored");
+assert.equal(nodes.get("t-diag").value, diagBeforePause, "diag must NOT change while paused");
+r = ctrl.handleCommand("toliau");
+assert.equal(r.ignoredWhilePaused, true);
+assert.equal(ctrl.getSnapshot().stepId, stepBeforePause, "step must NOT change while paused");
+r = ctrl.handleCommand("klausyk");
+assert.equal(r.ignoredWhilePaused, true, "single casual word 'klausyk' must NOT wake up mic");
+
+r = ctrl.handleCommand("gerai ačiū diktuojam toliau");
+assert.equal(r.state.paused, false, "2-word wake phrase must resume dictation");
+assert.equal(r.stepId, stepBeforePause, "must resume on exact same step");
+
+// Palauk also pauses, and stop still shuts down cleanly even while paused
+assert.equal(ctrl.handleCommand("palauk").state.paused, true);
+r = ctrl.handleCommand("stop");
+assert.equal(r.state.active, false);
+assert.equal(r.state.paused, false);
+
 // Verify vetas3.html wiring keeps BOTH voice-input and voice-treatment intact
 assert.ok(html.includes('id="t-voice-panel"'));
 assert.ok(html.includes('id="t-vguide-bar"'));
+assert.ok(html.includes('id="t-vguide-pause"'));
 assert.ok(html.includes('id="t-vguide-auto"'));
 assert.ok(html.includes('js/treatments.js?v=20261230-kaskada1'));
 assert.ok(html.includes('js/voice-input.js?v=20261229-voice4'));
-assert.ok(html.includes('js/voice-treatment.js?v=20270102-guide7'));
+assert.ok(html.includes('js/voice-treatment.js?v=20270102-guide8'));
 
 console.log("PASS: voice-treatment (26 fields + group mode) — short prompts, no premature jump, multi-pause append, trailing toliau, udder quarters, plural group conditions, 🎤 badge, stale-review & narcotic safety.");

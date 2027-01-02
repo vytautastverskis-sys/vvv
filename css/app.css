@@ -69,6 +69,7 @@
 
   .voice-guide-box{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(2,132,199,.35)}
   .voice-guide-box.listening{box-shadow:inset 0 0 0 2px var(--acc);border-radius:6px;padding:8px}
+  .voice-guide-box.paused{box-shadow:inset 0 0 0 2px #d97706;background:#fffbeb;border-radius:6px;padding:8px}
   .voice-guide-status{font-weight:600;color:var(--acc);font-size:.88rem;margin:6px 0 3px}
   .voice-guide-heard{font-size:.82rem;color:var(--mut);min-height:1.1em}
   .voice-active-field{outline:3px solid var(--acc)!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(47,111,79,.18)!important;border-radius:6px}

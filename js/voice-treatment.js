@@ -770,7 +770,13 @@
     if(/^(?:patvirtinu ir nurasau|patvirtinti ir nurasyti|patvirtinu gydyma ir nurasau|patvirtinu gydyma)$/.test(q)){
       return { type: "commit_review" };
     }
-    if(/^(?:stop|sustok|pauze|uzteks|baigiam|isjunk mikrofona|stabdyk)$/.test(q)){
+    if(/^(?:pauze|palauk|luktelk|neklausyk|neirasyk|neirasinek|pristabdyk|uzmigdyk)$/.test(q)){
+      return { type: "pause" };
+    }
+    if(/(?:^|\s)(?:diktuojam toliau|tesiam irasa|tesiam gydyma|tesiam diktavima|vedly klausyk|mikrofone klausyk|pratesiam irasa|pratesk irasa|prabusk vedly)(?:\s|$)/.test(q)){
+      return { type: "resume" };
+    }
+    if(/^(?:stop|sustok|uzteks|baigiam|isjunk mikrofona|stabdyk)$/.test(q)){
       return { type: "stop" };
     }
     if(/^(?:toliau|kitas|kitas laukas|pirmyn|praleisti|praleisk|tinka|gerai toliau)$/.test(q)){
@@ -866,6 +872,7 @@
     const state = {
       active: false,
       listening: false,
+      paused: false,
       mode: "full",
       autoAdvance: Boolean(deps && deps.autoAdvance), // numatytasis false: niekada neperšoka nebaigus kalbėti
       stepId: "farm",
@@ -1535,9 +1542,20 @@
         case "stop":
           state.active = false;
           state.listening = false;
+          state.paused = false;
           state.pendingChoice = null;
           state.appendNextAnimal = false;
           return emit("Sustabdyta.");
+        case "pause":
+          state.paused = true;
+          return emit("Pauzė. Nieko neberašau — kai norėsi tęsti, sakyk „diktuojam toliau“.", {
+            speakText: "Pauzė."
+          });
+        case "resume":
+          state.paused = false;
+          return emit(`Klausau. ${buildStepPrompt(false)}`, {
+            speakText: `Klausau. ${buildStepPrompt(true)}`
+          });
         case "next":
           return moveRelative(1, "");
         case "prev":
@@ -1563,7 +1581,7 @@
           state.appendNextAnimal = false;
           return clearCurrentStep();
         case "help":
-          return emit("Komandos: toliau, atgal, pakartok, visas numeris, paskutinis gydymas, išvalyk, nuimk paskutinį, perskaityk viską, pridėti gyvulį, pridėti vaistą, keisti vaistą, peržiūra, stop.");
+          return emit("Komandos: toliau, atgal, pakartok, pauzė, diktuojam toliau, visas numeris, paskutinis gydymas, išvalyk, nuimk paskutinį, perskaityk viską, pridėti gyvulį, pridėti vaistą, keisti vaistą, peržiūra, stop.");
         case "last_treatment": {
           const selKeys = (api && typeof api.getSelectedAnimals === "function") ? api.getSelectedAnimals() : [];
           const rawNum = selKeys.length ? (String(selKeys[0]).split("::")[1] || selKeys[0]) : (getEl("t-animal-num")?.value || "").trim();
@@ -1704,14 +1722,23 @@
 
     function handleCommand(rawText){
       const text = String(rawText || "").trim();
-      state.lastHeard = text;
       const parsed = parseGlobalCommand(text);
+      if(state.paused){
+        if(parsed.type === "resume" || parsed.type === "stop"){
+          state.lastHeard = text;
+          return runParsedCommand(parsed, text);
+        }
+        // Pauzės metu visiškai ignoruojam viską (pokalbį su kolega), nieko nekeičiam ir nekalbam
+        return { ok: true, ignoredWhilePaused: true, stepId: state.stepId, activeMedIndex: state.activeMedIndex, state: getSnapshot() };
+      }
+      state.lastHeard = text;
       return runParsedCommand(parsed, text);
     }
 
     function start(mode){
       if(mode === "full" || mode === "quick") state.mode = mode;
       state.active = true;
+      state.paused = false;
       state.pendingChoice = null;
       state.fieldDictated = false;
       state.appendNextAnimal = false;
@@ -1744,6 +1771,7 @@
       return {
         active: state.active,
         listening: state.listening,
+        paused: state.paused,
         mode: state.mode,
         autoAdvance: state.autoAdvance,
         stepId: state.stepId,
@@ -1821,10 +1849,16 @@
     }
 
     function renderUI(snap){
-      bar.classList.toggle("listening", Boolean(snap.active && snap.listening));
+      bar.classList.toggle("listening", Boolean(snap.active && snap.listening && !snap.paused));
+      bar.classList.toggle("paused", Boolean(snap.active && snap.paused));
       const toggleBtn = document.getElementById("t-vguide-toggle");
       if(toggleBtn){
         toggleBtn.textContent = snap.active ? "⏹ Sustabdyti vedlį" : "🧭 Pradėti vedlį po laukelius";
+      }
+      const pauseBtn = document.getElementById("t-vguide-pause");
+      if(pauseBtn){
+        pauseBtn.classList.toggle("hidden", !snap.active);
+        pauseBtn.textContent = snap.paused ? "▶ Tęsti diktavimą" : "⏸ Pauzė";
       }
       const modeSel = document.getElementById("t-vguide-mode");
       if(modeSel && modeSel.value !== snap.mode) modeSel.value = snap.mode;
@@ -1837,7 +1871,11 @@
         const medTag = snap.step.medField ? ` (${snap.activeMedIndex + 1} vaistas)` : "";
         const micTag = !SpeechRec
           ? " [mikrofono API nėra – naudok komandų laukelį]"
-          : (snap.active ? (snap.listening ? " • KLAUSAU…" : (isSpeaking ? " • Kalbu…" : " • Paruošta")) : "");
+          : (snap.active
+              ? (snap.paused
+                  ? " • ⏸ PAUZĖ (neklausau pokalbio — sakyk „diktuojam toliau“)"
+                  : (snap.listening ? " • KLAUSAU…" : (isSpeaking ? " • Kalbu…" : " • Paruošta")))
+              : "");
         statusEl.textContent = `Laukas ${snap.stepIndex + 1} / ${snap.stepCount}: ${snap.step.label}${medTag}${micTag}`;
       }
       const heardEl = document.getElementById("t-vguide-heard");
@@ -2035,6 +2073,14 @@
     if(recBtn) recBtn.addEventListener("click", () => { if(controller._state.active) stopGuideAll(); });
     const enableChk = document.getElementById("voice-enable-chk");
     if(enableChk) enableChk.addEventListener("change", () => { if(!enableChk.checked) stopGuideAll(); });
+
+    const pauseBtn = document.getElementById("t-vguide-pause");
+    if(pauseBtn){
+      pauseBtn.onclick = () => {
+        if(!controller._state.active) return;
+        controller.handleCommand(controller._state.paused ? "diktuojam toliau" : "pauzė");
+      };
+    }
 
     const prevBtn = document.getElementById("t-vguide-prev");
     if(prevBtn) prevBtn.onclick = () => controller.handleCommand("atgal");
