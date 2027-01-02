@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balso vedlio komandų žinynas (atmintinė)</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #0f172a;
+    background: #f8fafc;
+    margin: 0;
+    padding: 16px;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .page {
+    max-width: 780px;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid #1d4ed8;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 18px;
+    color: #1e3a8a;
+  }
+  .sub {
+    margin: 2px 0 0;
+    font-size: 11px;
+    color: #475569;
+  }
+  .print-btn {
+    background: #1d4ed8;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tip-box {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #1d4ed8;
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    font-size: 11px;
+  }
+  .tip-box b { color: #1e3a8a; }
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  h2 {
+    margin: 0 0 5px;
+    font-size: 12.5px;
+    color: #0f172a;
+    background: #f1f5f9;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border-left: 3px solid #1d4ed8;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 4px;
+  }
+  th, td {
+    text-align: left;
+    padding: 3.5px 6px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+  th {
+    font-size: 10.5px;
+    color: #475569;
+    font-weight: 700;
+    background: #f8fafc;
+  }
+  .cmd {
+    font-weight: 700;
+    color: #1d4ed8;
+    white-space: nowrap;
+  }
+  .syn {
+    color: #334155;
+  }
+  .warn {
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    border-left: 4px solid #16a34a;
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-top: 8px;
+    font-size: 11px;
+  }
+  .warn b { color: #166534; }
+  .foot {
+    margin-top: 8px;
+    font-size: 10px;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .page { max-width: 100%; border: none; border-radius: 0; padding: 0; }
+    .print-btn { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>Balso vedlio komandų žinynas (Gydymo forma)</h1>
+      <div class="sub">Veikia 100 % naršyklėje (lt-LT) • Visi sinonimai patikrinti pagal programos kodą</div>
+    </div>
+    <button class="print-btn" type="button" onclick="window.print()">Spausdinti / PDF</button>
+  </div>
+
+  <div class="tip-box">
+    <b>Svarbiausia taisyklė:</b> nebūtina mokytis visko atmintinai — užtenka 5–6 žodžių (<b>toliau</b>, <b>atgal</b>, <b>išvalyk</b>, <b>pridėti vaistą</b>, <b>keisti vaistą</b>, <b>peržiūra</b>). Galima kalbėti vienu įkvėpimu: <i>„mastitas toliau“</i>, <i>„39,8 toliau“</i>, <i>„temperatūra 39,5“</i>.
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h2>1. Judėjimas ir valdymas</h2>
+      <table>
+        <thead><tr><th>Veiksmas</th><th>Ką sakyti (sinonimai)</th></tr></thead>
+        <tbody>
+          <tr><td class="cmd">Kitas laukas</td><td class="syn"><b>toliau</b>, kitas, kitas laukas, pirmyn, praleisti, praleisk, tinka, gerai toliau</td></tr>
+          <tr><td class="cmd">Atgal</td><td class="syn"><b>atgal</b>, ankstesnis, ankstesnis laukas, grįžk, grįžti</td></tr>
+          <tr><td class="cmd">Kartoti / kur esu</td><td class="syn"><b>pakartok</b>, dar kartą, koks laukas, kur esu, kas čia</td></tr>
+          <tr><td class="cmd">Išvalyti lauką</td><td class="syn"><b>išvalyk</b>, trink, ištrink, tuščia, valyk</td></tr>
+          <tr><td class="cmd">Skaityti suvestinę</td><td class="syn"><b>perskaityk viską</b>, perskaityk, ką įrašiau, santrauka, ką suvedžiau</td></tr>
+          <tr><td class="cmd">Paskutinis gydymas</td><td class="syn"><b>paskutinis gydymas</b>, paskutinis įrašas, istorija, rodyti istoriją, kas buvo anksčiau</td></tr>
+          <tr><td class="cmd">Pilnas ausies Nr.</td><td class="syn"><b>visas numeris</b>, pilnas numeris, visi numeriai</td></tr>
+          <tr><td class="cmd">Režimas</td><td class="syn"><b>greitas režimas</b> (tik pagrindiniai) / <b>visi laukai</b> (pilnas režimas)</td></tr>
+          <tr><td class="cmd">Išjungti mikrofoną</td><td class="syn"><b>stop</b>, sustok, pauzė, užteks, baigiam, išjunk mikrofoną, stabdyk</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div>
+      <h2>2. Gyvulių grupė ir vaistai</h2>
+      <table>
+        <thead><tr><th>Veiksmas</th><th>Ką sakyti (sinonimai)</th></tr></thead>
+        <tbody>
+          <tr><td class="cmd">Pridėti gyvulį</td><td class="syn"><b>pridėti gyvulį &lt;Nr.&gt;</b>, pridėk karvę &lt;Nr.&gt;, dar viena karvė &lt;Nr.&gt;, plius veršelis &lt;Nr.&gt;</td></tr>
+          <tr><td class="cmd">Nuimti paskutinį</td><td class="syn"><b>nuimk paskutinį</b>, pašalink paskutinį, atšauk paskutinį, nuimk gyvulį</td></tr>
+          <tr><td class="cmd">Pridėti 2-ą vaistą</td><td class="syn"><b>pridėti vaistą</b>, pridėk vaistą, naujas vaistas, dar vienas vaistas, antras vaistas, trečias vaistas</td></tr>
+          <tr><td class="cmd">Pakeisti šį vaistą</td><td class="syn"><b>keisti vaistą</b>, keisk vaistą, pakeisti vaistą, pakeisk vaistą, kitas vaistas, <i>vaistas &lt;pavadinimas&gt;</i></td></tr>
+          <tr><td class="cmd">Pašalinti vaistą</td><td class="syn"><b>pašalinti vaistą</b>, ištrinti vaistą, šalinti vaistą, nuimti vaistą</td></tr>
+        </tbody>
+      </table>
+
+      <h2 style="margin-top:8px;">4. Užbaigimas (2 žingsnių apsauga)</h2>
+      <table>
+        <tbody>
+          <tr><td class="cmd">1. Atidaryti peržiūrą</td><td class="syn"><b>peržiūra</b>, patvirtinimas, patvirtinti, užbaigti, pabaiga</td></tr>
+          <tr><td class="cmd">2. Išsaugoti įrašą</td><td class="syn"><b>patvirtinu gydymą</b>, <b>patvirtinu ir nurašau</b>, patvirtinti ir nurašyti</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>3. Greitas šuolis tiesiai į bet kurį lauką (galima iškart su reikšme, pvz., „temperatūra 39,8“)</h2>
+  <div class="grid2" style="margin-bottom:0;">
+    <table>
+      <thead><tr><th>Laukas</th><th>Atpažįstami žodžiai</th></tr></thead>
+      <tbody>
+        <tr><td class="cmd">Ūkis</td><td class="syn">ūkis, laikytojas, sandėlis</td></tr>
+        <tr><td class="cmd">Data / Laikas</td><td class="syn">data, diena / laikas, valanda</td></tr>
+        <tr><td class="cmd">Gyvulys</td><td class="syn">gyvulys, gyvūnas, ausies numeris, ženklinimo numeris</td></tr>
+        <tr><td class="cmd">Rūšis / Amžius</td><td class="syn">rūšis, lytis, kategorija, amžius</td></tr>
+        <tr><td class="cmd">Būklė</td><td class="syn">būklė, sveikatos būklė <i>(patenkinama, vidutinė, sunki, sveikas)</i></td></tr>
+        <tr><td class="cmd">Būklės komentaras</td><td class="syn"><b>komentaras</b>, būklės komentaras, požymiai</td></tr>
+        <tr><td class="cmd">Temperatūra</td><td class="syn"><b>temperatūra</b>, temp</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>Laukas</th><th>Atpažįstami žodžiai</th></tr></thead>
+      <tbody>
+        <tr><td class="cmd">Tyrimai / Diagnozė</td><td class="syn"><b>tyrimai</b> / <b>diagnozė</b></td></tr>
+        <tr><td class="cmd">Ketvirčiai (1–4)</td><td class="syn"><b>ketvirčiai</b>, ketvirtis, tešmuo <i>(1=KP, 2=DP, 3=KU, 4=DU)</i></td></tr>
+        <tr><td class="cmd">Vaistas / Kiekis</td><td class="syn"><b>vaistas</b>, preparatas, partija / <b>kiekis</b></td></tr>
+        <tr><td class="cmd">Būdas / Dozė</td><td class="syn"><b>būdas</b>, suleidimo būdas / <b>dozė</b>, dozavimas</td></tr>
+        <tr><td class="cmd">Kursas / Intervalas</td><td class="syn"><b>kursas</b>, kurso trukmė / <b>intervalas</b>, tarpas</td></tr>
+        <tr><td class="cmd">Išlaukos pastaba</td><td class="syn"><b>išlauka</b>, <b>pastaba</b>, išlaukos pastaba</td></tr>
+        <tr><td class="cmd">Baigtis / Gydytojas</td><td class="syn"><b>baigtis</b> <i>(gydoma, atlikta, pasveiko)</i> / <b>gydytojas</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="warn">
+    <b>Saugumo atmintinė:</b>
+    (1) <b>„stop“</b> tik išjungia mikrofoną — nieko neišsaugo.
+    (2) <b>„taip“ / „gerai“</b> niekada nenurašo vaistų — būtina pasakyti <b>„peržiūra“</b>, o paskui <b>„patvirtinu gydymą“</b>.
+    (3) Juodraščių ir Mišriame režime patvirtinus įrašas išsisaugo kaip <b>juodraštis (be VMVT numerio)</b> su 🎤 žyma — vėliau galima drąsiai taisyti ar ištrinti.
+    (4) <b>„pridėti vaistą“</b> visada prideda naują eilutę, o <b>„keisti vaistą“</b> visada pakeičia dabartinį vaistą.
+  </div>
+
+  <div class="foot">
+    <span>Veterinarinė apskaitos programėlė (vetas3.html)</span>
+    <span>Atmintinė A4 • Spausdinimui tvarte</span>
+  </div>
+</div>
+</body>
+</html>

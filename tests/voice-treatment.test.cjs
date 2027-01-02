@@ -471,12 +471,26 @@ assert.equal(nodes.get("t-outcome").value, "Atlikta");
 r = ctrl.handleCommand("baigtis gydomi");
 assert.equal(nodes.get("t-outcome").value, "Gydoma");
 
+// Last treatment readout ("paskutinis gydymas") and strict replace vs add med ("keisti vaistą" vs "pridėti vaistą")
+r = ctrl.handleCommand("paskutinis gydymas");
+assert.match(r.reply, /Paskutinis gydymas/i, "Must read aloud previous treatment for selected animal");
+assert.match(r.reply, /Amoxicillin 150 mg\/ml/, "Must include medication from previous treatment");
+
+r = ctrl.handleCommand("vaistas ketaminas");
+assert.equal(run("tMedRows.length"), 1);
+assert.equal(run("tMedRows[0].batchId"), "b_narc");
+r = ctrl.handleCommand("keisti vaistą amoksisilin");
+assert.equal(run("tMedRows.length"), 1, "keisti vaistą must NOT add a second med row");
+r = ctrl.handleCommand("antras");
+assert.equal(run("tMedRows.length"), 1, "choosing disambiguation after keisti vaistą must replace active row");
+assert.equal(run("tMedRows[0].batchId"), "b_amox2");
+
 // Verify vetas3.html wiring keeps BOTH voice-input and voice-treatment intact
 assert.ok(html.includes('id="t-voice-panel"'));
 assert.ok(html.includes('id="t-vguide-bar"'));
 assert.ok(html.includes('id="t-vguide-auto"'));
 assert.ok(html.includes('js/treatments.js?v=20261230-kaskada1'));
 assert.ok(html.includes('js/voice-input.js?v=20261229-voice4'));
-assert.ok(html.includes('js/voice-treatment.js?v=20261230-guide6'));
+assert.ok(html.includes('js/voice-treatment.js?v=20270102-guide7'));
 
 console.log("PASS: voice-treatment (26 fields + group mode) — short prompts, no premature jump, multi-pause append, trailing toliau, udder quarters, plural group conditions, 🎤 badge, stale-review & narcotic safety.");

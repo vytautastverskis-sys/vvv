@@ -16,7 +16,7 @@
     { id: "tests", label: "Tyrimai", elId: "t-tests", prompt: "Tyrimai.", appendable: true, aliases: ["tyrimai", "tyrimai ir rezultatai"] },
     { id: "diagnosis", label: "Diagnozė", elId: "t-diag", prompt: "Diagnozė.", appendable: true, aliases: ["diagnoze"] },
     { id: "udder_quarters", label: "Ketvirčiai", elId: "t-udder-wrap", prompt: "Ketvirčiai.", aliases: ["ketvirciai", "ketvirtis", "tesmens ketvirciai", "tesmuo"] },
-    { id: "med_batch", label: "Vaistas", medField: "batchId", prompt: "Vaistas.", aliases: ["vaistas", "preparatas", "partija", "vaistai"] },
+    { id: "med_batch", label: "Vaistas", medField: "batchId", prompt: "Vaistas.", aliases: ["vaistas", "preparatas", "partija", "vaistai", "keisti vaista", "keisk vaista", "pakeisti vaista", "pakeisk vaista", "keisti preparata", "pakeisti preparata", "kitas vaistas"] },
     { id: "med_qty", label: "Kiekis", medField: "qty", prompt: "Kiekis.", aliases: ["kiekis", "sunaudotas kiekis"] },
     { id: "med_route", label: "Būdas", medField: "route", prompt: "Būdas.", aliases: ["budas", "naudojimo budas", "suleidimo budas", "vartojimo budas"] },
     { id: "med_dose", label: "Dozavimas", medField: "dose", prompt: "Dozavimas.", appendable: true, aliases: ["doze", "dozavimas", "dozes aprasas"] },
@@ -800,7 +800,10 @@
     if(/^(?:greitas rezimas|tik pagrindiniai|pagrindiniai laukai)$/.test(q)){
       return { type: "mode", mode: "quick" };
     }
-    if(/^(?:prideti vaista|pridek vaista|naujas vaistas|dar vienas vaistas|kitas vaistas|antras vaistas|trecias vaistas)$/.test(q)){
+    if(/^(?:paskutinis gydymas|paskutinis irasas|paskutinis|istorija|rodyti istorija|parodyk istorija|kas buvo anksciau|ankstesnis gydymas)$/.test(q)){
+      return { type: "last_treatment" };
+    }
+    if(/^(?:prideti vaista|pridek vaista|naujas vaistas|dar vienas vaistas|antras vaistas|trecias vaistas)$/.test(q)){
       return { type: "add_med" };
     }
     if(/^(?:pasalinti vaista|istrinti vaista|salinti vaista|nuimti vaista)$/.test(q)){
@@ -1560,7 +1563,38 @@
           state.appendNextAnimal = false;
           return clearCurrentStep();
         case "help":
-          return emit("Komandos: toliau, atgal, pakartok, visas numeris, išvalyk, nuimk paskutinį, perskaityk viską, pridėti gyvulį, pridėti vaistą, peržiūra, stop.");
+          return emit("Komandos: toliau, atgal, pakartok, visas numeris, paskutinis gydymas, išvalyk, nuimk paskutinį, perskaityk viską, pridėti gyvulį, pridėti vaistą, keisti vaistą, peržiūra, stop.");
+        case "last_treatment": {
+          const selKeys = (api && typeof api.getSelectedAnimals === "function") ? api.getSelectedAnimals() : [];
+          const rawNum = selKeys.length ? (String(selKeys[0]).split("::")[1] || selKeys[0]) : (getEl("t-animal-num")?.value || "").trim();
+          const targetNum = String(rawNum || "").split(/[,;\n]+/)[0].trim().toUpperCase();
+          if(!targetNum) return emit("Pirmiausia pasirink gyvulį.");
+          const allT = typeof window.loadT === "function" ? (window.loadT().treatments || []) : [];
+          const matches = allT.filter(t => {
+            if(!t) return false;
+            if(typeof window.isCancelledTreatment === "function" && window.isCancelledTreatment(t)) return false;
+            if(String(t.outcome || "").trim() === "Atšaukta") return false;
+            const nums = typeof window.splitAnimalNumbers === "function"
+              ? window.splitAnimalNumbers(t.animal_num)
+              : String(t.animal_num || "").split(/[,;\n]+/).map(x => x.trim());
+            return nums.some(n => String(n || "").trim().toUpperCase() === targetNum);
+          });
+          if(!matches.length){
+            return emit(`Gyvuliui ${formatAnimalNumberShort(targetNum)} ankstesnių gydymų nėra.`, {
+              speakText: `Gyvuliui ${formatAnimalNumberForSpeech(targetNum, false)} ankstesnių gydymų nėra.`
+            });
+          }
+          matches.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
+          const last = matches[0];
+          const medsTxt = (last.meds || []).map(m => m && m.name ? m.name : "").filter(Boolean).join(", ") || "be vaistų";
+          const outTxt = last.outcome ? `, baigtis: ${last.outcome}` : "";
+          const shortNum = formatAnimalNumberShort(targetNum);
+          const spokenNum = formatAnimalNumberForSpeech(targetNum, false);
+          return emit(
+            `Paskutinis gydymas (${shortNum}): ${last.date || "be datos"}, ${last.diag || "be diagnozės"}, vaistai: ${medsTxt}${outTxt}.`,
+            { speakText: `Paskutinis gydymas gyvuliui ${spokenNum}: ${last.date || ""}, ${last.diag || "be diagnozės"}, vaistai: ${medsTxt}${outTxt}.` }
+          );
+        }
         case "mode":
           state.mode = parsed.mode;
           return emit(

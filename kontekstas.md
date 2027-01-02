@@ -1283,6 +1283,18 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
 - **Pakeista:** `js/daily-tasks.js` ir `css/app.css` — atidarius gyvulio kortelę visi redagavimo valdikliai (`− / +`, pamaina, gardas, ketvirčiai, baigtys `Pasveiko / Išbrokuota / Nugaišo`, nutraukimas/keitimas) pagal nutylėjimą užrakinti ir atsirakina tik paspaudus viršuje **`🔒 Keisti`** (užvėrus kortelę vėl automatiškai užsirakina); `vetas3.html` `?v=20261230-daily10`.
 - **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
 
+---
+
+## 2027-01-02 — Balso vedlys: „keisti vaistą“, „paskutinis gydymas“ ir 1 lapo A4 spausdinamas PDF žinynas
+
+- **Šaka:** `work/balso-vedlys-keisti-vaista-ir-istorija-20270101` (atsarginė šaka `backup/main-before-balso-vedlys-keisti-vaista-ir-istorija-20270101`)
+- **Pakeista:**
+  - `js/voice-treatment.js`: griežtai atskirta **`pridėti vaistą`** (nauja eilutė) nuo **`keisti vaistą` / `pakeisti vaistą` / `kitas vaistas`** (pakeičia dabartinę eilutę); pridėta **`paskutinis gydymas` / `istorija`** komanda, garsiai perskaitanti paskutinį pasirinkto gyvulio gydymą.
+  - Pridėtas spausdinamas 1 lapo A4 komandų ir sinonimų žinynas: `balso_komandu_zinynas.html` ir `balso_komandu_zinynas.pdf`.
+  - `vetas3.html` `?v=20270102-guide7`; `tests/voice-treatment.test.cjs` papildytas testais abiem naujoms komandoms.
+- **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
+
+
 
 
 
