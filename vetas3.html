@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Veterinarinė programėlė</title>
-<link rel="stylesheet" href="css/app.css?v=20270102-guide8">
+<link rel="stylesheet" href="css/app.css?v=20270102-card1">
 <style>@media print { .private-cost { display:none !important; } }</style>
 </head>
 <body>
@@ -66,21 +66,42 @@
       <div id="animal-outcome-review-body"></div>
     </section>
     <section class="card hidden" id="animal-card-section">
-      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <h2 id="animal-card-title" style="margin:0">Gyvulio kortelė</h2>
+      <div class="ac-header">
+        <div class="ac-title-wrap">
+          <h2 id="animal-card-title" style="margin:0">Gyvulio kortelė</h2>
+          <div class="ac-jump-wrap">
+            <input type="search" id="animal-card-quick-jump" class="ac-jump-input" autocomplete="off" placeholder="Pereiti: 4 skaitm.…" aria-label="Greitas perėjimas prie kito gyvulio pagal numerį">
+            <div id="animal-card-quick-list" class="ac-jump-list hidden"></div>
+          </div>
+        </div>
         <div class="row" style="gap:6px;flex-wrap:wrap;">
           <button type="button" id="animal-card-new-treat">+ Naujas gydymas šiam gyvuliui</button>
           <button type="button" class="sec" id="animal-card-print">Spausdinti kortelę</button>
           <button type="button" class="sec" id="animal-card-close">Uždaryti</button>
         </div>
       </div>
+      <div class="ac-badges hidden" id="animal-card-badges"></div>
       <div class="kv" id="animal-card-meta"></div>
       <div id="animal-card-active-withhold" style="margin:8px 0;"></div>
-      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;margin:8px 0;background:#f8fafc;">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
-          <label style="margin:0"><span>Orientacinis svoris (kg, skaičiuoklei)</span><input type="number" id="animal-card-weight" min="1" step="1" placeholder="pvz. 600"></label>
-          <label style="margin:0"><span>Žymos (pvz. alergija, stebėti)</span><input type="text" id="animal-card-tags" placeholder="pvz. Mastitas PK, Stebėti"></label>
-          <label style="margin:0"><span>Būsena bandoje</span><select id="animal-card-status"><option value="">Aktyvus bandoje</option><option value="stebeti">Stebėti</option><option value="brokuotina">Brokuotinas</option><option value="isvyko">Išvyko / parduotas</option><option value="skerdykla">Išvežtas į skerdyklą</option><option value="nugaiso">Nugaišo</option></select></label>
+
+      <div class="ac-dashboard" id="animal-card-dashboard">
+        <div class="ac-panel" id="animal-card-repro"></div>
+        <div class="ac-panel" id="animal-card-health"></div>
+      </div>
+
+      <div class="ac-notes-box">
+        <div class="ac-notes-grid">
+          <label><span>Orientacinis svoris (kg, skaičiuoklei)</span><input type="number" id="animal-card-weight" min="1" step="1" placeholder="pvz. 600"></label>
+          <label><span>Gardas / sekcija</span><input type="text" id="animal-card-pen" placeholder="pvz. 2 tvartas, A sekcija"></label>
+          <label><span>Žymos (pvz. alergija, būdas)</span><input type="text" id="animal-card-tags" placeholder="pvz. Spardosi, Alergija penicilinui"></label>
+          <label><span>Būsena bandoje</span><select id="animal-card-status"><option value="">Aktyvus bandoje</option><option value="stebeti">Stebėti</option><option value="brokuotina">Brokuotinas</option><option value="isvyko">Išvyko / parduotas</option><option value="skerdykla">Išvežtas į skerdyklą</option><option value="nugaiso">Nugaišo</option></select></label>
+        </div>
+        <div class="ac-quick-tags" id="animal-card-quick-tags">
+          <span class="mut" style="font-size:.76rem;align-self:center;">Greitos žymos:</span>
+          <button type="button" class="sec ac-quick-tag" data-tag="Spardosi">+ Spardosi</button>
+          <button type="button" class="sec ac-quick-tag" data-tag="Sunki vena">+ Sunki vena</button>
+          <button type="button" class="sec ac-quick-tag" data-tag="Alergija">+ Alergija</button>
+          <button type="button" class="sec ac-quick-tag" data-tag="Nagų įtvaras">+ Nagų įtvaras</button>
         </div>
         <label style="display:block;margin:8px 0 0;"><span>Gydytojo pastabos (alergijos, lėtinės problemos, elgesys)</span><textarea id="animal-card-notes" rows="2" style="width:100%" placeholder="Pvz.: Alergija penicilinui, pasikartojantis mastitas PK…"></textarea></label>
         <div class="row" style="margin-top:6px;gap:8px;align-items:center;">
@@ -88,6 +109,7 @@
           <span class="mut" id="animal-card-meta-msg"></span>
         </div>
       </div>
+
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 6px;">
         <h3 style="margin:0;">Gydymų istorija <span class="mut" id="animal-card-treat-count"></span></h3>
         <button type="button" class="sec private-cost" id="animal-card-cost-toggle" aria-pressed="false" style="padding:3px 9px;font-size:.8rem;">◉ Rodyti kainas</button>
@@ -1224,7 +1246,8 @@
 <div id="print-sheet"></div>
 
 <script src="js/app-core.js?v=20261230-daily4"></script>
-<script src="js/animals.js?v=20261229-drafts1"></script>
+<script src="js/animal-repro.js?v=20270102-card1"></script>
+<script src="js/animals.js?v=20270102-card1"></script>
 <script src="js/paraiskos.js?v=20261227-autofill1"></script>
 <script src="js/invoices.js?v=20261228-supplies1"></script>
 <script src="js/preparation-documents.js"></script>

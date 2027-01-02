@@ -287,3 +287,83 @@
   .dt-card.is-expanded .dt-stop-actions{gap:6px;}
   .dt-card.is-expanded .dt-btn-stop,.dt-card.is-expanded .dt-btn-switch{padding:5px 10px;font-size:12px;}
 }
+
+/* ---------- Gyvulio kortelė (atnaujintas vaizdas + reprodukcija + 4 ketvirčių suvestinė) ---------- */
+.ac-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ac-title-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.ac-jump-wrap{position:relative;display:inline-flex;align-items:center}
+.ac-jump-input{width:155px;min-width:130px!important;padding:5px 9px!important;font-size:.86rem!important;border-radius:8px}
+.ac-jump-list{position:absolute;left:0;top:100%;margin-top:3px;min-width:240px;max-height:220px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.14);z-index:45}
+.ac-jump-item{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;color:var(--ink);border:none;border-bottom:1px solid var(--line);border-radius:0;padding:6px 10px;font-size:.85rem;cursor:pointer}
+.ac-jump-item:last-child{border-bottom:none}
+.ac-jump-item:hover{background:var(--bg)}
+.ac-badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.ac-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:700;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ac-pill-ok{background:#dcfce7;border-color:#86efac;color:#166534}
+.ac-pill-info{background:#dbeafe;border-color:#93c5fd;color:#1e40af}
+.ac-pill-warn{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.ac-pill-danger{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.ac-pill-muted{background:var(--bg);border-color:var(--line);color:var(--mut)}
+@media (prefers-color-scheme:dark){
+  .ac-pill-ok{background:#14532d;border-color:#22c55e;color:#dcfce7}
+  .ac-pill-info{background:#1e3a8a;border-color:#60a5fa;color:#dbeafe}
+  .ac-pill-warn{background:#451a03;border-color:#f59e0b;color:#fef3c7}
+  .ac-pill-danger{background:#450a0a;border-color:#f87171;color:#fee2e2}
+}
+.ac-dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+@media (max-width:860px){.ac-dashboard{grid-template-columns:1fr}}
+.ac-panel{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:var(--bg);display:flex;flex-direction:column;gap:8px;min-width:0}
+.ac-panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ac-panel-head h3{margin:0;font-size:.96rem}
+.ac-kpi-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ac-kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:.82rem;display:inline-flex;align-items:center;gap:5px}
+.ac-kpi b{font-size:.88rem}
+.ac-kpi-edit{padding:1px 6px!important;font-size:.74rem!important;border-radius:6px!important}
+.ac-dates{display:flex;flex-direction:column;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:.84rem}
+.ac-date-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ac-date-btn{padding:2px 8px!important;font-size:.75rem!important;border-radius:99px!important}
+.ac-alerts{display:flex;flex-direction:column;gap:4px}
+.ac-alert{border-radius:7px;padding:6px 9px;font-size:.83rem;font-weight:600;border:1px solid transparent}
+.ac-alert-urgent{background:var(--errbg);color:var(--err);border-color:rgba(163,38,31,.28)}
+.ac-alert-warn{background:var(--warnbg);color:var(--warn);border-color:rgba(161,92,0,.28)}
+.ac-repro-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ac-repro-actions button{padding:5px 10px;font-size:.82rem;border-radius:8px}
+.ac-repro-form{background:var(--card);border:1px solid var(--acc);border-radius:9px;padding:9px 10px;display:flex;flex-direction:column;gap:8px}
+.ac-repro-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.ac-repro-form-grid label{margin:0;display:flex;flex-direction:column;gap:3px;font-size:.82rem}
+.ac-repro-form-grid label span{color:var(--mut);font-size:.78rem}
+.ac-repro-form-grid input,.ac-repro-form-grid select{width:100%;min-width:0}
+.ac-repro-hist{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.ac-repro-item{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:.82rem}
+.ac-repro-item-main{min-width:0;line-height:1.35}
+.ac-repro-item-del{padding:1px 6px!important;font-size:.74rem!important;flex-shrink:0}
+.ac-health-grid{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ac-udder-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;flex-shrink:0}
+.ac-udder-svg{display:block;flex-shrink:0}
+.ac-health-details{flex:1;min-width:170px;display:flex;flex-direction:column;gap:5px;font-size:.84rem}
+.ac-diag-chips{display:flex;gap:5px;flex-wrap:wrap}
+.ac-diag-chip{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:.78rem}
+.ac-notes-box{border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin:8px 0;background:var(--bg)}
+.ac-notes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:end}
+.ac-notes-grid label{margin:0;display:flex;flex-direction:column;gap:3px;font-size:.82rem}
+.ac-notes-grid label span{color:var(--mut);font-size:.78rem}
+.ac-notes-grid input,.ac-notes-grid select{width:100%;min-width:0}
+#animal-card-meta{gap:6px 12px;margin-bottom:4px}
+#animal-card-meta>div{display:flex;flex-direction:column;gap:1px;line-height:1.3;font-size:.9rem}
+#animal-card-meta>div>span.mut{font-size:.76rem}
+@media (max-width:600px){
+  #animal-card-meta{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+}
+.ac-quick-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.ac-quick-tag{padding:2px 8px!important;font-size:.75rem!important;border-radius:99px!important}
+.ac-repro-cell{font-size:.8rem;font-weight:600;white-space:nowrap}
+.ac-repro-cell.tone-ok{color:#15803d}
+.ac-repro-cell.tone-info{color:#1d4ed8}
+.ac-repro-cell.tone-warn{color:#b45309}
+.ac-repro-cell.tone-muted{color:var(--mut);font-weight:400}
+@media (prefers-color-scheme:dark){
+  .ac-repro-cell.tone-ok{color:#4ade80}
+  .ac-repro-cell.tone-info{color:#93c5fd}
+  .ac-repro-cell.tone-warn{color:#fbbf24}
+}
+

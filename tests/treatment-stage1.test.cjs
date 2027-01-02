@@ -379,7 +379,7 @@ const s1 = loadStage1();
   assert.ok(html.includes('id="t-commit-direct"'));
   assert.ok(html.includes('id="admin-settings-card"'));
   assert.ok(html.includes('<select id="t-outcome">'));
-  assert.ok(html.includes('js/animals.js?v=20261229-drafts1'));
+  assert.ok(html.includes('js/animals.js?v=20270102-card1'));
   assert.ok(html.includes('js/treatments.js?v=20261230-kaskada1'));
 }
 

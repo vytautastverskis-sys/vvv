@@ -1304,6 +1304,24 @@ Naudotojas programoje patikrino ranka įkelto preparato PDF peržiūrą ir patvi
   - `vetas3.html` (`#t-vguide-pause`, `?v=20270102-guide8`), `css/app.css` (`.voice-guide-box.paused` geltonas rėmelis), `balso_komandu_zinynas.html` / `.pdf` atnaujinta 1 lapo A4 atmintinė, `tests/voice-treatment.test.cjs` papildytas pauzės/pažadinimo testais.
 - **Testai:** `node --check js/*.js` OK; **55/55 PASS**.
 
+---
+
+## 2027-01-02 — Atnaujinta „Gyvulio kortelė“: reprodukcijos sekimas, 4 ketvirčių mastitų suvestinė ir atkryčių aptikimas
+
+- **Šaka:** `feat/animal-card-reproduction-20270102` (atsarginė šaka `backup/main-before-animal-card-reproduction-20270102`)
+- **Pakeista:**
+  - Sukurtas atskiras modulis `js/animal-repro.js` (`window.vetAnimalRepro`):
+    - Reprodukcijos sekimas ant gyvulio įrašo `animal.repro` (`STORE_A` — automatiškai sinchronizuojamas Supabase ir JSON atsarginėje kopijoje): įvykiai `calving` (apsiveršiavimas), `insemination` (sėklinimas), `preg_check` (veršingumo patikra +/- / kartoti, su pasirenkamu dienų skaičiumi jei nėra sėklinimo įrašo), `dry_off` (užtrūkinimas), `heat` (ruja), `gyn` (ginekologinė apžiūra), `abort` (abortas) bei vėliavėlė `doNotBreed` („Nesėklinti“).
+    - Automatinė būsena (`Šviežiapienė` / `Atvira` / `Sėklinta` / `Veršinga` / `Užtrūkinta` / `Nesėklinti`), laktacija, DIM, sėklinimų skaičius ir automatinės datos pagal standartą **280 d. veršingumas / −60 d. užtrūkinimas / +32 d. veršingumo patikra**, plius įspėjimai dėl vėluojančių patikrų, užtrūkinimo ar ilgo atviro laikotarpio.
+    - Automatinė sveikatos ir 4 ketvirčių tešmens suvestinė (`computeAnimalHealthSummary` + apvali 4 sektorių SVG `createUdderCountsSvgHtml`): 12 mėn. ir bendri mastitų skaičiai kiekvienam ketvirčiui (`KP / DP / KU / DU`), atkryčių (≤ 21 d.) ir dažno pasikartojimo (≥ 3× / 12 mėn.) detektorius su tęsinių (`parent_treatment_id`) sujungimu ir profilaktikos atskyrimu.
+  - Atnaujinta `vetas3.html` (`?v=20270102-card1`), `js/animals.js` ir `css/app.css`:
+    - 2 sekundžių apžvalgos kortelė su greitu perėjimu pagal 4 skaitmenis (`#animal-card-quick-jump`), būsenos/saugos ženkliukais, 2 stulpelių skydeliu („Reprodukcija“ ir „Sveikatos ir tešmens suvestinė“), 1 paspaudimo perkėlimu į *Dienos darbus* (`+ Į Dienos darbus`), gardo (`pen`) sinchronizavimu su *Dienos darbais*, greitomis žymomis (`Spardosi`, `Sunki vena`, `Alergija`, `Nagų įtvaras`), „Reprodukcija“ stulpeliu gyvulių sąrašo lentelėje ir papildytu spausdinimu.
+    - Prie mastito gydymų kortelėje ir spausdinime neberodomi skliausteliai su ketvirčiais — juos parodo apvalus ketvirčių ženkliukas.
+    - ŽUDC Word (`.docx`) pakartotinis importas (`$("save").onclick`) išsaugo `cardMeta`, `repro` ir `pen`.
+  - Pridėti testai `tests/animal-repro.test.cjs`, atnaujinti `js/animals.js?v=20270102-card1` žymekliai `tests/animal-card.test.cjs`, `tests/animal-condition.test.cjs`, `tests/treatment-stage1.test.cjs`, `tests/clean-start.test.cjs`.
+- **Testai:** `node --check js/*.js` OK; **56/56 PASS**; vizualinė ir interaktyvi patikra Chromium naršyklėje (kompiuterio ir 390 px telefono ekranas) — 0 klaidų.
+
+
 
 
 
